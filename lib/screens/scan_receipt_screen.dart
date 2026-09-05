@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -30,7 +30,7 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    // Alur cepat: gambar sudah ada → set state proses sejak frame pertama
+    // Alur cepat: gambar sudah ada â†’ set state proses sejak frame pertama
     // (tanpa kedip tampilan awal), lalu jalankan AI setelah layout siap.
     if (widget.initialImagePath != null) {
       _image = File(widget.initialImagePath!);
@@ -389,7 +389,7 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   }
 
   Widget _buildGuideRow({
-    required dynamic icon,
+    required FaIconData icon,
     required Color color,
     required String title,
     required String subtitle,

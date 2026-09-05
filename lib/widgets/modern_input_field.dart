@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class ModernInputField extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
-  final dynamic icon;
+  final IconData icon;
   final bool readOnly;
   final VoidCallback? onTap;
   final ValueChanged<String>? onSubmitted;

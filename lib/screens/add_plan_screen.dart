@@ -35,7 +35,7 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   NumericInputController? _activeNumeric;
 
   Color _selectedColor = Colors.blue;
-  dynamic _selectedIcon = FontAwesomeIcons.house;
+  FaIconData _selectedIcon = FontAwesomeIcons.house;
 
   final List<Color> _colorOptions = [
     Colors.blue,
@@ -48,7 +48,7 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
     Colors.indigo,
   ];
 
-  final List<dynamic> _iconOptions = Constants.planIcons;
+  final List<FaIconData> _iconOptions = Constants.planIcons;
 
   NumericInputController get _effectiveNumeric =>
       _activeNumeric ?? _targetNumeric;
@@ -261,7 +261,7 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: _selectedColor.withOpacity(0.1),
+                        color: _selectedColor.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -377,7 +377,7 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
                               decoration: BoxDecoration(
                                 color:
                                     isSelected
-                                        ? _selectedColor.withOpacity(0.2)
+                                        ? _selectedColor.withValues(alpha: 0.2)
                                         : Colors.grey[100],
                                 borderRadius: BorderRadius.circular(12),
                                 border:

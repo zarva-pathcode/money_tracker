@@ -38,19 +38,19 @@ void main() {
     test('payDay 15 — end = 14 bulan depan', () {
       final now = DateTime(2026, 6, 20);
       final end = PeriodHelper.getPeriodEnd(15, now: now);
-      expect(end, DateTime(2026, 7, 14));
+      expect(end, DateTime(2026, 7, 14, 23, 59, 59));
     });
 
     test('payDay 1 — end = akhir bulan', () {
       final now = DateTime(2026, 6, 15);
       final end = PeriodHelper.getPeriodEnd(1, now: now);
-      expect(end, DateTime(2026, 6, 30));
+      expect(end, DateTime(2026, 6, 30, 23, 59, 59));
     });
 
     test('payDay 31 — end = 30 bulan depan (clamp)', () {
       final now = DateTime(2026, 1, 31);
       final end = PeriodHelper.getPeriodEnd(31, now: now);
-      expect(end, DateTime(2026, 2, 27));
+      expect(end, DateTime(2026, 2, 27, 23, 59, 59));
     });
   });
 

@@ -27,13 +27,29 @@ class ReminderSetting {
       };
 
   factory ReminderSetting.fromJson(Map<String, dynamic> json) {
+    int toInt(dynamic v, int fallback) {
+      if (v == null) return fallback;
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse(v.toString()) ?? fallback;
+    }
+
+    bool toBool(dynamic v, bool fallback) {
+      if (v == null) return fallback;
+      if (v is bool) return v;
+      final s = v.toString().toLowerCase().trim();
+      if (s == 'true' || s == '1') return true;
+      if (s == 'false' || s == '0') return false;
+      return fallback;
+    }
+
     return ReminderSetting(
-      id: json['id'] as int,
-      label: json['label'] as String,
-      isActive: json['isActive'] as bool? ?? false,
+      id: toInt(json['id'], 0),
+      label: (json['label'] ?? '').toString(),
+      isActive: toBool(json['isActive'], false),
       time: TimeOfDay(
-        hour: json['hour'] as int? ?? 9,
-        minute: json['minute'] as int? ?? 0,
+        hour: toInt(json['hour'], 9),
+        minute: toInt(json['minute'], 0),
       ),
     );
   }
@@ -53,9 +69,15 @@ class SettingsProvider with ChangeNotifier {
     final rawJson = _hiveService.getSetting<dynamic>('reminders_list', null);
     if (rawJson != null) {
       try {
-        final List<dynamic> decoded = jsonDecode(rawJson as String);
+        final List<dynamic> decoded = jsonDecode(rawJson.toString());
         reminders = decoded
-            .map((item) => ReminderSetting.fromJson(item as Map<String, dynamic>))
+            .whereType<Map>()
+            .map((item) {
+              final map = item is Map<String, dynamic>
+                  ? item
+                  : Map<String, dynamic>.from(item);
+              return ReminderSetting.fromJson(map);
+            })
             .toList();
         return;
       } catch (e) {

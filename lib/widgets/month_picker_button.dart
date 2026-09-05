@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:money_tracker/utils/constants.dart';
 
@@ -256,7 +256,7 @@ class _MonthPickerSheet extends StatelessWidget {
   /// Tombol pill pintasan cepat (Bulan Ini / Bulan Lalu / Semua).
   Widget _buildShortcut(
     BuildContext context, {
-    required dynamic icon,
+    required FaIconData icon,
     required String label,
     required bool selected,
     required VoidCallback onTap,

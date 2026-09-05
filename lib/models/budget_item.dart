@@ -26,4 +26,30 @@ class BudgetItem extends HiveObject {
     this.threshold = 80.0,
     this.granularity = 'monthly',
   }) : assert(threshold >= 50 && threshold <= 100, 'threshold must be 50-100');
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'category': category,
+      'limitAmount': limitAmount,
+      'threshold': threshold,
+      'granularity': granularity,
+    };
+  }
+
+  static BudgetItem fromMap(Map<String, dynamic> map) {
+    double toDouble(dynamic v, [double fallback = 0.0]) {
+      if (v == null) return fallback;
+      if (v is num) return v.toDouble();
+      return double.tryParse(v.toString()) ?? fallback;
+    }
+
+    return BudgetItem(
+      id: map['id'].toString(),
+      category: (map['category'] ?? '').toString(),
+      limitAmount: toDouble(map['limitAmount']),
+      threshold: toDouble(map['threshold'], 80.0),
+      granularity: (map['granularity'] ?? 'monthly').toString(),
+    );
+  }
 }

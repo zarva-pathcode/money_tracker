@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -17,10 +17,10 @@ class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
 
   @override
-  State<PlanScreen> createState() => _PlanScreenState();
+  State<PlanScreen> createState() => PlanScreenState();
 }
 
-class _PlanScreenState extends State<PlanScreen>
+class PlanScreenState extends State<PlanScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
@@ -32,6 +32,14 @@ class _PlanScreenState extends State<PlanScreen>
     _tabController.addListener(() {
       setState(() {});
     });
+  }
+
+  /// Dipanggil dari MainScreen saat tab Plan ditekan â€” pastikan selalu di Anggaran.
+  void resetToBudgetTab() {
+    if (!mounted) return;
+    if (_tabController.index != 0) {
+      _tabController.animateTo(0);
+    }
   }
 
   @override
@@ -151,32 +159,39 @@ class _PlanScreenState extends State<PlanScreen>
                 actions: [
                   Padding(
                     padding: const EdgeInsets.only(right: 16.0),
-                    child: IconButton(
-                      icon: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: FaIcon(
-                          FontAwesomeIcons.plus,
-                          size: 16,
-                          color: Theme.of(context).primaryColor,
+                    child: Tooltip(
+                      message: _tabController.index == 0 ? 'Buat Anggaran' : 'Buat Target',
+                      child: Material(
+                        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            if (_tabController.index == 0) {
+                              _showAddBudgetSheet(context);
+                            } else {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const AddPlanScreen(),
+                                ),
+                              );
+                            }
+                          },
+                          child: SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Center(
+                              child: FaIcon(
+                                FontAwesomeIcons.plus,
+                                size: 16,
+                                color: Theme.of(context).primaryColor,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      onPressed: () {
-                        if (_tabController.index == 0) {
-                          _showAddBudgetSheet(context);
-                        } else {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const AddPlanScreen(),
-                            ),
-                          );
-                        }
-                      },
-                      tooltip: _tabController.index == 0 ? 'Buat Anggaran' : 'Buat Target',
                     ),
                   ),
                 ],
@@ -431,7 +446,7 @@ class _PlanScreenState extends State<PlanScreen>
     );
   }
 
-  Widget _buildQuickStat(BuildContext context, String value, String label, dynamic icon, Color color) {
+  Widget _buildQuickStat(BuildContext context, String value, String label, FaIconData icon, Color color) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),

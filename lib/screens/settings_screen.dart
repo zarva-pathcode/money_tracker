@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/plan_provider.dart';
+import '../providers/budget_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/expense_provider.dart';
 import '../providers/settings_provider.dart';
@@ -34,6 +35,7 @@ class SettingsScreen extends StatelessWidget {
     final expenseProvider = Provider.of<ExpenseProvider>(context);
     final settingsProvider = Provider.of<SettingsProvider>(context);
     final planProvider = Provider.of<PlanProvider>(context);
+    final budgetProvider = Provider.of<BudgetProvider>(context);
     final analysisProvider = Provider.of<AnalysisProvider>(context);
     final primary = Theme.of(context).primaryColor;
 
@@ -51,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // ── App Identity Hero ──
+          // â”€â”€ App Identity Hero â”€â”€
           _buildAppHeroCard(context, primary)
               .animate()
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
@@ -161,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
               title: 'Ekspor Data',
               subtitle: 'Backup ke JSON / CSV / PDF',
               onTap: () => _showExportOptions(
-                  context, expenseProvider, planProvider, analysisProvider, settingsProvider),
+                  context, expenseProvider, planProvider, budgetProvider, analysisProvider, settingsProvider),
             ),
             _buildDivider(),
             _buildSettingTile(
@@ -170,7 +172,7 @@ class SettingsScreen extends StatelessWidget {
               iconColor: Colors.blue,
               title: 'Impor Data',
               subtitle: 'Restore dari file backup',
-              onTap: () => _showImportOptions(context, expenseProvider),
+              onTap: () => _showImportOptions(context, expenseProvider, planProvider, budgetProvider),
             ),
           ]),
 
@@ -193,7 +195,7 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Danger Zone — container merah lembut
+          // Danger Zone â€” container merah lembut
           _buildSectionHeader("Zona Berbahaya")
               .animate(delay: 320.ms)
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
@@ -366,7 +368,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildSettingTile(
     BuildContext context, {
-    required dynamic icon,
+    required FaIconData icon,
     required Color iconColor,
     required String title,
     String? subtitle,
@@ -429,7 +431,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildToggleTile(
     BuildContext context, {
-    required dynamic icon,
+    required FaIconData icon,
     required Color iconColor,
     required String title,
     required String subtitle,
@@ -484,11 +486,12 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // ── Export / Import: format selection cards ──
+  // â”€â”€ Export / Import: format selection cards â”€â”€
   void _showExportOptions(
     BuildContext context,
     ExpenseProvider expenseProvider,
     PlanProvider planProvider,
+    BudgetProvider budgetProvider,
     AnalysisProvider analysisProvider,
     SettingsProvider settingsProvider,
   ) {
@@ -530,11 +533,11 @@ class SettingsScreen extends StatelessWidget {
                   icon: FontAwesomeIcons.code,
                   iconColor: Colors.orange,
                   title: "JSON",
-                  subtitle: "Cadangan Lengkap — format standar Money Tracker",
+                  subtitle: "Cadangan Lengkap â€” format standar Money Tracker",
                   badge: "Backup & Restore",
                   onTap: () {
                     Navigator.pop(ctx);
-                    _exportToJson(context, expenseProvider);
+                    _exportToJson(context, expenseProvider, planProvider, budgetProvider);
                   },
                 ),
                 const SizedBox(height: 12),
@@ -543,7 +546,7 @@ class SettingsScreen extends StatelessWidget {
                   icon: FontAwesomeIcons.fileExcel,
                   iconColor: Colors.green,
                   title: "CSV",
-                  subtitle: "Spreadsheet Excel — tabel rapi siap analisis",
+                  subtitle: "Spreadsheet Excel â€” tabel rapi siap analisis",
                   badge: "Excel / Sheets",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -556,7 +559,7 @@ class SettingsScreen extends StatelessWidget {
                   icon: FontAwesomeIcons.filePdf,
                   iconColor: Colors.red,
                   title: "PDF",
-                  subtitle: "Dokumen Laporan — siap cetak & bagikan",
+                  subtitle: "Dokumen Laporan â€” siap cetak & bagikan",
                   badge: "Laporan",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -574,7 +577,12 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showImportOptions(BuildContext context, ExpenseProvider provider) {
+  void _showImportOptions(
+    BuildContext context,
+    ExpenseProvider expenseProvider,
+    PlanProvider planProvider,
+    BudgetProvider budgetProvider,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -617,7 +625,7 @@ class SettingsScreen extends StatelessWidget {
                   badge: "JSON",
                   onTap: () {
                     Navigator.pop(ctx);
-                    _importFromJson(context, provider);
+                    _importFromJson(context, expenseProvider, planProvider, budgetProvider);
                   },
                 ),
                 const SizedBox(height: 12),
@@ -630,7 +638,7 @@ class SettingsScreen extends StatelessWidget {
                   badge: "CSV",
                   onTap: () {
                     Navigator.pop(ctx);
-                    _importFromCsv(context, provider);
+                    _importFromCsv(context, expenseProvider);
                   },
                 ),
                 const SizedBox(height: 20),
@@ -646,7 +654,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildFormatCard(
     BuildContext context, {
-    required dynamic icon,
+    required FaIconData icon,
     required Color iconColor,
     required String title,
     required String subtitle,
@@ -748,15 +756,26 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _exportToJson(BuildContext context, ExpenseProvider provider) async {
+  void _exportToJson(
+    BuildContext context,
+    ExpenseProvider expenseProvider,
+    PlanProvider planProvider,
+    BudgetProvider budgetProvider,
+  ) async {
     try {
-      final result = await ExportService.exportToJson(provider.allExpenses);
+      final result = await ExportService.exportToJson(
+        expenseProvider.allExpenses,
+        plans: planProvider.plans,
+        budgets: budgetProvider.budgets,
+      );
+      if (!context.mounted) return;
       _showSuccessDialog(
         context,
         'Berhasil Ekspor',
         'File tersimpan di:\n$result',
       );
     } catch (e) {
+      if (!context.mounted) return;
       _showErrorDialog(context, 'Gagal Ekspor', e.toString());
     }
   }
@@ -885,7 +904,12 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _importFromJson(BuildContext context, ExpenseProvider provider) async {
+  void _importFromJson(
+    BuildContext context,
+    ExpenseProvider expenseProvider,
+    PlanProvider planProvider,
+    BudgetProvider budgetProvider,
+  ) async {
     try {
       final imported = await ImportService.importFromJson();
       if (imported.isEmpty) {
@@ -899,14 +923,24 @@ class SettingsScreen extends StatelessWidget {
         _showLoadingDialog(context, "Mengimpor Data...");
       }
 
-      await provider.addAllExpenses(imported);
+      await expenseProvider.addAllExpenses(imported.expenses);
+      if (imported.plans.isNotEmpty) {
+        await planProvider.addAllPlans(imported.plans);
+      }
+      if (imported.budgets.isNotEmpty) {
+        await budgetProvider.addAllBudgets(imported.budgets);
+      }
 
       if (context.mounted) {
         Navigator.pop(context);
+        final parts = <String>[];
+        if (imported.expenses.isNotEmpty) parts.add('${imported.expenses.length} transaksi');
+        if (imported.plans.isNotEmpty) parts.add('${imported.plans.length} tabungan');
+        if (imported.budgets.isNotEmpty) parts.add('${imported.budgets.length} anggaran');
         _showSuccessDialog(
           context,
           'Berhasil Impor',
-          '${imported.length} transaksi ditambahkan.',
+          '${parts.join(", ")} ditambahkan.',
         );
       }
     } catch (e) {

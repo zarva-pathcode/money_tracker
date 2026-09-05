@@ -123,7 +123,7 @@ class Constants {
     'Terkecil',
   ];
 
-  static const List<dynamic> planIcons = [
+  static List<FaIconData> get planIcons => [
     FontAwesomeIcons.house,
     FontAwesomeIcons.car,
     FontAwesomeIcons.laptop,
@@ -138,7 +138,7 @@ class Constants {
     FontAwesomeIcons.film,
   ];
 
-  static dynamic getPlanIcon(int codePoint) {
+  static FaIconData getPlanIcon(int codePoint) {
     try {
       return planIcons.firstWhere((icon) => icon.codePoint == codePoint);
     } catch (e) {

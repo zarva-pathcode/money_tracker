@@ -8,7 +8,6 @@ import '../services/subscription_service.dart';
 import '../services/overspend_service.dart';
 import '../services/text_normalizer.dart';
 import '../utils/period_helper.dart';
-import 'package:provider/provider.dart';
 import 'plan_provider.dart';
 import '../widgets/overspend_bottom_sheet.dart';
 import 'recent_widget_provider.dart';
@@ -310,6 +309,7 @@ class ExpenseProvider with ChangeNotifier {
   Future<void> addSavingsAllocation({
     required double amount,
     required String planTitle,
+    String? planId,
   }) async {
     final expense = Expense(
       id: const Uuid().v4(),
@@ -318,6 +318,7 @@ class ExpenseProvider with ChangeNotifier {
       date: DateTime.now(),
       category: 'Tabungan',
       type: 'expense',
+      planId: planId,
     );
     await addExpense(expense);
   }
@@ -325,6 +326,7 @@ class ExpenseProvider with ChangeNotifier {
   Future<void> withdrawSavingsAllocation({
     required double amount,
     required String planTitle,
+    String? planId,
   }) async {
     final expense = Expense(
       id: const Uuid().v4(),
@@ -333,6 +335,7 @@ class ExpenseProvider with ChangeNotifier {
       date: DateTime.now(),
       category: 'Tabungan',
       type: 'income',
+      planId: planId,
     );
     await addExpense(expense);
   }

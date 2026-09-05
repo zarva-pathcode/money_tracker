@@ -35,21 +35,33 @@ class DictionaryService {
   Future<void> init() async {
     if (_loaded) return;
     final jsonStr = await rootBundle.loadString('assets/json/dictionary.json');
-    _data = jsonDecode(jsonStr) as Map<String, dynamic>;
+    final decoded = jsonDecode(jsonStr);
+    if (decoded is Map<String, dynamic>) {
+      _data = decoded;
+    } else if (decoded is Map) {
+      _data = Map<String, dynamic>.from(decoded);
+    } else {
+      _data = {};
+    }
 
-    _stopwords = (_data['stopwords'] as List).map((e) => e.toString()).toSet();
-    _separators = (_data['separators'] as List?)?.map((e) => e.toString()).toSet() ?? {};
-    _monetarySuffixes = (_data['monetary_suffixes'] as List?)?.map((e) => e.toString()).toSet() ?? {};
-    _unitWords = (_data['unit_words'] as List?)?.map((e) => e.toString()).toSet() ?? {};
+    List<dynamic> toList(dynamic v) => v is List ? v : <dynamic>[];
+    Map<String, dynamic> toMap(dynamic v) =>
+        v is Map<String, dynamic> ? v : v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
-    final intents = _data['intents'] as Map<String, dynamic>;
-    _expenseIntents = (intents['expense'] as List).map((e) => e.toString()).toSet();
-    _incomeIntents = (intents['income'] as List).map((e) => e.toString()).toSet();
+    _stopwords = toList(_data['stopwords']).map((e) => e.toString()).toSet();
+    _separators = toList(_data['separators']).map((e) => e.toString()).toSet();
+    // jaga kompatibel: jika key tidak ada, toList mengembalikan [], jadi Set kosong
+    _monetarySuffixes = toList(_data['monetary_suffixes']).map((e) => e.toString()).toSet();
+    _unitWords = toList(_data['unit_words']).map((e) => e.toString()).toSet();
+
+    final intents = toMap(_data['intents']);
+    _expenseIntents = toList(intents['expense']).map((e) => e.toString()).toSet();
+    _incomeIntents = toList(intents['income']).map((e) => e.toString()).toSet();
 
     _categoryKeywords = {};
-    final cats = _data['category_keywords'] as Map<String, dynamic>;
+    final cats = toMap(_data['category_keywords']);
     for (final entry in cats.entries) {
-      _categoryKeywords[entry.key] = (entry.value as List).map((e) => e.toString()).toList();
+      _categoryKeywords[entry.key] = toList(entry.value).map((e) => e.toString()).toList();
     }
 
     _keywordCategory = {};

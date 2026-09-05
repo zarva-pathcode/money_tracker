@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/services/dictionary_service.dart';
-import 'package:money_tracker/services/hive_service.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 void main() {
   group('DictionaryService', () {

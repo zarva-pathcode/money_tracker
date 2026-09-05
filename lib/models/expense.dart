@@ -22,6 +22,9 @@ class Expense {
   @HiveField(5, defaultValue: 'expense')
   final String type;
 
+  @HiveField(6)
+  final String? planId;
+
   Expense({
     required this.id,
     required this.title,
@@ -29,6 +32,7 @@ class Expense {
     required this.date,
     required this.category,
     this.type = 'expense',
+    this.planId,
   });
 
   Map<String, dynamic> toMap() {
@@ -39,17 +43,25 @@ class Expense {
       'date': date.toIso8601String(),
       'category': category,
       'type': type,
+      if (planId != null) 'planId': planId,
     };
   }
 
   static Expense fromMap(Map<String, dynamic> map) {
+    // Tahan terhadap tipe num/String yang bercampur (file lama, hasil edit manual, atau CSV)
+    final rawAmount = map['amount'];
+    final double parsedAmount = rawAmount is num
+        ? rawAmount.toDouble()
+        : double.tryParse(rawAmount.toString()) ?? 0.0;
+
     return Expense(
-      id: map['id'],
-      title: map['title'],
-      amount: map['amount'],
-      date: DateTime.parse(map['date']),
-      category: map['category'],
-      type: map['type'] ?? 'expense',
+      id: map['id'].toString(),
+      title: (map['title'] ?? '').toString(),
+      amount: parsedAmount,
+      date: DateTime.parse(map['date'].toString()),
+      category: (map['category'] ?? '').toString(),
+      type: (map['type'] ?? 'expense').toString(),
+      planId: map['planId']?.toString(),
     );
   }
 }

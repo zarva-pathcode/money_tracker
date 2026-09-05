@@ -68,7 +68,7 @@ class CategoryBreakdown extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
+                    color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Center(child: FaIcon(icon, color: color, size: 18)),

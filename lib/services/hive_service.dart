@@ -106,10 +106,20 @@ class HiveService {
   }
 
   // --- PLAN CRUD ---
-  
+
   Future<void> addPlan(PlanItem plan) async {
     final box = getPlanBox();
     await box.put(plan.id, plan);
+  }
+
+  Future<void> addAllPlans(List<PlanItem> plans) async {
+    if (plans.isEmpty) return;
+    final box = getPlanBox();
+    final map = <String, PlanItem>{};
+    for (final p in plans) {
+      map[p.id] = p;
+    }
+    await box.putAll(map);
   }
 
   Future<void> updatePlan(PlanItem plan) async {
@@ -132,6 +142,16 @@ class HiveService {
   Future<void> addBudget(BudgetItem item) async {
     final box = getBudgetBox();
     await box.put(item.id, item);
+  }
+
+  Future<void> addAllBudgets(List<BudgetItem> budgets) async {
+    if (budgets.isEmpty) return;
+    final box = getBudgetBox();
+    final map = <String, BudgetItem>{};
+    for (final b in budgets) {
+      map[b.id] = b;
+    }
+    await box.putAll(map);
   }
 
   Future<void> updateBudget(BudgetItem item) async {

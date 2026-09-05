@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/expense.dart';
+import '../models/plan_item.dart';
 import '../utils/period_helper.dart';
 
 class PdfExportService {
@@ -20,18 +21,10 @@ class PdfExportService {
   static const _textMedium = PdfColor.fromInt(0xFF78909C);
   static const _textLight = PdfColor.fromInt(0xFFB0BEC5);
 
-  static PdfColor _alpha(PdfColor color, double opacity) {
-    final r = (color.red * 255).round();
-    final g = (color.green * 255).round();
-    final b = (color.blue * 255).round();
-    final a = (opacity * 255).round().clamp(0, 255);
-    return PdfColor.fromInt((a << 24) | (r << 16) | (g << 8) | b);
-  }
-
   static Future<void> shareReport({
     required List<Expense> allExpenses,
     required List<Expense> filteredExpenses,
-    required List<dynamic> plans,
+    required List<PlanItem> plans,
     required int periodStartDay,
     DateTime? startDate,
     DateTime? endDate,
@@ -53,7 +46,7 @@ class PdfExportService {
   static Future<void> saveReport({
     required List<Expense> allExpenses,
     required List<Expense> filteredExpenses,
-    required List<dynamic> plans,
+    required List<PlanItem> plans,
     required int periodStartDay,
     DateTime? startDate,
     DateTime? endDate,
@@ -80,7 +73,7 @@ class PdfExportService {
   static Future<String> shareOrSave({
     required List<Expense> allExpenses,
     required List<Expense> filteredExpenses,
-    required List<dynamic> plans,
+    required List<PlanItem> plans,
     required int periodStartDay,
     DateTime? startDate,
     DateTime? endDate,
@@ -123,7 +116,7 @@ class PdfExportService {
   static Future<Uint8List> _buildReport({
     required List<Expense> allExpenses,
     required List<Expense> filteredExpenses,
-    required List<dynamic> plans,
+    required List<PlanItem> plans,
     required int periodStartDay,
     DateTime? startDate,
     DateTime? endDate,
@@ -142,7 +135,7 @@ class PdfExportService {
     final allTimeIncome = _sumByType(allExpenses, 'income');
     final allTimeExpense = _sumByType(allExpenses, 'expense');
     final allTimeBalance = allTimeIncome - allTimeExpense;
-    final totalGoals = plans.fold<double>(0, (s, p) => s + (p.currentAmount as double));
+    final totalGoals = plans.fold<double>(0, (s, p) => s + p.currentAmount);
     final totalWealth = allTimeBalance + totalGoals;
 
     final periodIncome = allExpenses
@@ -601,7 +594,7 @@ class PdfExportService {
   }
 
   static List<pw.Widget> _buildGoalsTable(
-    List<dynamic> plans,
+    List<PlanItem> plans,
     String Function(double) currency,
     pw.Font font,
     pw.Font boldFont,
@@ -621,12 +614,11 @@ class PdfExportService {
         ),
       ),
       ...plans.map((plan) {
-        final current = plan.currentAmount as double;
-        final target = plan.targetAmount as double;
+        final current = plan.currentAmount;
+        final target = plan.targetAmount;
         final pct = target > 0 ? (current / target * 100).clamp(0, 100) : 0.0;
-        final color = plan.colorValue != null
-            ? PdfColor.fromInt(plan.colorValue as int)
-            : _accent;
+        final colorVal = plan.colorValue;
+        final color = colorVal != null ? PdfColor.fromInt(colorVal) : _accent;
         return pw.Container(
           padding: pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           decoration: pw.BoxDecoration(

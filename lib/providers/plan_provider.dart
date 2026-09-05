@@ -33,6 +33,11 @@ class PlanProvider with ChangeNotifier {
     _loadPlans();
   }
 
+  Future<void> addAllPlans(List<PlanItem> plans) async {
+    await _hiveService.addAllPlans(plans);
+    _loadPlans();
+  }
+
   Future<void> addFundToPlan(String id, double amount) async {
     final index = _plans.indexWhere((p) => p.id == id);
     if (index != -1) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:hive/hive.dart';
 import '../utils/constants.dart';
 
@@ -24,6 +25,12 @@ class PlanItem extends HiveObject {
   @HiveField(5)
   int iconCodePoint;
 
+  @HiveField(6)
+  DateTime? targetDate;
+
+  @HiveField(7, defaultValue: false)
+  bool isArchived;
+
   PlanItem({
     required this.id,
     required this.title,
@@ -31,6 +38,8 @@ class PlanItem extends HiveObject {
     this.currentAmount = 0.0,
     required this.colorValue,
     required this.iconCodePoint,
+    this.targetDate,
+    this.isArchived = false,
   });
 
   // Helper getters
@@ -38,7 +47,62 @@ class PlanItem extends HiveObject {
     if (targetAmount == 0) return 0;
     return (currentAmount / targetAmount).clamp(0.0, 1.0);
   }
-  
+
+  bool get isCompleted => progressPercentage >= 1.0;
+
+  int? get daysRemaining {
+    if (targetDate == null) return null;
+    final diff = targetDate!.difference(DateTime.now()).inDays;
+    return diff > 0 ? diff : 0;
+  }
+
+  double? get monthlyRecommendation {
+    if (targetDate == null || currentAmount >= targetAmount) return null;
+    final now = DateTime.now();
+    final monthsLeft = (targetDate!.year - now.year) * 12 + (targetDate!.month - now.month);
+    if (monthsLeft <= 0) return null;
+    return ((targetAmount - currentAmount) / monthsLeft).clamp(0.0, double.infinity);
+  }
+
   Color get color => Color(colorValue);
-  dynamic get icon => Constants.getPlanIcon(iconCodePoint);
+  FaIconData get icon => Constants.getPlanIcon(iconCodePoint);
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'targetAmount': targetAmount,
+      'currentAmount': currentAmount,
+      'colorValue': colorValue,
+      'iconCodePoint': iconCodePoint,
+      if (targetDate != null) 'targetDate': targetDate!.toIso8601String(),
+      'isArchived': isArchived,
+    };
+  }
+
+  static PlanItem fromMap(Map<String, dynamic> map) {
+    double toDouble(dynamic v, [double fallback = 0.0]) {
+      if (v == null) return fallback;
+      if (v is num) return v.toDouble();
+      return double.tryParse(v.toString()) ?? fallback;
+    }
+
+    int toInt(dynamic v, [int fallback = 0]) {
+      if (v == null) return fallback;
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse(v.toString()) ?? fallback;
+    }
+
+    return PlanItem(
+      id: map['id'].toString(),
+      title: (map['title'] ?? '').toString(),
+      targetAmount: toDouble(map['targetAmount']),
+      currentAmount: toDouble(map['currentAmount'], 0.0),
+      colorValue: toInt(map['colorValue']),
+      iconCodePoint: toInt(map['iconCodePoint']),
+      targetDate: map['targetDate'] != null ? DateTime.parse(map['targetDate'].toString()) : null,
+      isArchived: map['isArchived'] == true || (map['isArchived']?.toString() == 'true'),
+    );
+  }
 }

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/utils/constants.dart';
 
@@ -199,7 +200,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.grey.withOpacity(0.06),
+                  color: Colors.grey.withValues(alpha: 0.06),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -333,7 +334,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 selected
                     ? [
                       BoxShadow(
-                        color: Colors.grey.withOpacity(0.15),
+                        color: Colors.grey.withValues(alpha: 0.15),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -383,7 +384,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -406,7 +407,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 child: _buildFlowItem(
                   icon: FontAwesomeIcons.arrowUp,
                   label: 'Pengeluaran',
-                  value: '− ${currency.format(expenseTotal)}',
+                  value: '- ${currency.format(expenseTotal)}',
                   color: Colors.red[700]!,
                 ),
               ),
@@ -576,11 +577,6 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
     }
   }
 
-  List<String> get _shortMonths => [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-  ];
-
   // ==========================================
   // TAB 2: TAHUNAN (Tren & Riwayat)
   // ==========================================
@@ -681,7 +677,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -774,7 +770,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1041,7 +1037,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 border: Border.all(color: Colors.grey[100]!),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.grey.withOpacity(0.05),
+                    color: Colors.grey.withValues(alpha: 0.05),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -1121,8 +1117,6 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
   }
 
   Widget _buildYearlyChartSection(BuildContext context, List<_YearlyChartData> data) {
-    final now = DateTime.now();
-    final currentMonth = now.month;
     // Gunakan 6-12 bulan terakhir untuk forecast
     final window = data.length.clamp(6, 12);
     final netData = data.sublist(data.length - window).map((d) {
@@ -1146,7 +1140,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1291,7 +1285,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1430,7 +1424,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
   Widget _buildStatCard(
     String title,
     double value,
-    dynamic icon,
+    IconData icon,
     Color color, {
     String? subtitle,
   }) {
@@ -1448,7 +1442,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1558,7 +1552,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 border: Border.all(color: Colors.grey[100]!),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.grey.withOpacity(0.05),
+                    color: Colors.grey.withValues(alpha: 0.05),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -1741,10 +1735,14 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
           final spentAmount = entry.value;
 
           // Cari apakah ada budget untuk kategori ini
-          final budget = budgets.cast<dynamic>().firstWhere(
-            (b) => b.category == categoryName,
-            orElse: () => null,
-          );
+          BudgetItem? budget;
+          try {
+            budget = budgets.whereType<BudgetItem>().firstWhere(
+              (b) => b.category == categoryName,
+            );
+          } catch (_) {
+            budget = null;
+          }
 
           double progress;
           String label;
@@ -1797,7 +1795,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 periodLabel: analysisProvider.currentMonthYear,
                 categoryTotal: spentAmount,
                 grandTotal: totalAmount,
-                budgetLimit: budget?.limitAmount as double?,
+                budgetLimit: budget?.limitAmount,
               );
             },
             child: Container(
@@ -1809,7 +1807,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 border: Border.all(color: Colors.grey[100]!),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.grey.withOpacity(0.05),
+                    color: Colors.grey.withValues(alpha: 0.05),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -1911,7 +1909,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         gradient: LinearGradient(
           colors: [
             Theme.of(context).colorScheme.primary,
-            Theme.of(context).colorScheme.primary.withOpacity(0.85),
+            Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1919,7 +1917,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withOpacity(0.25),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -1930,7 +1928,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         children: [
           Row(
             children: [
-              FaIcon(FontAwesomeIcons.chartLine, color: Colors.white.withOpacity(0.8), size: 18),
+              FaIcon(FontAwesomeIcons.chartLine, color: Colors.white.withValues(alpha: 0.8), size: 18),
               const SizedBox(width: 8),
               const Text(
                 'Total Kekayaan',
@@ -1948,7 +1946,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Divider(color: Colors.white.withOpacity(0.2), height: 1),
+          Divider(color: Colors.white.withValues(alpha: 0.2), height: 1),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -1956,7 +1954,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Tersedia', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 11)),
+                    Text('Tersedia', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
                     const SizedBox(height: 4),
                     Text(
                       compactFormat.format(allTimeBal),
@@ -1969,13 +1967,13 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                   ],
                 ),
               ),
-              Container(width: 1, height: 30, color: Colors.white.withOpacity(0.2)),
+              Container(width: 1, height: 30, color: Colors.white.withValues(alpha: 0.2)),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Ditabung', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 11)),
+                    Text('Ditabung', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
                     const SizedBox(height: 4),
                     Text(
                       compactFormat.format(totalGoals),
@@ -1997,12 +1995,10 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
 
   Widget _buildGoalsSummary(BuildContext context, PlanProvider planProvider,
       ExpenseProvider expenseProvider) {
-    final analysisProvider = context.read<AnalysisProvider>();
     final plans = planProvider.plans;
     if (plans.isEmpty) return const SizedBox();
 
     final now = DateTime.now();
-    final savedThisMonth = analysisProvider.totalSavingsAllTime;
     // Calculate this month's savings (Tabungan expenses) and withdrawals (Tabungan income)
     final thisMonthSavings = expenseProvider.allExpenses
         .where((e) =>
@@ -2108,7 +2104,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.03),
+                      color: Colors.grey.withValues(alpha: 0.03),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),

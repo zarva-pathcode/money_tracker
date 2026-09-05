@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
@@ -224,7 +224,7 @@ class BudgetTab extends StatelessWidget {
     );
   }
 
-  Widget _buildQuickStat(BuildContext context, String value, String label, dynamic iconData, Color color) {
+  Widget _buildQuickStat(BuildContext context, String value, String label, FaIconData iconData, Color color) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),

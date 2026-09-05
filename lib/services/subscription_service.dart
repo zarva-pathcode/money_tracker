@@ -31,15 +31,39 @@ class SubscriptionInfo {
     'isActive': isActive,
   };
 
-  factory SubscriptionInfo.fromMap(Map<String, dynamic> m) => SubscriptionInfo(
-    key: m['key'] as String,
-    title: m['title'] as String,
-    category: m['category'] as String,
-    amount: (m['amount'] as num).toDouble(),
-    dayOfMonth: m['dayOfMonth'] as int,
-    isAutoDetected: m['isAutoDetected'] as bool? ?? false,
-    isActive: m['isActive'] as bool? ?? true,
-  );
+  factory SubscriptionInfo.fromMap(Map<String, dynamic> m) {
+    double toDouble(dynamic v, [double fallback = 0.0]) {
+      if (v == null) return fallback;
+      if (v is num) return v.toDouble();
+      return double.tryParse(v.toString()) ?? fallback;
+    }
+
+    int toInt(dynamic v, [int fallback = 1]) {
+      if (v == null) return fallback;
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse(v.toString()) ?? fallback;
+    }
+
+    bool toBool(dynamic v, bool fallback) {
+      if (v == null) return fallback;
+      if (v is bool) return v;
+      final s = v.toString().toLowerCase().trim();
+      if (s == 'true' || s == '1') return true;
+      if (s == 'false' || s == '0') return false;
+      return fallback;
+    }
+
+    return SubscriptionInfo(
+      key: m['key'].toString(),
+      title: (m['title'] ?? '').toString(),
+      category: (m['category'] ?? '').toString(),
+      amount: toDouble(m['amount']),
+      dayOfMonth: toInt(m['dayOfMonth'], 1),
+      isAutoDetected: toBool(m['isAutoDetected'], false),
+      isActive: toBool(m['isActive'], true),
+    );
+  }
 }
 
 class SubscriptionService {

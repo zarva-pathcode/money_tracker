@@ -117,7 +117,7 @@ class _MonthFilterSelectorState extends State<MonthFilterSelector> {
                     isSelected
                         ? [
                           BoxShadow(
-                            color: Theme.of(context).primaryColor.withOpacity(0.15),
+                            color: Theme.of(context).primaryColor.withValues(alpha: 0.15),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),

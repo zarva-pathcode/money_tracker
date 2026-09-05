@@ -15,7 +15,6 @@ class SimpleFab extends StatefulWidget {
 class _SimpleFabState extends State<SimpleFab>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _expandAnimation;
   late Animation<double> _rotateAnimation;
 
   bool _isExpanded = false;
@@ -26,11 +25,6 @@ class _SimpleFabState extends State<SimpleFab>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
-    );
-
-    _expandAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.fastOutSlowIn,
     );
 
     _rotateAnimation = Tween<double>(

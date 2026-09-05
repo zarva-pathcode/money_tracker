@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -31,6 +31,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen>
     with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  final GlobalKey<PlanScreenState> _planKey = GlobalKey<PlanScreenState>();
 
   final SpeechService _speechService = SpeechService();
   bool _isRecording = false;
@@ -41,6 +42,8 @@ class _MainScreenState extends State<MainScreen>
   double _cancelProgress = 0;
   bool _isCancelling = false;
 
+  late List<Widget> _screens;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +51,13 @@ class _MainScreenState extends State<MainScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     );
+
+    _screens = [
+      const HomeScreen(),
+      const MonthlyReportScreen(),
+      PlanScreen(key: _planKey),
+      const SettingsScreen(),
+    ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (pendingWidgetUri != null) {
@@ -82,13 +92,6 @@ class _MainScreenState extends State<MainScreen>
     _speechService.dispose();
     super.dispose();
   }
-
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const MonthlyReportScreen(),
-    const PlanScreen(),
-    const SettingsScreen(),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +147,7 @@ class _MainScreenState extends State<MainScreen>
           _cancelRecording();
         },
         child: FloatingActionButton(
-          heroTag: 'main_add_fab',
+          heroTag: null,
           onPressed: null,
           backgroundColor:
               _isRecording ? Colors.red : Theme.of(context).primaryColor,
@@ -201,7 +204,7 @@ class _MainScreenState extends State<MainScreen>
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.15),
+                        color: Colors.black.withValues(alpha: 0.15),
                         blurRadius: 30,
                         offset: const Offset(0, 10),
                       ),
@@ -220,7 +223,7 @@ class _MainScreenState extends State<MainScreen>
                               width: 72,
                               height: 72,
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(
+                                color: Colors.red.withValues(alpha: 
                                   0.9 - (_pulseController.value * 0.3),
                                 ),
                                 shape: BoxShape.circle,
@@ -312,33 +315,33 @@ class _MainScreenState extends State<MainScreen>
                     Container(
                       width: 40,
                       height: 1,
-                      color: Colors.white.withOpacity(0.25),
+                      color: Colors.white.withValues(alpha: 0.25),
                     ),
                     const SizedBox(width: 8),
                     Icon(
                       Icons.arrow_upward,
                       size: 12,
-                      color: Colors.white.withOpacity(0.35),
+                      color: Colors.white.withValues(alpha: 0.35),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Geser ke atas untuk batalkan',
                       style: TextStyle(
                         fontSize: 10,
-                        color: Colors.white.withOpacity(0.35),
+                        color: Colors.white.withValues(alpha: 0.35),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.arrow_upward,
                       size: 12,
-                      color: Colors.white.withOpacity(0.35),
+                      color: Colors.white.withValues(alpha: 0.35),
                     ),
                     const SizedBox(width: 8),
                     Container(
                       width: 40,
                       height: 1,
-                      color: Colors.white.withOpacity(0.25),
+                      color: Colors.white.withValues(alpha: 0.25),
                     ),
                   ],
                 ),
@@ -351,8 +354,8 @@ class _MainScreenState extends State<MainScreen>
                   decoration: BoxDecoration(
                     color:
                         _isCancelling
-                            ? Colors.red.withOpacity(0.9)
-                            : Colors.white.withOpacity(
+                            ? Colors.red.withValues(alpha: 0.9)
+                            : Colors.white.withValues(alpha: 
                               0.15 + _cancelProgress * 0.5,
                             ),
                     borderRadius: BorderRadius.circular(28),
@@ -360,7 +363,7 @@ class _MainScreenState extends State<MainScreen>
                       color:
                           _isCancelling
                               ? Colors.red[300]!
-                              : Colors.white.withOpacity(0.3),
+                              : Colors.white.withValues(alpha: 0.3),
                       width: 1.5,
                     ),
                   ),
@@ -427,7 +430,7 @@ class _MainScreenState extends State<MainScreen>
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withValues(alpha: 0.15),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                     ),
@@ -468,14 +471,19 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
-  Widget _buildNavItem(dynamic icon, String label, int index) {
+  Widget _buildNavItem(FaIconData icon, String label, int index) {
     final isSelected = _currentIndex == index;
     final color =
         isSelected ? Theme.of(context).primaryColor : Colors.grey[400];
 
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _currentIndex = index),
+        onTap: () {
+          if (index == 2) {
+            _planKey.currentState?.resetToBudgetTab();
+          }
+          setState(() => _currentIndex = index);
+        },
         customBorder: const CircleBorder(),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -602,7 +610,7 @@ class _MainScreenState extends State<MainScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✓ ${expenses.length} transaksi berhasil ditambahkan',
+              'âœ“ ${expenses.length} transaksi berhasil ditambahkan',
             ),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 2),
@@ -649,7 +657,7 @@ class _MainScreenState extends State<MainScreen>
     });
   }
 
-  /// Alur scan langsung: tutup modal → buka kamera MLKit → jika ada
+  /// Alur scan langsung: tutup modal â†’ buka kamera MLKit â†’ jika ada
   /// hasil, langsung masuk layar hasil scan (tanpa halaman kosong).
   /// PENTING: pakai State.context milik MainScreen (bukan context modal
   /// yang sudah unmount setelah pop) agar Navigator.push selalu jalan.
@@ -786,7 +794,7 @@ class _MainScreenState extends State<MainScreen>
   /// Kartu pilihan full-width: ikon tint + judul + subtitle + chevron.
   Widget _buildTransactionOption({
     required BuildContext context,
-    required dynamic icon,
+    required FaIconData icon,
     required String label,
     required String subtitle,
     required Color color,

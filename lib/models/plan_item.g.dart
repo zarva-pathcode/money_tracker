@@ -23,13 +23,15 @@ class PlanItemAdapter extends TypeAdapter<PlanItem> {
       currentAmount: fields[3] as double,
       colorValue: fields[4] as int,
       iconCodePoint: fields[5] as int,
+      targetDate: fields[6] as DateTime?,
+      isArchived: fields[7] == null ? false : fields[7] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, PlanItem obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,7 +43,11 @@ class PlanItemAdapter extends TypeAdapter<PlanItem> {
       ..writeByte(4)
       ..write(obj.colorValue)
       ..writeByte(5)
-      ..write(obj.iconCodePoint);
+      ..write(obj.iconCodePoint)
+      ..writeByte(6)
+      ..write(obj.targetDate)
+      ..writeByte(7)
+      ..write(obj.isArchived);
   }
 
   @override

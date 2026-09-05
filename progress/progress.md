@@ -7,7 +7,7 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-09-05
-- **Build Status:** ✅ dart analyze 0 error (9 warnings + 87 info pre-existing)
+- **Build Status:** ✅ dart analyze 0 error (remaining warnings/info pre-existing). `flutter test` 112 passed, 0 failed (period_helper fixed). Casting & strong typing refactored: `Constants.getPlanIcon` → `FaIconData`, `planIcons` typed, `PdfExportService` uses `List<PlanItem>`, `monthly_report_screen` `.cast<dynamic>()` dihapus, semua `dynamic icon` di widgets/screens diketikkkan `IconData`/`FaIconData`, `ModernInputField` import dibersihkan.
 - **App Status:** Functional — all core features working
 
 ## In Progress
@@ -230,3 +230,4 @@
 | 2026-09-05 | CategoryStyle Typed | Refactor `Constants.getCategoryStyle` dari `Map<String,dynamic>` ke class `CategoryStyle(icon: FaIconData, color: Color)`; batch replace `['color'/'icon']` → `.color/.icon` di 16 file; revert replace salah di onboarding (`Map<String,String>`) & subscription (`style.color? ??`); `dart analyze` 0 error | ✅ Done |
 | 2026-09-05 | Revamp Settings & Reminder | Tulis ulang `ReminderSettingsScreen` (banner pastel, empty state, tile list, sheet hero time picker, dialog hapus) + `SettingsScreen` Fase2 (hero wallet, preferensi, widget preview, kartu format JSON/CSV/PDF, preset periode Tgl 1/25/28 + ListWheelScrollView) | ✅ Done |
 | 2026-09-05 | Fix Icon & Overflow | Icon dompet hero Money Tracker tidak center → tambah `alignment: Alignment.center`; bottom sheet periode/impor/ekspor/widget overflow (tanpa `isScrollControlled`, capped 56% layar) → tambah `isScrollControlled: true` + `ConstrainedBox(maxHeight 85%)` + `SingleChildScrollView`; wheel periode 180→150px; `dart analyze` 0 error | ✅ Done |
+| 2026-09-05 | Handle Casting / Strong Typing | `Constants.getPlanIcon` & `planIcons` → `FaIconData`; `PlanItem.icon` typed; `PdfExportService` `List<PlanItem>` + hapus redundant `toDouble`/`toInt`; `monthly_report_screen` hapus `.cast<dynamic>()`; semua widget/screen `dynamic icon` → `IconData`/`FaIconData`; `ModernInputField` bersihkan import; `period_helper_test` diperbaiki (end 23:59:59); `flutter test` 112/112 passed | ✅ Done |

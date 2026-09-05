@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class NumericKeyboard extends StatelessWidget {
@@ -83,7 +83,7 @@ class NumericKeyboard extends StatelessWidget {
                       _buildCustomBtn(
                         context,
                         '.000',
-                        color: Theme.of(context).primaryColor.withOpacity(0.1),
+                        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
                         textColor: Theme.of(context).primaryColor,
                       ),
                     ],
@@ -125,7 +125,7 @@ class NumericKeyboard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: () => onKeyPressed(label),
-          splashColor: Colors.grey.withOpacity(0.1),
+          splashColor: Colors.grey.withValues(alpha: 0.1),
           child: Center(
             child: Text(
               label,
@@ -195,7 +195,7 @@ class NumericKeyboard extends StatelessWidget {
     );
   }
 
-  Widget _buildControlBtn(dynamic icon, VoidCallback onTap) {
+  Widget _buildControlBtn(FaIconData icon, VoidCallback onTap) {
     return IconButton(
       onPressed: onTap,
       icon: FaIcon(icon, size: 14, color: Colors.grey[600]),

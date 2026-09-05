@@ -181,6 +181,11 @@ class BudgetProvider with ChangeNotifier {
     _loadBudgets();
   }
 
+  Future<void> addAllBudgets(List<BudgetItem> items) async {
+    await _hiveService.addAllBudgets(items);
+    _loadBudgets();
+  }
+
   void checkAndNotify() {
     notifyListeners(); // UI harus update dulu sebelum cek alert
 

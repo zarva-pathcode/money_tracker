@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
@@ -242,7 +242,7 @@ class CategoryDetailBottomSheet extends StatelessWidget {
                             color: color,
                             amountColor: amountColor,
                             amountText:
-                                '${isExpense ? '−' : '+'} ${currency.format(tx.amount)}',
+                                '${isExpense ? '-' : '+'} ${currency.format(tx.amount)}',
                             dateText: dateFormat.format(tx.date),
                           ),
                         );
@@ -265,7 +265,7 @@ class _HeroCard extends StatelessWidget {
   final double categoryTotal;
   final double percent;
   final Color color;
-  final dynamic icon;
+  final FaIconData icon;
   final NumberFormat currency;
 
   const _HeroCard({

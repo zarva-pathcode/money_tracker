@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -227,7 +227,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                       children: [
                         _buildRangeShortcut('< 50rb', 0, 50000),
                         const SizedBox(width: 8),
-                        _buildRangeShortcut('50–200rb', 50000, 200000),
+                        _buildRangeShortcut('50-200rb', 50000, 200000),
                         const SizedBox(width: 8),
                         _buildRangeShortcut('> 200rb', 200000, null),
                       ],
@@ -294,7 +294,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   }
 
   /// Tile pilihan urutan berikon dalam grid 2x2.
-  Widget _buildSortTile(String label, SortFilter value, dynamic icon) {
+  Widget _buildSortTile(String label, SortFilter value, FaIconData icon) {
     final isSelected = _tempSort == value;
     final primary = Theme.of(context).primaryColor;
     return InkWell(

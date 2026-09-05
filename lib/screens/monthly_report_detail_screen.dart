@@ -262,7 +262,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                 selected
                     ? [
                       BoxShadow(
-                        color: Colors.grey.withOpacity(0.15),
+                        color: Colors.grey.withValues(alpha: 0.15),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -313,7 +313,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -432,7 +432,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.grey.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -529,7 +529,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey[100]!),
-        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(
         children: list.asMap().entries.map((entry) {
@@ -628,7 +628,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         border: Border.all(color: Colors.grey[100]!),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.06),
+            color: Colors.grey.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -758,7 +758,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: Colors.grey[100]!),
-              boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4))],
             ),
             child: Column(
               children: [
