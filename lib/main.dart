@@ -8,14 +8,14 @@ import 'providers/analysis_provider.dart';
 import 'providers/expense_provider.dart';
 import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
-import 'screens/main_screen.dart';
-import 'screens/onboarding_screen.dart';
+import 'features/shell/screens/main_screen.dart';
+import 'features/settings/screens/onboarding_screen.dart';
 import 'services/hive_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
 import 'providers/widget_provider.dart';
 import 'package:home_widget/home_widget.dart';
-import 'screens/add_expense_screen.dart';
+import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();

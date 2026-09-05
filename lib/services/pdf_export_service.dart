@@ -146,7 +146,7 @@ class PdfExportService {
         .fold<double>(0, (s, e) => s + e.amount);
     final periodBalance = periodIncome - periodExpense;
 
-    final currency = (double v) => currencyFormat.format(v);
+    String currency(double v) => currencyFormat.format(v);
 
     pw.Font helveticaBold = pw.Font.helveticaBold();
     pw.Font helvetica = pw.Font.helvetica();
@@ -617,8 +617,7 @@ class PdfExportService {
         final current = plan.currentAmount;
         final target = plan.targetAmount;
         final pct = target > 0 ? (current / target * 100).clamp(0, 100) : 0.0;
-        final colorVal = plan.colorValue;
-        final color = colorVal != null ? PdfColor.fromInt(colorVal) : _accent;
+        final color = PdfColor.fromInt(plan.colorValue);
         return pw.Container(
           padding: pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           decoration: pw.BoxDecoration(
@@ -630,7 +629,7 @@ class PdfExportService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text(plan.title ?? '', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark)),
+                  pw.Text(plan.title, style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark)),
                   pw.Text('${pct.toStringAsFixed(0)}%', style: pw.TextStyle(font: boldFont, fontSize: 9, color: color)),
                 ],
               ),

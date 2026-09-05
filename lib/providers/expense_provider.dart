@@ -9,7 +9,7 @@ import '../services/overspend_service.dart';
 import '../services/text_normalizer.dart';
 import '../utils/period_helper.dart';
 import 'plan_provider.dart';
-import '../widgets/overspend_bottom_sheet.dart';
+import 'package:money_tracker/shared/widgets/overspend_bottom_sheet.dart';
 import 'recent_widget_provider.dart';
 
 class ExpenseProvider with ChangeNotifier {

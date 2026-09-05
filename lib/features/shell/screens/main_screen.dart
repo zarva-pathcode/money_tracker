@@ -1,0 +1,331 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/features/home/screens/home_screen.dart';
+import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
+import 'package:money_tracker/features/plan/screens/plan_screen.dart';
+import 'package:money_tracker/features/settings/screens/settings_screen.dart';
+import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
+import 'package:money_tracker/features/scan/screens/scan_receipt_screen.dart';
+import 'package:money_tracker/features/settings/screens/subscription_screen.dart';
+import 'package:money_tracker/services/speech_service.dart';
+import 'package:money_tracker/services/ocr_service.dart';
+import 'package:money_tracker/services/transaction_parser_service.dart';
+import 'package:provider/provider.dart';
+import 'package:money_tracker/main.dart';
+import 'package:money_tracker/services/voice_transaction_service.dart';
+import '../widgets/add_transaction_sheet.dart';
+import '../widgets/fade_indexed_stack.dart';
+import '../widgets/main_bottom_nav.dart';
+import '../widgets/voice_fab.dart';
+import '../widgets/voice_recording_overlay.dart';
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen>
+    with SingleTickerProviderStateMixin {
+  int _currentIndex = 0;
+  final GlobalKey<PlanScreenState> _planKey = GlobalKey<PlanScreenState>();
+
+  final SpeechService _speechService = SpeechService();
+  bool _isRecording = false;
+  bool _isProcessing = false;
+  String _liveText = '';
+  late AnimationController _pulseController;
+  // Cermin progres drag-to-cancel dari VoiceFab untuk overlay rekaman.
+  double _cancelProgress = 0;
+  bool _isCancelling = false;
+
+  late List<Widget> _screens;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
+
+    _screens = [
+      const HomeScreen(),
+      const MonthlyReportScreen(),
+      PlanScreen(key: _planKey),
+      const SettingsScreen(),
+    ];
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pendingWidgetUri != null) {
+        final uri = pendingWidgetUri!;
+        pendingWidgetUri = null;
+
+        final voice = uri.queryParameters['voice'];
+        if (voice == 'true') {
+          _startRecording();
+          return;
+        }
+
+        final category = uri.queryParameters['category'];
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder:
+                (context) => AddExpenseScreen(
+                  preSelectedCategory: category == 'empty' ? null : category,
+                ),
+          ),
+        );
+      }
+    });
+
+    onWidgetVoiceTrigger = _startRecording;
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _speechService.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Sembunyikan FAB + navbar saat keyboard terbuka agar layar penuh
+    // untuk konten (mis. hasil pencarian), tanpa balok putih melayang.
+    final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          FadeIndexedStack(index: _currentIndex, children: _screens),
+          if (_isRecording)
+            VoiceRecordingOverlay(
+              liveText: _liveText,
+              cancelProgress: _cancelProgress,
+              isCancelling: _isCancelling,
+              pulseController: _pulseController,
+              onDone: _stopAndSave,
+            ),
+          if (_isProcessing) const VoiceProcessingOverlay(),
+        ],
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: keyboardVisible
+          ? null
+          : VoiceFab(
+              isRecording: _isRecording,
+              onTap: () => _showAddTransactionBottomSheet(context),
+              onRecordStart: _startRecording,
+              onRecordEnd:
+                  (cancelled) =>
+                      cancelled ? _cancelRecording() : _stopAndSave(),
+              onCancelStateChanged:
+                  (progress, cancelling) => setState(() {
+                    _cancelProgress = progress;
+                    _isCancelling = cancelling;
+                  }),
+            ),
+      bottomNavigationBar: keyboardVisible
+          ? null
+          : MainBottomNav(
+              currentIndex: _currentIndex,
+              onItemSelected: _onNavItemSelected,
+            ),
+    );
+  }
+
+  void _onNavItemSelected(int index) {
+    if (index == 2) {
+      _planKey.currentState?.resetToBudgetTab();
+    }
+    setState(() => _currentIndex = index);
+  }
+
+  Future<void> _startRecording() async {
+    final available = await _speechService.initialize();
+    if (!available) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Speech-to-text tidak tersedia. Izin mikrofon belum diberikan.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _isRecording = true;
+      _liveText = '';
+    });
+    _pulseController.repeat(reverse: true);
+
+    _speechService.startListening(
+      onResult: (text) {
+        if (mounted) {
+          setState(() => _liveText = text);
+        }
+      },
+      onError: (error) {
+        if (mounted) _cancelRecording();
+      },
+    );
+  }
+
+  Future<void> _stopAndSave() async {
+    if (!_isRecording) return;
+
+    await _speechService.stopListening();
+    _pulseController.stop();
+    _pulseController.reset();
+
+    final text = _liveText.trim();
+    setState(() {
+      _isRecording = false;
+      _liveText = '';
+      _isProcessing = true;
+    });
+
+    try {
+      if (text.length < 5) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Teks terlalu pendek, tidak ada transaksi disimpan',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      final results = await Future(() => TransactionParserService.parse(text));
+      if (results.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tidak dapat mengenali transaksi dari suara'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      final expenseProvider = Provider.of<ExpenseProvider>(
+        context,
+        listen: false,
+      );
+
+      // Handle overspend for voice transactions
+      final netAdditionalExpense = VoiceTransactionService.calculateNetExpense(
+        results,
+      );
+      if (netAdditionalExpense > 0) {
+        final handled = await _handleOverspend(netAdditionalExpense);
+        if (!handled) return;
+      }
+
+      final expenses = VoiceTransactionService.buildExpenses(results);
+      for (final expense in expenses) {
+        await expenseProvider.addExpense(expense);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '✓ ${expenses.length} transaksi berhasil ditambahkan',
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<bool> _handleOverspend(double netAdditionalExpense) async {
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
+    final planProvider = Provider.of<PlanProvider>(context, listen: false);
+    final settingsProvider = Provider.of<SettingsProvider>(
+      context,
+      listen: false,
+    );
+
+    if (mounted) setState(() => _isProcessing = false);
+
+    final proceed = await expenseProvider.handleOverspendIfNeeded(
+      amount: netAdditionalExpense,
+      payDay: settingsProvider.periodStartDay,
+      context: context,
+      planProvider: planProvider,
+    );
+
+    if (mounted) setState(() => _isProcessing = true);
+    return proceed;
+  }
+
+  void _cancelRecording() {
+    if (!_isRecording) return;
+    _speechService.stopListening();
+    _pulseController.stop();
+    _pulseController.reset();
+    setState(() {
+      _isRecording = false;
+      _liveText = '';
+    });
+  }
+
+  /// Alur scan langsung: tutup modal → buka kamera MLKit → jika ada
+  /// hasil, langsung masuk layar hasil scan (tanpa halaman kosong).
+  /// PENTING: pakai State.context milik MainScreen (bukan context modal
+  /// yang sudah unmount setelah pop) agar Navigator.push selalu jalan.
+  Future<void> _startScanFlow() async {
+    Navigator.pop(context);
+    final scannedPath = await OcrService.scanDocument();
+    if (scannedPath == null || !mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScanReceiptScreen(initialImagePath: scannedPath),
+      ),
+    );
+  }
+
+  void _showAddTransactionBottomSheet(BuildContext context) {
+    showAddTransactionSheet(
+      context: context,
+      onSelectExpense:
+          () => _push(
+            const AddExpenseScreen(initialTransactionType: 'expense'),
+          ),
+      onSelectIncome:
+          () => _push(const AddExpenseScreen(initialTransactionType: 'income')),
+      onScanReceipt: _startScanFlow,
+      onManageSubscription: () => _push(const SubscriptionScreen()),
+    );
+  }
+
+  /// Push halaman via State.context MainScreen (selalu mounted).
+  void _push(Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+}

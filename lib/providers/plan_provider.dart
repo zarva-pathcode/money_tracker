@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/plan_item.dart';
+import 'expense_provider.dart';
 import '../services/hive_service.dart';
 
 class PlanProvider with ChangeNotifier {
@@ -28,7 +29,25 @@ class PlanProvider with ChangeNotifier {
     _loadPlans();
   }
 
-  Future<void> deletePlan(String id) async {
+  Future<void> deletePlan(
+    String id, {
+    bool returnFundsToWallet = true,
+    ExpenseProvider? expenseProvider,
+  }) async {
+    // Cari plan berdasarkan id; abaikan pengembalian dana jika plan tidak ditemukan
+    final index = _plans.indexWhere((p) => p.id == id);
+    if (index != -1) {
+      final plan = _plans[index];
+      if (plan.currentAmount > 0 &&
+          returnFundsToWallet &&
+          expenseProvider != null) {
+        await expenseProvider.withdrawSavingsAllocation(
+          amount: plan.currentAmount,
+          planTitle: plan.title,
+          planId: plan.id,
+        );
+      }
+    }
     await _hiveService.deletePlan(id);
     _loadPlans();
   }

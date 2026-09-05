@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../services/dictionary_service.dart';
 import '../services/amount_parser_service.dart';
 import '../services/text_parser_service.dart';
@@ -53,7 +54,7 @@ class TransactionParserService {
   static List<ParsedTransaction> parse(String input) {
     if (input.trim().isEmpty) return [];
 
-    print('[STT Input] $input');
+    debugPrint('[STT Input] $input');
 
     final text = input.toLowerCase().trim();
     final spans = AmountParserService.findAllMonetarySpans(text);
@@ -102,7 +103,7 @@ class TransactionParserService {
     }
 
     final merged = _mergeSameCategory(results);
-    print('[STT Result] ${merged.map((r) => "${r.description}=Rp${r.amount} (${r.category})")}');
+    debugPrint('[STT Result] ${merged.map((r) => "${r.description}=Rp${r.amount} (${r.category})")}');
 
     return merged;
   }
