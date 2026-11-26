@@ -13,6 +13,7 @@ import 'package:money_tracker/features/settings/screens/subscription_screen.dart
 import 'package:money_tracker/services/speech_service.dart';
 import 'package:money_tracker/services/ocr_service.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/main.dart';
 import 'package:money_tracker/services/voice_transaction_service.dart';
@@ -39,7 +40,6 @@ class _MainScreenState extends State<MainScreen>
   bool _isProcessing = false;
   String _liveText = '';
   late AnimationController _pulseController;
-  // Cermin progres drag-to-cancel dari VoiceFab untuk overlay rekaman.
   double _cancelProgress = 0;
   bool _isCancelling = false;
 
@@ -54,7 +54,12 @@ class _MainScreenState extends State<MainScreen>
     );
 
     _screens = [
-      const HomeScreen(),
+      HomeScreen(
+        onVoiceTap: _startRecording,
+        onScanTap: _startScanFromHome,
+        onSavingsTap: () => _onNavItemSelected(2, goToGoals: true),
+        onRecurringTap: () => _push(const SubscriptionScreen()),
+      ),
       const MonthlyReportScreen(),
       PlanScreen(key: _planKey),
       const SettingsScreen(),
@@ -75,10 +80,9 @@ class _MainScreenState extends State<MainScreen>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder:
-                (context) => AddExpenseScreen(
-                  preSelectedCategory: category == 'empty' ? null : category,
-                ),
+            builder: (context) => AddExpenseScreen(
+              preSelectedCategory: category == 'empty' ? null : category,
+            ),
           ),
         );
       }
@@ -96,54 +100,70 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Sembunyikan FAB + navbar saat keyboard terbuka agar layar penuh
-    // untuk konten (mis. hasil pencarian), tanpa balok putih melayang.
     final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          FadeIndexedStack(index: _currentIndex, children: _screens),
-          if (_isRecording)
-            VoiceRecordingOverlay(
-              liveText: _liveText,
-              cancelProgress: _cancelProgress,
-              isCancelling: _isCancelling,
-              pulseController: _pulseController,
-              onDone: _stopAndSave,
-            ),
-          if (_isProcessing) const VoiceProcessingOverlay(),
-        ],
+      body: PastelMeshBackground(
+        child: Stack(
+          children: [
+            FadeIndexedStack(index: _currentIndex, children: _screens),
+            if (_isRecording)
+              VoiceRecordingOverlay(
+                liveText: _liveText,
+                cancelProgress: _cancelProgress,
+                isCancelling: _isCancelling,
+                pulseController: _pulseController,
+                onDone: _stopAndSave,
+              ),
+            if (!keyboardVisible)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      MainBottomNav(
+                        currentIndex: _currentIndex,
+                        onItemSelected: _onNavItemSelected,
+                      ),
+                      Positioned(
+                        bottom: 24,
+                        child: VoiceFab(
+                          isRecording: _isRecording,
+                          onTap: () => _showAddTransactionBottomSheet(context),
+                          onRecordStart: _startRecording,
+                          onRecordEnd: (cancelled) =>
+                              cancelled ? _cancelRecording() : _stopAndSave(),
+                          onCancelStateChanged: (progress, cancelling) =>
+                              setState(() {
+                            _cancelProgress = progress;
+                            _isCancelling = cancelling;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_isProcessing) const VoiceProcessingOverlay(),
+          ],
+        ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: keyboardVisible
-          ? null
-          : VoiceFab(
-              isRecording: _isRecording,
-              onTap: () => _showAddTransactionBottomSheet(context),
-              onRecordStart: _startRecording,
-              onRecordEnd:
-                  (cancelled) =>
-                      cancelled ? _cancelRecording() : _stopAndSave(),
-              onCancelStateChanged:
-                  (progress, cancelling) => setState(() {
-                    _cancelProgress = progress;
-                    _isCancelling = cancelling;
-                  }),
-            ),
-      bottomNavigationBar: keyboardVisible
-          ? null
-          : MainBottomNav(
-              currentIndex: _currentIndex,
-              onItemSelected: _onNavItemSelected,
-            ),
     );
   }
 
-  void _onNavItemSelected(int index) {
+  void _onNavItemSelected(int index, {bool goToGoals = false}) {
     if (index == 2) {
-      _planKey.currentState?.resetToBudgetTab();
+      if (goToGoals) {
+        _planKey.currentState?.switchToGoalsTab();
+      } else {
+        _planKey.currentState?.resetToBudgetTab();
+      }
     }
     setState(() => _currentIndex = index);
   }
@@ -223,12 +243,12 @@ class _MainScreenState extends State<MainScreen>
         return;
       }
 
+      if (!mounted) return;
       final expenseProvider = Provider.of<ExpenseProvider>(
         context,
         listen: false,
       );
 
-      // Handle overspend for voice transactions
       final netAdditionalExpense = VoiceTransactionService.calculateNetExpense(
         results,
       );
@@ -238,9 +258,7 @@ class _MainScreenState extends State<MainScreen>
       }
 
       final expenses = VoiceTransactionService.buildExpenses(results);
-      for (final expense in expenses) {
-        await expenseProvider.addExpense(expense);
-      }
+      await expenseProvider.addAllExpenses(expenses);
 
       if (mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
@@ -251,6 +269,15 @@ class _MainScreenState extends State<MainScreen>
             ),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan transaksi suara. Silakan coba lagi.'),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -294,12 +321,12 @@ class _MainScreenState extends State<MainScreen>
     });
   }
 
-  /// Alur scan langsung: tutup modal → buka kamera MLKit → jika ada
-  /// hasil, langsung masuk layar hasil scan (tanpa halaman kosong).
-  /// PENTING: pakai State.context milik MainScreen (bukan context modal
-  /// yang sudah unmount setelah pop) agar Navigator.push selalu jalan.
   Future<void> _startScanFlow() async {
     Navigator.pop(context);
+    await _startScanFromHome();
+  }
+
+  Future<void> _startScanFromHome() async {
     final scannedPath = await OcrService.scanDocument();
     if (scannedPath == null || !mounted) return;
     Navigator.push(
@@ -313,18 +340,17 @@ class _MainScreenState extends State<MainScreen>
   void _showAddTransactionBottomSheet(BuildContext context) {
     showAddTransactionSheet(
       context: context,
-      onSelectExpense:
-          () => _push(
-            const AddExpenseScreen(initialTransactionType: 'expense'),
-          ),
-      onSelectIncome:
-          () => _push(const AddExpenseScreen(initialTransactionType: 'income')),
+      onSelectExpense: () => _push(
+        const AddExpenseScreen(initialTransactionType: 'expense'),
+      ),
+      onSelectIncome: () => _push(
+        const AddExpenseScreen(initialTransactionType: 'income'),
+      ),
       onScanReceipt: _startScanFlow,
       onManageSubscription: () => _push(const SubscriptionScreen()),
     );
   }
 
-  /// Push halaman via State.context MainScreen (selalu mounted).
   void _push(Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }

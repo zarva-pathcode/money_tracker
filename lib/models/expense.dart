@@ -35,6 +35,29 @@ class Expense {
     this.planId,
   });
 
+  /// Menyalin transaksi dengan sebagian field diganti.
+  ///
+  /// Wajib dipakai saat merapikan judul, supaya [planId] tidak ikut hilang.
+  Expense copyWith({
+    String? id,
+    String? title,
+    double? amount,
+    DateTime? date,
+    String? category,
+    String? type,
+    String? planId,
+  }) {
+    return Expense(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      category: category ?? this.category,
+      type: type ?? this.type,
+      planId: planId ?? this.planId,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,

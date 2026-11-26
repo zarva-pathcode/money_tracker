@@ -7,6 +7,7 @@ import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/overspend_service.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import '../widgets/numeric_keyboard.dart';
@@ -347,31 +348,43 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       return;
     }
 
-    // Check overspend only if editing an expense with higher amount
-    if (_transactionType == 'expense' && amount > widget.expense.amount) {
-      final delta = amount - widget.expense.amount;
-      final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
-      final planProvider = Provider.of<PlanProvider>(context, listen: false);
-      final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
-      final proceed = await expenseProvider.handleOverspendIfNeeded(
-        amount: delta,
-        payDay: settingsProvider.periodStartDay,
-        context: context,
-        planProvider: planProvider,
+    try {
+      final cashImpact = OverspendService.calculateEditCashImpact(
+        original: widget.expense,
+        newType: _transactionType,
+        newAmount: amount,
       );
-      if (!proceed) return;
-    }
+      if (cashImpact > 0) {
+        final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+        final planProvider = Provider.of<PlanProvider>(context, listen: false);
+        final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
+        final proceed = await expenseProvider.handleOverspendIfNeeded(
+          amount: cashImpact,
+          payDay: settingsProvider.periodStartDay,
+          context: context,
+          planProvider: planProvider,
+        );
+        if (!proceed) return;
+      }
 
-    final updatedExpense = Expense(
-      id: widget.expense.id,
-      title: _titleController.text,
-      amount: amount,
-      date: _selectedDate,
-      category: _selectedCategory,
-      type: _transactionType,
-    );
-    widget.onSave(updatedExpense);
-    if (mounted) Navigator.pop(context);
+      final updatedExpense = widget.expense.copyWith(
+        title: _titleController.text,
+        amount: amount,
+        date: _selectedDate,
+        category: _selectedCategory,
+        type: _transactionType,
+      );
+      await Future.sync(() => widget.onSave(updatedExpense));
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal memperbarui transaksi. Silakan coba lagi.'),
+          ),
+        );
+      }
+    }
   }
 
   @override

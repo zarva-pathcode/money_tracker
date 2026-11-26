@@ -85,20 +85,25 @@ class AmountParserService {
     final spans = <MonetarySpan>[];
 
     for (final m in _digitPattern.allMatches(text)) {
+      final full = m.group(0);
+      final raw = m.group(1);
+      if (full == null || raw == null) continue;
       spans.add(MonetarySpan(
         start: m.start,
-        fullMatch: m.group(0)!,
-        rawText: m.group(1)!,
+        fullMatch: full,
+        rawText: raw,
         monetarySuffix: m.group(2),
       ));
     }
 
     for (final m in _slangPattern.allMatches(text)) {
-      final slang = m.group(1)!;
+      final slang = m.group(1);
+      if (slang == null) continue;
       if (_slangValue(slang) > 0) {
+        final full = m.group(0) ?? slang;
         spans.add(MonetarySpan(
           start: m.start,
-          fullMatch: m.group(0)!,
+          fullMatch: full,
           rawText: slang,
           monetarySuffix: null,
         ));
@@ -106,10 +111,12 @@ class AmountParserService {
     }
 
     for (final m in _setengahPattern.allMatches(text)) {
+      final full = m.group(0);
+      if (full == null) continue;
       spans.add(MonetarySpan(
         start: m.start,
-        fullMatch: m.group(0)!,
-        rawText: m.group(0)!,
+        fullMatch: full,
+        rawText: full,
         monetarySuffix: m.group(1),
       ));
     }
@@ -177,7 +184,8 @@ class AmountParserService {
   }
 
   static int? _parseDigitMatch(RegExpMatch m) {
-    final raw = m.group(1)!;
+    final raw = m.group(1);
+    if (raw == null) return null;
     final numStr = _normalizeNumber(raw);
     final num = double.tryParse(numStr);
     if (num != null && num > 0) {

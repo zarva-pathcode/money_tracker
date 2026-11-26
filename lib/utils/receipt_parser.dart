@@ -56,7 +56,7 @@ class ReceiptParser {
       ['GRAND TOTAL', 'TOTAL BAYAR', 'PEMBAYARAN SEBENARNYA', 'TOTAL TAGIHAN',
        'TOTAL BELANJA', 'NET TOTAL', 'NETTO', 'TOTAL AKHIR'],
       ['TOTAL HARGA', 'TOTAL', 'JUMLAH', 'AMOUNT', 'QRIS', 'DEBIT', 'KREDIT',
-       'GOPAY', 'OVO', 'SHOPEEPAY', 'DANA', 'VISA', 'CHARGE', 'SUBTOTAL'],
+       'GOPAY', 'OVO', 'SHOPEEPAY', 'DANA', 'VISA', 'CHARGE'],
       ['CASH', 'TUNAI', 'BAYAR'],
     ];
 
@@ -67,7 +67,9 @@ class ReceiptParser {
         final hasKeyword = group.any((kw) => _fuzzyContains(line, kw));
         if (!hasKeyword) continue;
         if (_fuzzyContains(line, 'SUBTOTAL') ||
-            _fuzzyContains(line, 'SUB TOTAL')) continue;
+            _fuzzyContains(line, 'SUB TOTAL')) {
+          continue;
+        }
 
         // Cek baris ini, lalu max 5 baris ke bawah (expand window)
         for (int j = 0; j <= 5 && i + j < normalized.length; j++) {
@@ -242,10 +244,10 @@ class ReceiptParser {
     for (final m in matches) {
       final raw = m.group(0)!;
 
-      // Exclude: barcode >13 digit, timestamp (mengandung ':'), quantity <3 digit tanpa prefix Rp
+      // Exclude: barcode >13 digit, timestamp (mengandung ':'), quantity <3 digit
       if (raw.length > 13) continue;
       if (raw.contains(':')) continue;
-      if (raw.length < 3 && !line.contains('Rp')) continue;
+      if (raw.length < 3) continue;
 
       final parsed = _parsePrice(raw);
       if (parsed != null && _isValidPrice(parsed)) {

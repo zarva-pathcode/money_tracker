@@ -1,120 +1,117 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:csv/csv.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../models/budget_item.dart';
 import '../models/expense.dart';
 import '../models/plan_item.dart';
-import '../models/budget_item.dart';
 
 class ExportService {
-  // Export ke JSON — backup lengkap (expenses + plans + budgets) dengan format envelope v2.
-  // Tetap kompatibel saat impor: file lama berbentuk List (v1) masih bisa dibaca.
+  /// Membangun string JSON envelope v2 (expenses + plans + budgets).
+  static String buildJsonString(
+    List<Expense> expenses, {
+    List<PlanItem> plans = const [],
+    List<BudgetItem> budgets = const [],
+    DateTime? exportedAt,
+  }) {
+    final payload = <String, dynamic>{
+      'version': 2,
+      'appName': 'MoneyTracker',
+      'exportedAt': (exportedAt ?? DateTime.now()).toIso8601String(),
+      'expenses': expenses.map((e) => e.toMap()).toList(),
+      'plans': plans.map((p) => p.toMap()).toList(),
+      'budgets': budgets.map((b) => b.toMap()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Membangun string CSV dengan kolom lengkap (termasuk Tipe & PlanId).
+  static String buildCsvString(List<Expense> expenses) {
+    final List<List<dynamic>> csvData = [
+      ['ID', 'Judul', 'Jumlah', 'Tanggal', 'Kategori', 'Waktu', 'Tipe', 'PlanId'],
+      ...expenses.map(
+        (expense) => [
+          expense.id,
+          expense.title,
+          expense.amount,
+          DateFormat('yyyy-MM-dd').format(expense.date),
+          expense.category,
+          DateFormat('HH:mm:ss').format(expense.date),
+          expense.type,
+          expense.planId ?? '',
+        ],
+      ),
+    ];
+    return const ListToCsvConverter().convert(csvData);
+  }
+
+  /// Ekspor ke JSON (backup lengkap) di Scoped Storage lalu bagikan via OS share sheet.
   static Future<String> exportToJson(
     List<Expense> expenses, {
     List<PlanItem> plans = const [],
     List<BudgetItem> budgets = const [],
+    bool share = true,
   }) async {
-    try {
-      final status = await _requestStoragePermission();
-      if (!status) {
-        throw Exception('Izin akses penyimpanan diperlukan untuk ekspor data');
-      }
+    final exportDir = await _getOrCreateExportDirectory();
+    final fileName = _generateFileName('backup_keuangan', 'json');
+    final file = File('${exportDir.path}/$fileName');
 
-      final exportDir = await _getOrCreateExportDirectory();
-      final fileName = _generateFileName('json');
-      final file = File('${exportDir.path}/$fileName');
+    final jsonString = buildJsonString(
+      expenses,
+      plans: plans,
+      budgets: budgets,
+    );
+    await file.writeAsString(jsonString, encoding: utf8);
 
-      // Envelope v2 — selalu tulis plans & budgets agar backup lengkap.
-      final payload = <String, dynamic>{
-        'version': 2,
-        'appName': 'MoneyTracker',
-        'exportedAt': DateTime.now().toIso8601String(),
-        'expenses': expenses.map((e) => e.toMap()).toList(),
-        'plans': plans.map((p) => p.toMap()).toList(),
-        'budgets': budgets.map((b) => b.toMap()).toList(),
-      };
-      final jsonString = const JsonEncoder.withIndent('  ').convert(payload);
-
-      await file.writeAsString(jsonString);
-      return file.path;
-    } catch (e) {
-      throw Exception('Gagal mengekspor: $e');
+    if (share) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: 'Backup Money Tracker (JSON)',
+        ),
+      );
     }
+    return file.path;
   }
 
-  // Export ke CSV — hanya transaksi (tidak ada representasi plans/budgets yang bermakna di CSV)
-  static Future<String> exportToCsv(List<Expense> expenses) async {
-    try {
-      final status = await _requestStoragePermission();
-      if (!status) {
-        throw Exception('Izin akses penyimpanan diperlukan untuk ekspor data');
-      }
+  /// Ekspor ke CSV di Scoped Storage lalu bagikan via OS share sheet.
+  static Future<String> exportToCsv(
+    List<Expense> expenses, {
+    bool share = true,
+  }) async {
+    final exportDir = await _getOrCreateExportDirectory();
+    final fileName = _generateFileName('pengeluaran', 'csv');
+    final file = File('${exportDir.path}/$fileName');
 
-      final exportDir = await _getOrCreateExportDirectory();
-      final fileName = _generateFileName('csv');
-      final file = File('${exportDir.path}/$fileName');
+    final csvString = buildCsvString(expenses);
+    await file.writeAsString(csvString, encoding: utf8);
 
-      final List<List<dynamic>> csvData = [
-        ['ID', 'Judul', 'Jumlah', 'Tanggal', 'Kategori', 'Waktu'],
-        ...expenses
-            .map(
-              (expense) => [
-                expense.id,
-                expense.title,
-                expense.amount,
-                DateFormat('yyyy-MM-dd').format(expense.date),
-                expense.category,
-                DateFormat('HH:mm:ss').format(expense.date),
-              ],
-            )
-            .toList(),
-      ];
-
-      final csvString = const ListToCsvConverter().convert(csvData);
-      await file.writeAsString(csvString);
-      return file.path;
-    } catch (e) {
-      throw Exception('Gagal mengekspor: $e');
+    if (share) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: 'Ekspor Transaksi Money Tracker (CSV)',
+        ),
+      );
     }
+    return file.path;
   }
 
   static Future<Directory> _getOrCreateExportDirectory() async {
-    const exportPath = "/storage/emulated/0/MoneyTracker Export";
-    final exportDir = Directory(exportPath);
+    final baseDir = await getApplicationDocumentsDirectory();
+    final exportDir = Directory('${baseDir.path}/exports');
     if (!await exportDir.exists()) {
       await exportDir.create(recursive: true);
     }
     return exportDir;
   }
 
-  static String _generateFileName(String extension) {
-    final now = DateTime.now();
-    final dateFormat = DateFormat('yyyyMMdd_HHmmss');
-    final timestamp = dateFormat.format(now);
-    return 'pengeluaran_$timestamp.$extension';
-  }
-
-  static Future<bool> _requestStoragePermission() async {
-    try {
-      if (Platform.isAndroid) {
-        final status = await Permission.manageExternalStorage.status;
-        if (status.isGranted) return true;
-        if (status.isPermanentlyDenied) {
-          await openAppSettings();
-          return false;
-        }
-        final result = await Permission.manageExternalStorage.request();
-        return result.isGranted;
-      } else {
-        final status = await Permission.storage.status;
-        if (status.isGranted) return true;
-        final result = await Permission.storage.request();
-        return result.isGranted;
-      }
-    } catch (e) {
-      return false;
-    }
+  static String _generateFileName(String prefix, String extension) {
+    final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+    return '${prefix}_$timestamp.$extension';
   }
 
   static Future<List<File>> getExportFiles() async {
@@ -129,6 +126,7 @@ class ExportService {
       }
       return [];
     } catch (e) {
+      debugPrint('Gagal membaca daftar file ekspor: $e');
       return [];
     }
   }
@@ -141,6 +139,8 @@ class ExportService {
           await files[i].delete();
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      debugPrint('Gagal membersihkan file ekspor lama: $e');
+    }
   }
 }

@@ -65,7 +65,7 @@ class ScanInitialView extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.grey[100]!),
+            border: Border.all(color: Colors.grey.shade100),
             boxShadow: [
               BoxShadow(
                 color: Colors.grey.withValues(alpha: 0.06),
@@ -78,21 +78,21 @@ class ScanInitialView extends StatelessWidget {
             children: [
               _GuideRow(
                 icon: FontAwesomeIcons.lightbulb,
-                color: Colors.amber[700]!,
+                color: Colors.amber.shade700,
                 title: 'Pencahayaan cukup',
                 subtitle: 'Pastikan cahaya terang dan tidak berbayang',
               ),
               const SizedBox(height: 14),
               _GuideRow(
                 icon: FontAwesomeIcons.expand,
-                color: Colors.blue[700]!,
+                color: Colors.blue.shade700,
                 title: 'Posisi struk rata',
                 subtitle: 'Ratakan nota agar tepinya terdeteksi sempurna',
               ),
               const SizedBox(height: 14),
               _GuideRow(
                 icon: FontAwesomeIcons.bolt,
-                color: Colors.green[700]!,
+                color: Colors.green.shade700,
                 title: 'Otomatis terisi',
                 subtitle: 'Total belanja & nama toko diekstrak oleh AI',
               ),

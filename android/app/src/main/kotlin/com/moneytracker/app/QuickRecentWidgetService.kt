@@ -48,7 +48,7 @@ class QuickRecentWidgetFactory(
         val views = RemoteViews(context.packageName, R.layout.widget_recent_list_item)
         
         if (position < txs.length()) {
-            val tx = txs.getJSONObject(position)
+            val tx = txs.optJSONObject(position) ?: return views
             views.setTextViewText(R.id.item_emoji, tx.optString("emoji", ""))
             views.setTextViewText(R.id.item_title, tx.optString("title", ""))
             views.setTextViewText(R.id.item_amount, "Rp${tx.optString("amount", "0")}")

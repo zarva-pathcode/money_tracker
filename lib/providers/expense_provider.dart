@@ -96,31 +96,30 @@ class ExpenseProvider with ChangeNotifier {
     final detected = SubscriptionService.detectSubscriptions(_expenses);
     final saved = SubscriptionService.loadFromHive(_hiveService);
     final merged = <String, SubscriptionInfo>{};
-    for (final s in saved) merged[s.key] = s;
+    for (final s in saved) {
+      merged[s.key] = s;
+    }
+    bool hasNew = false;
     for (final d in detected) {
       if (!merged.containsKey(d.key)) {
         merged[d.key] = d;
+        hasNew = true;
       }
     }
     _subscriptions = merged.values.toList();
-    SubscriptionService.saveToHive(_hiveService, _subscriptions);
+    if (hasNew) {
+      SubscriptionService.saveToHive(_hiveService, _subscriptions);
+    }
   }
 
   void _syncRecentWidget() {
-    final allTimeInc = _expenses
-        .where((e) => e.type == 'income')
-        .fold(0.0, (sum, e) => sum + e.amount);
-    final allTimeExp = _expenses
-        .where((e) => e.type == 'expense')
-        .fold(0.0, (sum, e) => sum + e.amount);
-    final allTimeBal = allTimeInc - allTimeExp;
-    final recent = List<Expense>.from(_expenses.where((e) => e.type == 'expense'))
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final payDay = _hiveService.getSetting('period_start_day', 1).clamp(1, 31);
+    final payload = RecentWidgetProvider.buildPayload(_expenses, payDay: payDay);
     RecentWidgetProvider.sync(
-      balance: allTimeBal,
-      periodExpenses: balance,
-      balanceLabel: _selectedMonthFilter == MonthFilter.all ? 'Total' : 'Bulan Ini',
-      recentExpenses: recent.take(15).toList(),
+      balance: payload.balance,
+      periodExpenses: payload.periodExpenses,
+      balanceLabel: payDay > 1 ? 'Periode Ini' : 'Bulan Ini',
+      recentExpenses: payload.recent,
     );
   }
 
@@ -189,9 +188,11 @@ class ExpenseProvider with ChangeNotifier {
   }
 
   List<Expense> _filterByCustomDateRange(List<Expense> expenses) {
-    if (_startDate == null || _endDate == null) return expenses;
-    final start = DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
-    final end = DateTime(_endDate!.year, _endDate!.month, _endDate!.day)
+    final sd = _startDate;
+    final ed = _endDate;
+    if (sd == null || ed == null) return expenses;
+    final start = DateTime(sd.year, sd.month, sd.day);
+    final end = DateTime(ed.year, ed.month, ed.day)
         .add(const Duration(days: 1))
         .subtract(const Duration(seconds: 1));
     return expenses.where((expense) {
@@ -211,11 +212,13 @@ class ExpenseProvider with ChangeNotifier {
 
   List<Expense> _filterByPrice(List<Expense> expenses) {
     var result = expenses;
-    if (_minAmount != null) {
-      result = result.where((e) => e.amount >= _minAmount!).toList();
+    final min = _minAmount;
+    if (min != null) {
+      result = result.where((e) => e.amount >= min).toList();
     }
-    if (_maxAmount != null) {
-      result = result.where((e) => e.amount <= _maxAmount!).toList();
+    final max = _maxAmount;
+    if (max != null) {
+      result = result.where((e) => e.amount <= max).toList();
     }
     return result;
   }
@@ -275,14 +278,7 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<void> addExpense(Expense expense, {String? sttCategory}) async {
     final resolvedTitle = _resolveTitle(expense.title);
-    final updated = Expense(
-      id: expense.id,
-      title: resolvedTitle,
-      amount: expense.amount,
-      date: expense.date,
-      category: expense.category,
-      type: expense.type,
-    );
+    final updated = expense.copyWith(title: resolvedTitle);
     _saveCorrectionIfNeeded(sttCategory, expense.category, resolvedTitle);
     await _hiveService.addExpense(updated);
     loadExpenses();
@@ -291,16 +287,7 @@ class ExpenseProvider with ChangeNotifier {
   Future<void> addAllExpenses(List<Expense> expenses) async {
     if (expenses.isEmpty) return;
     final resolved = expenses
-        .map(
-          (e) => Expense(
-            id: e.id,
-            title: _resolveTitle(e.title),
-            amount: e.amount,
-            date: e.date,
-            category: e.category,
-            type: e.type,
-          ),
-        )
+        .map((e) => e.copyWith(title: _resolveTitle(e.title)))
         .toList();
     await _hiveService.addAllExpenses(resolved);
     loadExpenses();
@@ -407,14 +394,7 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<void> editExpense(Expense updatedExpense, {String? sttCategory}) async {
     final resolvedTitle = _resolveTitle(updatedExpense.title);
-    final updated = Expense(
-      id: updatedExpense.id,
-      title: resolvedTitle,
-      amount: updatedExpense.amount,
-      date: updatedExpense.date,
-      category: updatedExpense.category,
-      type: updatedExpense.type,
-    );
+    final updated = updatedExpense.copyWith(title: resolvedTitle);
     _saveCorrectionIfNeeded(sttCategory, updatedExpense.category, resolvedTitle);
     await _hiveService.updateExpense(updated);
     loadExpenses();

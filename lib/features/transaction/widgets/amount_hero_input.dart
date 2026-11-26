@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
 
-/// Kartu hero input nominal: angka besar + tombol reset + pill cepat.
-/// Mendengarkan [controller] via ValueListenableBuilder sehingga hanya
-/// kartu ini yang rebuild saat angka berubah (dipakai tambah & edit).
+/// Kartu hero input nominal bergaya Glass (60-30-10 Electric Cobalt).
 class AmountHeroInput extends StatelessWidget {
   final TextEditingController controller;
   final String transactionType;
@@ -26,22 +26,12 @@ class AmountHeroInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isExpense = transactionType == 'expense';
-    final accent = isExpense ? Colors.red[700]! : Colors.green[700]!;
+    final amountColor =
+        isExpense ? AppTheme.deepInk : AppTheme.emeraldPositive;
 
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -50,13 +40,12 @@ class AmountHeroInput extends StatelessWidget {
             children: [
               Text(
                 isExpense ? 'Nominal Pengeluaran' : 'Nominal Pemasukan',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.grey[500],
+                  color: AppTheme.mutedText,
                 ),
               ),
-              // Tombol reset nominal, muncul hanya jika ada angka.
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
                 builder: (context, value, _) {
@@ -68,14 +57,14 @@ class AmountHeroInput extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
                       padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
+                      decoration: const BoxDecoration(
+                        color: AppTheme.scaffoldBg,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.close_rounded,
                         size: 14,
-                        color: Colors.grey[600],
+                        color: AppTheme.slateText,
                       ),
                     ),
                   );
@@ -84,7 +73,6 @@ class AmountHeroInput extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          // Angka besar, tap untuk memunculkan keyboard numerik.
           GestureDetector(
             onTap: onTapAmount,
             child: ValueListenableBuilder<TextEditingValue>(
@@ -94,19 +82,20 @@ class AmountHeroInput extends StatelessWidget {
                 return Text(
                   'Rp $text',
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                    color: accent,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: amountColor,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 );
               },
             ),
           ),
-          const SizedBox(height: 12),
-          // Pill pintasan nominal cepat.
+          const SizedBox(height: 14),
           Row(
             children: List.generate(_quickValues.length, (index) {
+              final isFirst = index == 0;
               return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(
@@ -114,23 +103,30 @@ class AmountHeroInput extends StatelessWidget {
                   ),
                   child: InkWell(
                     onTap: () => onQuickAdd(_quickValues[index]),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(13),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 7),
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
+                        color: isFirst
+                            ? AppTheme.cobaltTint
+                            : AppTheme.scaffoldBg,
+                        borderRadius: BorderRadius.circular(13),
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.2),
+                          color: isFirst
+                              ? AppTheme.electricCobalt.withValues(alpha: 0.25)
+                              : AppTheme.trackNeutral,
                         ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         _quickLabels[index],
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isFirst
+                              ? AppTheme.electricCobalt
+                              : AppTheme.deepInk,
+                          fontFeatures: AppTheme.tabularFigures,
                         ),
                       ),
                     ),

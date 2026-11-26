@@ -77,5 +77,60 @@ void main() {
         false,
       );
     });
+
+    test('batas tepat 00:00:00 awal periode dan 23:59:59 akhir periode', () {
+      expect(
+        PeriodHelper.isInPeriod(DateTime(2026, 6, 15, 0, 0, 0), 15, now: now),
+        true,
+      );
+      expect(
+        PeriodHelper.isInPeriod(DateTime(2026, 7, 14, 23, 59, 59), 15, now: now),
+        true,
+      );
+      expect(
+        PeriodHelper.isInPeriod(DateTime(2026, 6, 14, 23, 59, 59), 15, now: now),
+        false,
+      );
+    });
+  });
+
+  group('PeriodHelper chaos edge cases', () {
+    test('payDay 31 di tahun kabisat 2024 vs non-kabisat 2026', () {
+      expect(
+        PeriodHelper.getPeriodEnd(31, now: DateTime(2024, 1, 31)),
+        DateTime(2024, 2, 28, 23, 59, 59),
+      );
+      expect(
+        PeriodHelper.getPeriodStart(31, now: DateTime(2024, 2, 29)),
+        DateTime(2024, 2, 29),
+      );
+      expect(
+        PeriodHelper.getPeriodStart(31, now: DateTime(2026, 2, 28)),
+        DateTime(2026, 2, 28),
+      );
+    });
+
+    test('payDay tidak valid (0, -5, 99) di-clamp aman ke 1..31', () {
+      final now = DateTime(2026, 6, 15);
+      expect(PeriodHelper.getPeriodStart(0, now: now), DateTime(2026, 6, 1));
+      expect(PeriodHelper.getPeriodStart(-5, now: now), DateTime(2026, 6, 1));
+      expect(PeriodHelper.getPeriodStart(99, now: now), DateTime(2026, 5, 31));
+    });
+
+    test('getPeriodKey konsisten dalam periode dan berubah saat ganti periode',
+        () {
+      expect(
+        PeriodHelper.getPeriodKey(25, now: DateTime(2026, 6, 25)),
+        '2026-06-25',
+      );
+      expect(
+        PeriodHelper.getPeriodKey(25, now: DateTime(2026, 7, 24)),
+        '2026-06-25',
+      );
+      expect(
+        PeriodHelper.getPeriodKey(25, now: DateTime(2026, 7, 25)),
+        '2026-07-25',
+      );
+    });
   });
 }

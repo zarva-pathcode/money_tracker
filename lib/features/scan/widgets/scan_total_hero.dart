@@ -66,7 +66,7 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withValues(alpha: 0.07),
@@ -182,7 +182,7 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
               decoration: BoxDecoration(
                 color: Colors.grey[50],
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey[200]!),
+                border: Border.all(color: Colors.grey.shade200),
               ),
               child: Row(
                 children: [

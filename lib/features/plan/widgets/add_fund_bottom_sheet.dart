@@ -78,16 +78,34 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
-    if (amount > 0) {
-      Provider.of<PlanProvider>(context, listen: false).addFundToPlan(widget.plan.id, amount);
-      Provider.of<ExpenseProvider>(context, listen: false).addSavingsAllocation(
-        amount: amount,
-        planTitle: widget.plan.title,
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jumlah harus lebih dari 0')),
       );
+      return;
     }
-    Navigator.pop(context);
+
+    final planProvider = Provider.of<PlanProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+
+    try {
+      await planProvider.depositToPlan(
+        widget.plan.id,
+        amount,
+        expenseProvider: expenseProvider,
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menambah saldo tabungan. Silakan coba lagi.'),
+          ),
+        );
+      }
+    }
   }
 
   @override

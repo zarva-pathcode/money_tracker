@@ -190,7 +190,7 @@ void showClearAllDataDialog({
             ),
             const SizedBox(height: 12),
             Text(
-              "Tindakan ini akan menghapus seluruh riwayat transaksi Anda secara permanen. Data yang hilang tidak dapat dikembalikan.",
+              "Tindakan ini akan menghapus seluruh riwayat transaksi, target tabungan, anggaran, dan data langganan secara permanen. Data yang hilang tidak dapat dikembalikan.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,

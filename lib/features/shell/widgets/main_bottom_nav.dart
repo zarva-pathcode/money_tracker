@@ -1,8 +1,9 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Bottom navigation bar MainScreen: Home / Report / Plan / Settings
-/// dengan coakan (notch) untuk [VoiceFab] di tengah.
+/// Floating Frosted Glass Dock MainScreen: Beranda / Statistik / [FAB] / Rencana / Pengaturan.
 class MainBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onItemSelected;
@@ -15,53 +16,71 @@ class MainBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BottomAppBar(
-      shape: const CircularNotchedRectangle(),
-      notchMargin: 8.0,
-      color: Colors.white,
-      elevation: 20,
-      child: SizedBox(
-        height: 60,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _MainNavItem(
-              icon: FontAwesomeIcons.house,
-              label: 'Home',
-              index: 0,
-              currentIndex: currentIndex,
-              onTap: () => onItemSelected(0),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.94),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.deepInk.withValues(alpha: 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-            _MainNavItem(
-              icon: FontAwesomeIcons.chartPie,
-              label: 'Report',
-              index: 1,
-              currentIndex: currentIndex,
-              onTap: () => onItemSelected(1),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _MainNavItem(
+                  icon: FontAwesomeIcons.house,
+                  label: 'Beranda',
+                  index: 0,
+                  currentIndex: currentIndex,
+                  onTap: () => onItemSelected(0),
+                ),
+                _MainNavItem(
+                  icon: FontAwesomeIcons.chartSimple,
+                  label: 'Statistik',
+                  index: 1,
+                  currentIndex: currentIndex,
+                  onTap: () => onItemSelected(1),
+                ),
+                const SizedBox(width: 68),
+                _MainNavItem(
+                  icon: FontAwesomeIcons.bullseye,
+                  label: 'Rencana',
+                  index: 2,
+                  currentIndex: currentIndex,
+                  onTap: () => onItemSelected(2),
+                ),
+                _MainNavItem(
+                  icon: FontAwesomeIcons.gear,
+                  label: 'Pengaturan',
+                  index: 3,
+                  currentIndex: currentIndex,
+                  onTap: () => onItemSelected(3),
+                ),
+              ],
             ),
-            const SizedBox(width: 48),
-            _MainNavItem(
-              icon: FontAwesomeIcons.piggyBank,
-              label: 'Plan',
-              index: 2,
-              currentIndex: currentIndex,
-              onTap: () => onItemSelected(2),
-            ),
-            _MainNavItem(
-              icon: FontAwesomeIcons.gears,
-              label: 'Settings',
-              index: 3,
-              currentIndex: currentIndex,
-              onTap: () => onItemSelected(3),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Satu item navigasi bawah (ikon + label kecil).
 class _MainNavItem extends StatelessWidget {
   final FaIconData icon;
   final String label;
@@ -80,33 +99,44 @@ class _MainNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = currentIndex == index;
-    final color =
-        isSelected ? Theme.of(context).primaryColor : Colors.grey[400];
-
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              FaIcon(icon, color: color, size: 20),
-              const SizedBox(height: 4),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 10,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+      child: Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          label: label,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTheme.white : Colors.transparent,
+                  shape: BoxShape.circle,
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: AppTheme.deepInk.withValues(alpha: 0.08),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(
+                  child: FaIcon(
+                    icon,
+                    color: isSelected ? AppTheme.deepInk : AppTheme.mutedText,
+                    size: 18,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

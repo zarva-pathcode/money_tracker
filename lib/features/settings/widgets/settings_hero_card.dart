@@ -1,72 +1,84 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
+import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Kartu identitas aplikasi di atas layar Pengaturan:
-/// ikon dompet + nama + badge versi + label privasi lokal.
+/// Kartu identitas aplikasi bergaya Dark Ink (#141824) di atas layar Pengaturan.
 class SettingsHeroCard extends StatelessWidget {
   const SettingsHeroCard({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-    return Container(
+    final txCount = context.select<ExpenseProvider?, int>(
+      (p) => p?.allExpenses.length ?? 0,
+    );
+    final payDay = context.select<SettingsProvider?, int>(
+      (s) => s?.periodStartDay ?? 1,
+    );
+
+    return DarkInkCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 24,
       child: Row(
         children: [
           Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(16),
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: AppTheme.electricCobalt,
+              shape: BoxShape.circle,
             ),
-            child: FaIcon(FontAwesomeIcons.wallet, color: primary, size: 22),
+            alignment: Alignment.center,
+            child: const Text(
+              'MT',
+              style: TextStyle(
+                color: AppTheme.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Text('Money Tracker',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.grey[200]!),
-                      ),
-                      child: Text('v1.0.0',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey[600])),
-                    ),
-                  ],
+                const Text(
+                  'Keuangan Pribadi',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.white,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    FaIcon(FontAwesomeIcons.lock, size: 10, color: Colors.grey[500]),
-                    const SizedBox(width: 4),
-                    Text('Privat & Aman • Penyimpanan Lokal',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-                  ],
+                const SizedBox(height: 3),
+                Text(
+                  '$txCount transaksi · Offline Hive',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.65),
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
                 ),
               ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'Tgl $payDay',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.white,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
         ],

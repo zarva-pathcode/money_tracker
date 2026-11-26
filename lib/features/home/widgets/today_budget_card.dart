@@ -4,10 +4,14 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/animated_tap.dart';
+import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
-import 'package:money_tracker/shared/widgets/animated_tap.dart';
 
+/// Kartu Jatah Hari Ini di Beranda (GlassCard + PacingProgressBar).
 class TodayBudgetCard extends StatelessWidget {
   const TodayBudgetCard({super.key});
 
@@ -28,127 +32,63 @@ class TodayBudgetCard extends StatelessWidget {
     final progress = info.progress;
     final isWarning = !isOver && progress > 0.85;
 
-    final statusColor =
-        isOver
-            ? const Color(0xFFE11D48)
-            : (isWarning ? const Color(0xFFD97706) : const Color(0xFF16A34A));
-    final statusBg =
-        isOver
-            ? const Color(0xFFFFF1F2)
-            : (isWarning ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4));
+    final statusColor = isOver
+        ? AppTheme.redDanger
+        : (isWarning ? AppTheme.amberWarning : AppTheme.electricCobalt);
+    final statusBg = isOver
+        ? AppTheme.redTint
+        : (isWarning ? AppTheme.amberTint : AppTheme.cobaltTint);
 
-    final statusLabel =
-        isOver
-            ? 'Lebih ${Formatters.formatRupiah(info.globalRemainingToday.abs())}'
-            : 'Sisa ${Formatters.formatRupiah(info.globalRemainingToday)}';
+    final pctText = '${(progress * 100).clamp(0, 999).round()}%';
+    final dayFraction = DateTime.now().hour / 24.0;
 
     return AnimatedTap(
       onTap: () => _showBreakdownBottomSheet(context, info),
-      child: Container(
+      child: GlassCard(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: statusColor.withValues(alpha: 0.25),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: statusColor.withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
+        borderRadius: 22,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header: ikon glow + judul + badge status
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: statusColor.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: FaIcon(
-                    isOver
-                        ? FontAwesomeIcons.triangleExclamation
-                        : FontAwesomeIcons.shieldHalved,
-                    size: 16,
-                    color: statusColor,
-                  ),
-                ),
-                const SizedBox(width: 11),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Jatah Belanja Hari Ini',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.black87,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isOver
-                            ? 'Melebihi batas harian'
-                            : (isWarning
-                                ? 'Mendekati batas harian'
-                                : 'Belanja aman hari ini'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.grey[500],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                  child: Text(
+                    'Jatah Hari Ini · Sisa ${info.remainingDays} hr',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.slateText,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 6,
+                    horizontal: 10,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: statusBg,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: 0.3),
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    statusLabel,
+                    isOver
+                        ? 'Over ${Formatters.formatRupiah(info.globalRemainingToday.abs())}'
+                        : pctText,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: statusColor,
+                      fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-
-            // Hero angka: terpakai / jatah harian
+            const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
@@ -156,88 +96,30 @@ class TodayBudgetCard extends StatelessWidget {
                 Text(
                   Formatters.formatRupiah(info.globalSpentToday),
                   style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black87,
-                    letterSpacing: -0.5,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.deepInk,
+                    letterSpacing: -0.4,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
                 Text(
                   ' / ${Formatters.formatRupiah(info.globalDailyAllowance)}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade500,
+                    color: AppTheme.mutedText,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-
-            // Progress bar modern 8px
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: Colors.grey.shade100,
-                valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Footer: info periode + tombol rincian
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_month_rounded,
-                      size: 13,
-                      color: Colors.grey.shade500,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Sisa ${info.remainingDays} hari • Re-balance otomatis',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Rincian',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: statusColor,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      FaIcon(
-                        FontAwesomeIcons.chevronRight,
-                        size: 10,
-                        color: statusColor,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            PacingProgressBar(
+              progress: progress,
+              pacingProgress: dayFraction,
+              color: statusColor,
+              height: 8,
             ),
           ],
         ),
@@ -267,29 +149,28 @@ class _BreakdownBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final isOver = info.globalRemainingToday < 0;
     final statusColor =
-        isOver ? const Color(0xFFE11D48) : const Color(0xFF16A34A);
+        isOver ? AppTheme.redDanger : AppTheme.electricCobalt;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.8,
+      initialChildSize: 0.78,
       minChildSize: 0.5,
-      maxChildSize: 0.95,
+      maxChildSize: 0.94,
       expand: false,
       builder: (context, scrollController) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFF7F8FA),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            color: AppTheme.scaffoldBg,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
           ),
           child: Column(
             children: [
-              // Gagang tarik
               Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 4),
                 child: Container(
                   width: 44,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey[300],
+                    color: AppTheme.mutedText.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -299,100 +180,65 @@ class _BreakdownBottomSheet extends StatelessWidget {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   children: [
-                    // Judul + deskripsi rollover
                     const Text(
                       'Rincian Jatah Harian',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: Colors.black87,
+                        color: AppTheme.deepInk,
                       ),
-                    )
-                        .animate()
-                        .fadeIn(duration: 300.ms, curve: Curves.easeOut),
+                    ).animate().fadeIn(duration: 280.ms),
                     const SizedBox(height: 4),
                     Text(
-                      'Rollover otomatis • ${info.remainingDays} hari tersisa di periode ini',
-                      style: TextStyle(
+                      'Rollover otomatis · ${info.remainingDays} hari tersisa di periode ini',
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade500,
-                      ),
-                    )
-                        .animate()
-                        .fadeIn(
-                          delay: 60.ms,
-                          duration: 300.ms,
-                          curve: Curves.easeOut,
-                        ),
-                    const SizedBox(height: 14),
-                    // Kartu ringkasan total harian
-                    _SummaryCard(info: info, statusColor: statusColor)
-                        .animate()
-                        .fadeIn(
-                          delay: 120.ms,
-                          duration: 350.ms,
-                          curve: Curves.easeOut,
-                        )
-                        .slideY(
-                          begin: 0.12,
-                          end: 0,
-                          delay: 120.ms,
-                          duration: 350.ms,
-                          curve: Curves.easeOutQuad,
-                        ),
-                    const SizedBox(height: 16),
-                    // Judul daftar kategori
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Jatah per Kategori',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          Text(
-                            '${info.categories.length} kategori',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade500,
-                            ),
-                          ),
-                        ],
+                        color: AppTheme.slateText,
                       ),
                     ),
-                    if (info.categories.isEmpty)
-                      _emptyState()
-                    else
-                      ...info.categories.asMap().entries.map((entry) {
-                        final item = entry.value;
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom:
-                                entry.key == info.categories.length - 1
-                                    ? 0
-                                    : 10,
+                    const SizedBox(height: 14),
+                    _SummaryCard(info: info, statusColor: statusColor),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Jatah per Kategori',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.deepInk,
                           ),
-                          child: _CategoryTile(item: item)
-                              .animate()
-                              .fadeIn(
-                                delay: (180 + entry.key * 50).ms,
-                                duration: 300.ms,
-                                curve: Curves.easeOut,
-                              )
-                              .slideY(
-                                begin: 0.12,
-                                end: 0,
-                                delay: (180 + entry.key * 50).ms,
-                                duration: 300.ms,
-                                curve: Curves.easeOutQuad,
-                              ),
-                        );
-                      }),
+                        ),
+                        Text(
+                          '${info.categories.length} kategori',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.mutedText,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (info.categories.isEmpty)
+                      const GlassCard(
+                        child: Center(
+                          child: Text(
+                            'Belum ada kategori anggaran yang diatur',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.mutedText,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      ...info.categories.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _CategoryTile(item: item),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -402,43 +248,8 @@ class _BreakdownBottomSheet extends StatelessWidget {
       },
     );
   }
-
-  Widget _emptyState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              shape: BoxShape.circle,
-            ),
-            child: FaIcon(
-              FontAwesomeIcons.wallet,
-              size: 24,
-              color: Colors.grey[400],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Belum ada kategori budget yang diatur',
-            style: TextStyle(fontSize: 13, color: Colors.grey[500]),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-/// Kartu ringkasan total harian: terpakai / jatah / sisa global.
 class _SummaryCard extends StatelessWidget {
   final SmartDailyBudgetInfo info;
   final Color statusColor;
@@ -448,20 +259,8 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOver = info.globalRemainingToday < 0;
-    return Container(
+    return DarkInkCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            statusColor.withValues(alpha: 0.14),
-            statusColor.withValues(alpha: 0.04),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: statusColor.withValues(alpha: 0.22)),
-      ),
       child: Row(
         children: [
           Expanded(
@@ -470,21 +269,29 @@ class _SummaryCard extends StatelessWidget {
               value: Formatters.formatRupiah(info.globalSpentToday),
             ),
           ),
-          Container(width: 1, height: 40, color: Colors.grey[300]),
+          Container(
+            width: 1,
+            height: 36,
+            color: Colors.white.withValues(alpha: 0.16),
+          ),
           Expanded(
             child: _summaryItem(
-              label: 'Jatah Hari Ini',
+              label: 'Jatah',
               value: Formatters.formatRupiah(info.globalDailyAllowance),
             ),
           ),
-          Container(width: 1, height: 40, color: Colors.grey[300]),
+          Container(
+            width: 1,
+            height: 36,
+            color: Colors.white.withValues(alpha: 0.16),
+          ),
           Expanded(
             child: _summaryItem(
               label: isOver ? 'Lebih' : 'Sisa',
               value: Formatters.formatRupiah(
                 info.globalRemainingToday.abs(),
               ),
-              valueColor: statusColor,
+              valueColor: isOver ? const Color(0xFFFCA5A5) : AppTheme.skyAccent,
             ),
           ),
         ],
@@ -501,15 +308,19 @@ class _SummaryCard extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.white.withValues(alpha: 0.65),
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: valueColor ?? Colors.black87,
+            color: valueColor ?? AppTheme.white,
+            fontFeatures: AppTheme.tabularFigures,
           ),
           textAlign: TextAlign.center,
         ),
@@ -518,7 +329,6 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// Tile kartu per kategori: ikon + target + progres mini + sisa.
 class _CategoryTile extends StatelessWidget {
   final CategoryAllowanceInfo item;
 
@@ -528,50 +338,24 @@ class _CategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCatOver = item.isOver;
     final style = Constants.getCategoryStyle(item.category);
-    final catColor = style.color;
-    final catIcon = style.icon;
+    final accent = isCatOver ? AppTheme.redDanger : AppTheme.electricCobalt;
 
-    String targetLabel = 'Target Harian';
-    String unit = '/hr';
-    if (item.granularity == 'weekly') {
-      targetLabel = 'Target Mingguan';
-      unit = '/mgg';
-    } else if (item.granularity == 'monthly') {
-      targetLabel = 'Target Bulanan';
-      unit = '/bln';
-    }
-
-    final badgeColor =
-        isCatOver ? Colors.red.shade700 : Colors.green.shade700;
-    final badgeBg = isCatOver ? Colors.red[50]! : Colors.green[50]!;
-
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey[100]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      borderRadius: 20,
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: catColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  color: isCatOver ? AppTheme.redTint : AppTheme.cobaltTint,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(
-                  child: FaIcon(catIcon, size: 18, color: catColor),
+                  child: FaIcon(style.icon, size: 16, color: accent),
                 ),
               ),
               const SizedBox(width: 12),
@@ -584,66 +368,36 @@ class _CategoryTile extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
+                        color: AppTheme.deepInk,
                       ),
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      '$targetLabel: ${Formatters.formatRupiah(item.dailyAllowance)}$unit',
-                      style: TextStyle(
+                      'Jatah: ${Formatters.formatRupiah(item.dailyAllowance)}',
+                      style: const TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade500,
+                        color: AppTheme.mutedText,
+                        fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    Formatters.formatRupiah(item.spentToday),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      isCatOver
-                          ? 'Over ${Formatters.formatRupiah(item.remainingToday.abs())}'
-                          : 'Sisa ${Formatters.formatRupiah(item.remainingToday)}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                Formatters.formatRupiah(item.spentToday),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: isCatOver ? AppTheme.redDanger : AppTheme.deepInk,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: item.progress,
-              minHeight: 6,
-              backgroundColor: Colors.grey[100],
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isCatOver ? Colors.red.shade600 : catColor,
-              ),
-            ),
+          PacingProgressBar(
+            progress: item.progress,
+            color: accent,
+            height: 6,
           ),
         ],
       ),

@@ -123,7 +123,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.grey[100]!),
+                  border: Border.all(color: Colors.grey.shade100),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,7 +178,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.grey[100]!),
+                  border: Border.all(color: Colors.grey.shade100),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

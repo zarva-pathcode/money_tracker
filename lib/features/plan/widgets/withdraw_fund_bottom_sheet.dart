@@ -80,7 +80,7 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,12 +98,22 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
     final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
 
-    expenseProvider.withdrawSavingsAllocation(
-      amount: amount,
-      planTitle: widget.plan.title,
-    );
-    planProvider.withdrawFromPlan(widget.plan.id, amount);
-    Navigator.pop(context);
+    try {
+      await planProvider.withdrawFromPlanWithSync(
+        widget.plan.id,
+        amount,
+        expenseProvider: expenseProvider,
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menarik saldo tabungan. Silakan coba lagi.'),
+          ),
+        );
+      }
+    }
   }
 
   @override

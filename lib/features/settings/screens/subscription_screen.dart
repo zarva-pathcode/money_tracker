@@ -56,7 +56,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Colors.indigo[400]!, Colors.indigo[300]!],
+                      colors: [Colors.indigo.shade400, Colors.indigo.shade300],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -111,7 +111,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
       ),
       child: Row(
         children: [

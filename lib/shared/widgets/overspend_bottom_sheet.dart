@@ -119,7 +119,16 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final totalAllocated = _totalAllocated;
-    final isMatch = (totalAllocated - widget.shortfall).abs() < 1 && totalAllocated > 0;
+    final isInsufficientTotalSavings =
+        widget.totalPlansBalance < widget.shortfall;
+    final targetAmount =
+        isInsufficientTotalSavings ? widget.totalPlansBalance : widget.shortfall;
+    final isMatch = isInsufficientTotalSavings
+        ? (totalAllocated > 0 &&
+            totalAllocated <= widget.totalPlansBalance + 0.01)
+        : (totalAllocated > 0 &&
+            (totalAllocated - widget.shortfall).abs() < 1);
+    final diff = targetAmount - totalAllocated;
 
     return Container(
       decoration: const BoxDecoration(
@@ -148,7 +157,7 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                   decoration: BoxDecoration(
                     color: Colors.orange[50],
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.orange[200]!),
+                    border: Border.all(color: Colors.orange.shade200),
                   ),
                   child: Row(
                     children: [
@@ -171,6 +180,13 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                               'Kekurangan ${Formatters.formatCurrency(widget.shortfall)}',
                               style: TextStyle(fontSize: 13, color: Colors.orange[800]),
                             ),
+                            if (isInsufficientTotalSavings) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Total tabungan lebih kecil dari kekurangan; sisa kekurangan membuat saldo periode negatif.',
+                                style: TextStyle(fontSize: 11, color: Colors.orange[700]),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -198,7 +214,7 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                   color: isSelected ? Colors.blue[50] : Colors.grey[50],
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isSelected ? Colors.blue[200]! : Colors.grey[200]!,
+                    color: isSelected ? Colors.blue.shade200 : Colors.grey.shade200,
                   ),
                 ),
                 child: InkWell(
@@ -252,11 +268,11 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide(color: Colors.blue[200]!),
+                                  borderSide: BorderSide(color: Colors.blue.shade200),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide(color: Colors.blue[200]!),
+                                  borderSide: BorderSide(color: Colors.blue.shade200),
                                 ),
                                 prefixText: 'Rp ',
                                 prefixStyle: TextStyle(fontSize: 12, color: Colors.blue[600]),
@@ -295,11 +311,18 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                   ),
                 ),
                 if (!isMatch && totalAllocated > 0)
-                  Text(
-                    ' (kurang ${Formatters.formatCurrency(widget.shortfall - totalAllocated)})',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.red[400],
+                  Flexible(
+                    child: Text(
+                      diff > 1
+                          ? ' (kurang ${Formatters.formatCurrency(diff)})'
+                          : (diff < -1
+                              ? ' (lebih ${Formatters.formatCurrency(diff.abs())})'
+                              : ''),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.red[400],
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],

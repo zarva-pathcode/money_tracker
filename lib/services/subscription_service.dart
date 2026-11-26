@@ -74,38 +74,48 @@ class SubscriptionService {
   static List<SubscriptionInfo> detectSubscriptions(List<Expense> allExpenses) {
     if (allExpenses.length < 5) return [];
 
-    // Kelompokkan expense berdasarkan title similarity
-    final groups = <String, List<Expense>>{};
-    final processed = <String>{};
-
+    // Tahap 1 (O(n)): kelompokkan dulu berdasarkan judul ternormalisasi persis
+    final exactBuckets = <String, List<Expense>>{};
     for (final e in allExpenses) {
       if (e.type != 'expense' || e.category == 'Tabungan') continue;
-      if (processed.contains(e.id)) continue;
-
       final normalized = normalizeTitle(e.title);
       if (normalized.isEmpty) continue;
+      exactBuckets.putIfAbsent(normalized, () => <Expense>[]).add(e);
+    }
 
-      final group = <Expense>[e];
-      processed.add(e.id);
+    // Tahap 2 (O(k^2) dengan length-ratio pruning): gabungkan kunci unik yang mirip
+    final groups = <String, List<Expense>>{};
+    final keys = exactBuckets.keys.toList();
+    final processedKeys = <String>{};
 
-      for (final other in allExpenses) {
-        if (other.type != 'expense' || processed.contains(other.id)) continue;
-        final otherNorm = normalizeTitle(other.title);
-        if (otherNorm.isEmpty) continue;
-        if (similarity(normalized, otherNorm) >= _similarityThreshold) {
-          group.add(other);
-          processed.add(other.id);
+    for (int i = 0; i < keys.length; i++) {
+      final keyA = keys[i];
+      if (processedKeys.contains(keyA)) continue;
+      processedKeys.add(keyA);
+
+      final group = List<Expense>.from(exactBuckets[keyA]!);
+      for (int j = i + 1; j < keys.length; j++) {
+        final keyB = keys[j];
+        if (processedKeys.contains(keyB)) continue;
+
+        final maxLen = keyA.length > keyB.length ? keyA.length : keyB.length;
+        final minLen = keyA.length < keyB.length ? keyA.length : keyB.length;
+        if (maxLen > 0 && (minLen / maxLen) < _similarityThreshold) continue;
+
+        if (similarity(keyA, keyB) >= _similarityThreshold) {
+          group.addAll(exactBuckets[keyB]!);
+          processedKeys.add(keyB);
         }
       }
 
       if (group.length >= _minOccurrences) {
         // Cek apakah terjadi di tanggal yang mirip setiap bulan
         final days = group.map((e) => e.date.day).toList();
-        final medianDay = days..sort();
-        final mid = medianDay[medianDay.length ~/ 2];
+        final sortedDays = List<int>.from(days)..sort();
+        final mid = sortedDays[sortedDays.length ~/ 2];
         final withinTolerance = days.every((d) => (d - mid).abs() <= _dayTolerance);
         if (withinTolerance) {
-          groups[normalized] = group;
+          groups[keyA] = group;
         }
       }
     }

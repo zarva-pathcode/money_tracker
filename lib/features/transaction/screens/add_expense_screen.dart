@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
@@ -510,25 +511,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
     final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
 
-    // Mode: Bayar dari Tabungan — withdraw + skip overspend
-    if (_payFromSavings && _transactionType == 'expense' && _selectedGoal != null) {
-      await expenseProvider.withdrawSavingsAllocation(
-        amount: amount,
-        planTitle: _selectedGoal!.title,
-      );
-      await planProvider.withdrawFromPlan(_selectedGoal!.id, amount);
-    } else if (_transactionType == 'expense') {
-      final proceed = await expenseProvider.handleOverspendIfNeeded(
-        amount: amount,
-        payDay: settingsProvider.periodStartDay,
-        context: context,
-        planProvider: planProvider,
-      );
-      if (!proceed) return;
-    }
-
     final newExpense = Expense(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: const Uuid().v4(),
       title: _titleController.text,
       amount: amount,
       date: _selectedDate,
@@ -536,22 +520,66 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       type: _transactionType,
     );
 
-    if (_isSubscription && _transactionType == 'expense') {
-      expenseProvider.saveSubscriptionData(
-        _titleController.text.toLowerCase().trim(),
-        {
-          'key': _titleController.text.toLowerCase().trim(),
-          'title': _titleController.text,
-          'category': _selectedCategory,
-          'amount': amount,
-          'dayOfMonth': _selectedDate.day,
-          'isAutoDetected': false,
-          'isActive': true,
-        },
-      );
+    try {
+      // Mode: Bayar dari Tabungan — validasi saldo & eksekusi atomik via SavingsService
+      if (_payFromSavings &&
+          _transactionType == 'expense' &&
+          _selectedGoal != null) {
+        if (amount > _selectedGoal!.currentAmount) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Saldo tabungan "${_selectedGoal!.title}" tidak mencukupi (tersedia ${Formatters.formatRupiah(_selectedGoal!.currentAmount)})',
+              ),
+            ),
+          );
+          return;
+        }
+        await planProvider.payExpenseFromPlan(
+          planId: _selectedGoal!.id,
+          expense: newExpense,
+          expenseProvider: expenseProvider,
+        );
+      } else {
+        if (_transactionType == 'expense') {
+          final proceed = await expenseProvider.handleOverspendIfNeeded(
+            amount: amount,
+            payDay: settingsProvider.periodStartDay,
+            context: context,
+            planProvider: planProvider,
+          );
+          if (!proceed) return;
+        }
+        await expenseProvider.addExpense(
+          newExpense,
+          sttCategory: widget.preSelectedCategory,
+        );
+      }
+
+      if (_isSubscription && _transactionType == 'expense') {
+        expenseProvider.saveSubscriptionData(
+          _titleController.text.toLowerCase().trim(),
+          {
+            'key': _titleController.text.toLowerCase().trim(),
+            'title': _titleController.text,
+            'category': _selectedCategory,
+            'amount': amount,
+            'dayOfMonth': _selectedDate.day,
+            'isAutoDetected': false,
+            'isActive': true,
+          },
+        );
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan transaksi. Silakan coba lagi.'),
+          ),
+        );
+      }
     }
-    await expenseProvider.addExpense(newExpense, sttCategory: widget.preSelectedCategory);
-    if (mounted) Navigator.pop(context);
   }
 
   Widget _buildSubscriptionToggle() {

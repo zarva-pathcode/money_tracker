@@ -40,9 +40,13 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       decimalDigits: 0,
     );
 
-    // Separate income and expense
-    final expenses = widget.expenses.where((e) => e.type == 'expense').toList();
-    final incomes = widget.expenses.where((e) => e.type == 'income').toList();
+    // Pisahkan pemasukan & pengeluaran operasional (exclude transfer Tabungan)
+    final expenses = widget.expenses
+        .where((e) => e.type == 'expense' && e.category != 'Tabungan')
+        .toList();
+    final incomes = widget.expenses
+        .where((e) => e.type == 'income' && e.category != 'Tabungan')
+        .toList();
 
     final totalExpense = expenses.fold<double>(0, (sum, e) => sum + e.amount);
     final totalIncome = incomes.fold<double>(0, (sum, e) => sum + e.amount);
@@ -227,14 +231,14 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             selected: !_showIncome,
             icon: FontAwesomeIcons.arrowUp,
             label: 'Pengeluaran',
-            activeColor: Colors.red[700]!,
+            activeColor: Colors.red.shade700,
             onTap: () => setState(() => _showIncome = false),
           ),
           _buildToggleItem(
             selected: _showIncome,
             icon: FontAwesomeIcons.arrowDown,
             label: 'Pemasukan',
-            activeColor: Colors.green[700]!,
+            activeColor: Colors.green.shade700,
             onTap: () => setState(() => _showIncome = true),
           ),
         ],
@@ -302,15 +306,15 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
     NumberFormat compactFmt,
   ) {
     final isSurplus = saving >= 0;
-    final badgeColor = isSurplus ? Colors.green[700]! : Colors.red[700]!;
-    final badgeBg = isSurplus ? Colors.green[50]! : Colors.red[50]!;
+    final badgeColor = isSurplus ? Colors.green.shade700 : Colors.red.shade700;
+    final badgeBg = isSurplus ? Colors.green.shade50 : Colors.red.shade50;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withValues(alpha: 0.06),
@@ -328,7 +332,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   icon: FontAwesomeIcons.arrowDown,
                   label: 'Pemasukan',
                   value: '+ ${compactFmt.format(totalIncome)}',
-                  color: Colors.green[700]!,
+                  color: Colors.green.shade700,
                 ),
               ),
               Container(width: 1, height: 48, color: Colors.grey[200]),
@@ -337,7 +341,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   icon: FontAwesomeIcons.arrowUp,
                   label: 'Pengeluaran',
                   value: '− ${compactFmt.format(totalExpense)}',
-                  color: Colors.red[700]!,
+                  color: Colors.red.shade700,
                 ),
               ),
             ],
@@ -430,7 +434,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(color: Colors.grey.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
         ],
@@ -451,8 +455,8 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _legendPill(Colors.green[600]!, 'Pemasukan'),
-              _legendPill(Colors.red[500]!, 'Pengeluaran'),
+              _legendPill(Colors.green.shade600, 'Pemasukan'),
+              _legendPill(Colors.red.shade500, 'Pengeluaran'),
             ],
           ),
           const SizedBox(height: 8),
@@ -528,7 +532,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(
@@ -625,7 +629,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withValues(alpha: 0.06),
@@ -757,7 +761,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey[100]!),
+              border: Border.all(color: Colors.grey.shade100),
               boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4))],
             ),
             child: Column(

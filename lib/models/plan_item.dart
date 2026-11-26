@@ -42,6 +42,32 @@ class PlanItem extends HiveObject {
     this.isArchived = false,
   });
 
+  /// Menyalin plan dengan sebagian field diganti.
+  ///
+  /// Wajib dipakai setiap kali mengubah nominal, supaya [targetDate] dan
+  /// [isArchived] tidak ikut hilang.
+  PlanItem copyWith({
+    String? id,
+    String? title,
+    double? targetAmount,
+    double? currentAmount,
+    int? colorValue,
+    int? iconCodePoint,
+    DateTime? targetDate,
+    bool? isArchived,
+  }) {
+    return PlanItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      targetAmount: targetAmount ?? this.targetAmount,
+      currentAmount: currentAmount ?? this.currentAmount,
+      colorValue: colorValue ?? this.colorValue,
+      iconCodePoint: iconCodePoint ?? this.iconCodePoint,
+      targetDate: targetDate ?? this.targetDate,
+      isArchived: isArchived ?? this.isArchived,
+    );
+  }
+
   // Helper getters
   double get progressPercentage {
     if (targetAmount == 0) return 0;
@@ -51,15 +77,17 @@ class PlanItem extends HiveObject {
   bool get isCompleted => progressPercentage >= 1.0;
 
   int? get daysRemaining {
-    if (targetDate == null) return null;
-    final diff = targetDate!.difference(DateTime.now()).inDays;
+    final td = targetDate;
+    if (td == null) return null;
+    final diff = td.difference(DateTime.now()).inDays;
     return diff > 0 ? diff : 0;
   }
 
   double? get monthlyRecommendation {
-    if (targetDate == null || currentAmount >= targetAmount) return null;
+    final td = targetDate;
+    if (td == null || currentAmount >= targetAmount) return null;
     final now = DateTime.now();
-    final monthsLeft = (targetDate!.year - now.year) * 12 + (targetDate!.month - now.month);
+    final monthsLeft = (td.year - now.year) * 12 + (td.month - now.month);
     if (monthsLeft <= 0) return null;
     return ((targetAmount - currentAmount) / monthsLeft).clamp(0.0, double.infinity);
   }
@@ -68,6 +96,7 @@ class PlanItem extends HiveObject {
   FaIconData get icon => Constants.getPlanIcon(iconCodePoint);
 
   Map<String, dynamic> toMap() {
+    final td = targetDate;
     return {
       'id': id,
       'title': title,
@@ -75,7 +104,7 @@ class PlanItem extends HiveObject {
       'currentAmount': currentAmount,
       'colorValue': colorValue,
       'iconCodePoint': iconCodePoint,
-      if (targetDate != null) 'targetDate': targetDate!.toIso8601String(),
+      if (td != null) 'targetDate': td.toIso8601String(),
       'isArchived': isArchived,
     };
   }

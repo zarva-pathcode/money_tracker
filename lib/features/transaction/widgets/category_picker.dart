@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
+/// Pemilih kategori bergaya Glass Squircle monokrom + highlight Electric Cobalt.
 class CategoryPicker extends StatelessWidget {
   final String selectedCategory;
   final String transactionType;
@@ -26,18 +28,18 @@ class CategoryPicker extends StatelessWidget {
         const Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            "Kategori",
+            'Kategori',
             style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-              color: Colors.black87,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: AppTheme.slateText,
             ),
           ),
         ),
         const SizedBox(height: 12),
         Wrap(
-          spacing: 16,
-          runSpacing: 16,
+          spacing: 10,
+          runSpacing: 10,
           alignment: WrapAlignment.start,
           children: categories
               .map((category) => _buildItem(category))
@@ -50,53 +52,56 @@ class CategoryPicker extends StatelessWidget {
   Widget _buildItem(String category) {
     final isSelected = selectedCategory == category;
     final style = Constants.getCategoryStyle(category);
-    final color = style.color;
-    final icon = style.icon;
 
     return GestureDetector(
       onTap: () => onCategoryChanged(category),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: isSelected ? color : Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isSelected ? Colors.transparent : Colors.grey[100]!,
-                width: 1,
-              ),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : [],
-            ),
-            child: Center(
-              child: FaIcon(
-                icon,
-                color: isSelected ? Colors.white : Colors.grey[500],
-                size: 22,
-              ),
-            ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 80,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppTheme.cobaltTint
+              : Colors.white.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected ? AppTheme.electricCobalt : AppTheme.white,
+            width: isSelected ? 1.5 : 1.0,
           ),
-          const SizedBox(height: 8),
-          Text(
-            category,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? Colors.black87 : Colors.grey[600],
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppTheme.electricCobalt.withValues(alpha: 0.14),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FaIcon(
+              style.icon,
+              color:
+                  isSelected ? AppTheme.electricCobalt : AppTheme.slateText,
+              size: 18,
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              category,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected
+                    ? AppTheme.electricCobalt
+                    : AppTheme.slateText,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
     );
   }

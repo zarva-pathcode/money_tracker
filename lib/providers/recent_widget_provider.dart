@@ -4,9 +4,44 @@ import 'package:home_widget/home_widget.dart';
 import '../models/expense.dart';
 import '../utils/constants.dart';
 import '../utils/formatters.dart';
+import '../utils/period_helper.dart';
 
 class RecentWidgetProvider {
   static const _channel = 'QuickRecentWidget';
+
+  /// Membangun payload widget transaksi terbaru (saldo all-time, pengeluaran
+  /// operasional periode, dan maks 10 pengeluaran terbaru).
+  static ({
+    double balance,
+    double periodExpenses,
+    List<Expense> recent,
+  }) buildPayload(
+    List<Expense> allExpenses, {
+    required int payDay,
+    DateTime? now,
+  }) {
+    final allTimeInc = allExpenses
+        .where((e) => e.type == 'income')
+        .fold(0.0, (sum, e) => sum + e.amount);
+    final allTimeExp = allExpenses
+        .where((e) => e.type == 'expense')
+        .fold(0.0, (sum, e) => sum + e.amount);
+    final periodExp = allExpenses
+        .where((e) =>
+            e.type == 'expense' &&
+            e.category != 'Tabungan' &&
+            PeriodHelper.isInPeriod(e.date, payDay, now: now))
+        .fold(0.0, (sum, e) => sum + e.amount);
+    final recent = List<Expense>.from(
+      allExpenses.where((e) => e.type == 'expense'),
+    )..sort((a, b) => b.date.compareTo(a.date));
+
+    return (
+      balance: allTimeInc - allTimeExp,
+      periodExpenses: periodExp,
+      recent: recent.take(10).toList(),
+    );
+  }
 
   static Future<void> sync({
     required double balance,

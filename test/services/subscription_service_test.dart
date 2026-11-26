@@ -131,4 +131,49 @@ void main() {
       expect(SubscriptionService.isKnownSubscription('Any', []), false);
     });
   });
+
+  group('SubscriptionService.detectSubscriptions (chaos beban tinggi)', () {
+    test('3.000 transaksi selesai cepat dan tetap akurat mendeteksi langganan',
+        () {
+      final expenses = <Expense>[
+        // 2 langganan rutin (Netflix & Spotify)
+        for (int m = 1; m <= 3; m++)
+          Expense(
+            id: 'nf-$m',
+            title: 'Netflix Premium',
+            amount: 186000,
+            date: DateTime(2026, m, 10),
+            category: 'Hiburan',
+          ),
+        for (int m = 1; m <= 3; m++)
+          Expense(
+            id: 'sp-$m',
+            title: 'Spotify Family',
+            amount: 86900,
+            date: DateTime(2026, m, 20),
+            category: 'Hiburan',
+          ),
+      ];
+
+      // 2.994 transaksi acak dengan judul bervariasi
+      for (int i = 0; i < 2994; i++) {
+        expenses.add(Expense(
+          id: 'rnd-$i',
+          title: 'Transaksi Harian Ke $i',
+          amount: 15000 + (i % 50) * 1000,
+          date: DateTime(2026, (i % 12) + 1, (i % 28) + 1),
+          category: 'Makanan',
+        ));
+      }
+
+      final sw = Stopwatch()..start();
+      final result = SubscriptionService.detectSubscriptions(expenses);
+      sw.stop();
+
+      expect(result.length, 2);
+      expect(result.map((s) => s.title).toSet(),
+          {'Netflix Premium', 'Spotify Family'});
+      expect(sw.elapsedMilliseconds, lessThan(1500));
+    });
+  });
 }

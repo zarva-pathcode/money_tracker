@@ -36,6 +36,20 @@ class NotificationService {
   static const int _reminderIdBase = 100;
   static const int _budgetAlertIdBase = 200;
 
+  /// Menormalkan ID pengingat harian agar berada di rentang 100-199
+  /// tanpa double-offset (101 tetap 101, 1 menjadi 101).
+  static int resolveReminderNotificationId(int id) {
+    if (id >= _reminderIdBase && id < _budgetAlertIdBase) return id;
+    return _reminderIdBase + id.abs();
+  }
+
+  /// Menormalkan ID peringatan anggaran agar berada di rentang 200+
+  /// tanpa double-offset (200 tetap 200, 0 menjadi 200).
+  static int resolveBudgetAlertNotificationId(int id) {
+    if (id >= _budgetAlertIdBase) return id;
+    return _budgetAlertIdBase + id.abs();
+  }
+
   /// Mapping timezone abbreviation (non-IANA) ke IANA timezone name
   static const Map<String, String> _timezoneAliases = {
     'WIB': 'Asia/Jakarta',
@@ -264,8 +278,7 @@ class NotificationService {
     required String body,
     required TimeOfDay time,
   }) async {
-    // Gunakan ID unik untuk reminder (base 100 + id)
-    final notifId = _reminderIdBase + id;
+    final notifId = resolveReminderNotificationId(id);
 
     try {
       final now = tz.TZDateTime.now(tz.local);
@@ -387,8 +400,7 @@ class NotificationService {
     required String body,
   }) async {
     try {
-      // Budget alerts menggunakan ID base 200 + index
-      final notifId = _budgetAlertIdBase + id;
+      final notifId = resolveBudgetAlertNotificationId(id);
       await _notificationsPlugin.show(
         id: notifId,
         title: title,
@@ -417,8 +429,14 @@ class NotificationService {
   /// Cancel reminder notifikasi saja (ID 100-199)
   /// TIDAK membatalkan budget alerts (ID 200+)
   static Future<void> cancelReminder(int id) async {
-    final notifId = _reminderIdBase + id;
+    final notifId = resolveReminderNotificationId(id);
     await _notificationsPlugin.cancel(id: notifId);
+    // Bersihkan juga legacy double-offset ID bila ada dari versi lama
+    if (id >= _reminderIdBase && id < _budgetAlertIdBase) {
+      try {
+        await _notificationsPlugin.cancel(id: id + _reminderIdBase);
+      } catch (_) {}
+    }
     debugPrint('[NOTIF] Cancelled reminder ID=$notifId');
   }
 

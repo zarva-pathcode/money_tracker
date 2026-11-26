@@ -10,7 +10,9 @@ import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
 import 'features/shell/screens/main_screen.dart';
 import 'features/settings/screens/onboarding_screen.dart';
+import 'services/backup_restore_service.dart';
 import 'services/hive_service.dart';
+import 'services/savings_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
 import 'providers/widget_provider.dart';
@@ -110,7 +112,7 @@ class _MyAppState extends State<MyApp> {
                 expenseProvider: ctx.read<ExpenseProvider>(),
               ),
         ),
-        ChangeNotifierProvider(create: (_) => PlanProvider(hiveService: hs)),
+        ChangeNotifierProvider(create: (_) => PlanProvider(hiveService: hs, savingsService: SavingsService(hiveService: hs))),
         ChangeNotifierProvider(
           create: (ctx) => BudgetProvider(
             hiveService: hs,
@@ -122,6 +124,9 @@ class _MyAppState extends State<MyApp> {
         ),
         ChangeNotifierProvider(
           create: (_) => WidgetProvider(hiveService: hs)..initialSync(),
+        ),
+        Provider<BackupRestoreService>(
+          create: (_) => BackupRestoreService(hiveService: hs),
         ),
       ],
       child: MaterialApp(

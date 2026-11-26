@@ -59,15 +59,15 @@ class MonthlyCashflowList extends StatelessWidget {
 
             final isSurplusMonth = saving >= 0;
             final statusColor =
-                isSurplusMonth ? Colors.teal[700]! : Colors.orange[800]!;
+                isSurplusMonth ? Colors.teal.shade700 : Colors.orange.shade800;
             final statusBg =
-                isSurplusMonth ? Colors.teal[50]! : Colors.orange[50]!;
+                isSurplusMonth ? Colors.teal.shade50 : Colors.orange.shade50;
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey[100]!),
+                border: Border.all(color: Colors.grey.shade100),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.grey.withValues(alpha: 0.05),

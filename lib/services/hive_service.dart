@@ -105,6 +105,11 @@ class HiveService {
     await box.clear();
   }
 
+  Future<void> deleteAllExpensesByIds(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    await getExpenseBox().deleteAll(ids);
+  }
+
   // --- PLAN CRUD ---
 
   Future<void> addPlan(PlanItem plan) async {
@@ -135,6 +140,15 @@ class HiveService {
   Future<void> deletePlan(String id) async {
     final box = getPlanBox();
     await box.delete(id);
+  }
+
+  Future<void> clearAllPlans() async {
+    await getPlanBox().clear();
+  }
+
+  Future<void> deleteAllPlansByIds(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    await getPlanBox().deleteAll(ids);
   }
 
   // --- BUDGET CRUD ---
@@ -169,6 +183,15 @@ class HiveService {
     await box.delete(id);
   }
 
+  Future<void> clearAllBudgets() async {
+    await getBudgetBox().clear();
+  }
+
+  Future<void> deleteAllBudgetsByIds(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    await getBudgetBox().deleteAll(ids);
+  }
+
   // --- WORD CORRECTIONS (Auto-Learning) ---
 
   Map<String, String> getAllWordCorrections() {
@@ -183,6 +206,10 @@ class HiveService {
   Future<void> saveWordCorrection(String word, String category) async {
     final box = Hive.box(correctionsBoxName);
     await box.put(word.toLowerCase().trim(), category);
+  }
+
+  Future<void> clearAllWordCorrections() async {
+    await Hive.box(correctionsBoxName).clear();
   }
 
   // --- SUBSCRIPTIONS ---
@@ -208,5 +235,10 @@ class HiveService {
     final box = Hive.box(subscriptionsBoxName);
     await box.delete(id);
   }
-}
 
+  Future<void> clearAllSubscriptions() async {
+    await Hive.box(subscriptionsBoxName).clear();
+  }
+  /// Hook untuk chaos test: implementasi asli no-op.
+  void resetFailureInjection() {}
+}

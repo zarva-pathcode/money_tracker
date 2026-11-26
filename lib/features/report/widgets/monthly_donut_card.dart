@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/chart_data.dart';
-import '../widgets/cash_flow_hero.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import '../widgets/expense_chart.dart';
 
-/// Kartu donut distribusi bulanan + highlight kategori terbesar.
+/// Kartu donut distribusi bulanan + daftar top-4 kategori ber-mini bar.
 class MonthlyDonutCard extends StatelessWidget {
   final bool isIncome;
   final double totalAmount;
@@ -29,46 +30,160 @@ class MonthlyDonutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(24),
+    final validItems = chartData
+        .where((c) => c.category != 'Tidak ada data' && c.amount > 0)
+        .toList()
+      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final top4 = validItems.take(4).toList();
+    final compact = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: '',
+      decimalDigits: 0,
+    );
+
+    return GlassCard(
+      padding: const EdgeInsets.all(18),
+      borderRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isIncome ? "Distribusi Pemasukan" : "Distribusi Pengeluaran",
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: Colors.black87,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isIncome ? 'Kategori Pemasukan' : 'Kategori Pengeluaran',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.deepInk,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.scaffoldBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  '${validItems.length} kategori',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.slateText,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 260,
-            child: ExpenseChart(
-              totalAmount: totalAmount,
-              chartData: chartData,
-              period: periodLabel,
-            ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 132,
+                height: 132,
+                child: ExpenseChart(
+                  totalAmount: totalAmount,
+                  chartData: validItems.isEmpty ? chartData : validItems,
+                  period: periodLabel,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: top4.isEmpty
+                    ? const Text(
+                        'Belum ada transaksi di periode ini',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.mutedText,
+                        ),
+                      )
+                    : Column(
+                        children: List.generate(top4.length, (idx) {
+                          final item = top4[idx];
+                          final pct = totalAmount > 0
+                              ? (item.amount / totalAmount).clamp(0.0, 1.0)
+                              : 0.0;
+                          final barColor = AppTheme
+                              .chartPalette[idx % AppTheme.chartPalette.length];
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: idx == top4.length - 1 ? 0 : 10,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.category,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.deepInk,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${(pct * 100).round()}% · ${compact.format(item.amount)}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: idx == 0
+                                            ? AppTheme.electricCobalt
+                                            : AppTheme.slateText,
+                                        fontFeatures: AppTheme.tabularFigures,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    value: pct,
+                                    minHeight: 5,
+                                    backgroundColor: AppTheme.trackNeutral,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      barColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+              ),
+            ],
           ),
-          if (topCategory != null) ...[
+          if (topCategory case final String tc) ...[
             const SizedBox(height: 16),
-            TopCategoryPill(
-              categoryName: topCategory!,
-              amount: topCategoryAmount,
-              percent: topPercent,
-              currency: currency,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.cobaltTint,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(
+                'Terbesar: $tc (${(topPercent * 100).round()}%) · ${currency.format(topCategoryAmount)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.electricCobalt,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ],

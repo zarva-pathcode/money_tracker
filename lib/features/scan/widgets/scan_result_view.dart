@@ -39,7 +39,7 @@ class ScanResultView extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey[200]!),
+              border: Border.all(color: Colors.grey.shade200),
               boxShadow: [
                 BoxShadow(
                   color: Colors.grey.withValues(alpha: 0.08),
@@ -144,7 +144,7 @@ class ScanResultView extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  side: BorderSide(color: Colors.grey[300]!),
+                  side: BorderSide(color: Colors.grey.shade300),
                   foregroundColor: Colors.black87,
                 ),
               ),
@@ -170,7 +170,7 @@ class ScanResultView extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  side: BorderSide(color: Colors.grey[300]!),
+                  side: BorderSide(color: Colors.grey.shade300),
                 ),
               ),
             ),
@@ -184,7 +184,7 @@ class ScanResultView extends StatelessWidget {
             color: Colors.white,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              side: BorderSide(color: Colors.grey[200]!),
+              side: BorderSide(color: Colors.grey.shade200),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Theme(

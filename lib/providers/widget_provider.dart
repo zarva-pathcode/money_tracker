@@ -41,7 +41,7 @@ class WidgetProvider with ChangeNotifier {
         await HomeWidget.saveWidgetData('fav_cat_$suffix', cat);
         await HomeWidget.saveWidgetData('fav_cat_${suffix}_icon', Constants.getCategoryEmoji(cat));
         await HomeWidget.saveWidgetData('fav_cat_${suffix}_color',
-            '#${color.value.toRadixString(16).padLeft(8, '0').substring(2)}');
+            '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}');
       }
       
       await HomeWidget.updateWidget(

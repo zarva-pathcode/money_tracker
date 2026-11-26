@@ -5,11 +5,26 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
+import 'package:money_tracker/utils/period_helper.dart';
 import 'add_budget_bottom_sheet.dart';
 
 class BudgetTab extends StatelessWidget {
   const BudgetTab({super.key});
+
+  double _computePeriodPacing(int payDay) {
+    final now = DateTime.now();
+    final start = PeriodHelper.getPeriodStart(payDay, now: now);
+    final end = PeriodHelper.getPeriodEnd(payDay, now: now);
+    final totalDays = end.difference(start).inDays + 1;
+    final elapsedDays = now.difference(start).inDays + 1;
+    if (totalDays <= 0) return 0.5;
+    return (elapsedDays / totalDays).clamp(0.0, 1.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,449 +32,324 @@ class BudgetTab extends StatelessWidget {
       builder: (context, budgetProvider, _) {
         final budgets = budgetProvider.budgets;
 
-        // -------- Empty State --------
         if (budgets.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const FaIcon(FontAwesomeIcons.chartPie, size: 60, color: Color(0xFF6366F1)),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Belum ada anggaran yang dibuat.',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Atur batas pengeluaran per kategori untuk mengendalikan keuanganmu.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.grey[400],
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => const AddBudgetBottomSheet(),
-                    );
-                  },
-                  icon: const FaIcon(FontAwesomeIcons.plus, size: 16),
-                  label: const Text('Buat Anggaran Pertama', style: TextStyle(fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cobaltTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const FaIcon(
+                      FontAwesomeIcons.chartPie,
+                      size: 46,
+                      color: AppTheme.electricCobalt,
                     ),
                   ),
-                ),
-              ],
-            ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOut),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Belum ada anggaran dibuat',
+                    style: TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Atur batas pengeluaran per kategori untuk menjaga arus kasmu.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppTheme.mutedText,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => const AddBudgetBottomSheet(),
+                      );
+                    },
+                    icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
+                    label: const Text('Buat Anggaran Pertama'),
+                  ),
+                ],
+              ).animate().fadeIn(duration: 360.ms),
+            ),
           );
         }
 
+        final payDay = context.watch<SettingsProvider>().periodStartDay;
         final totalBudget = budgetProvider.totalBudget;
-        final totalSpent = budgetProvider.totalSpent;
-        final overallProgress = budgetProvider.overallProgress;
+        final totalSpent = budgetProvider.totalSpentForPeriod(payDay);
+        final overallProgress =
+            totalBudget > 0 ? (totalSpent / totalBudget).clamp(0.0, 1.0) : 0.0;
+        final pacingProgress = _computePeriodPacing(payDay);
+        final smartInfo = budgetProvider.getSmartDailyBudgetInfo(payDay);
 
-        final currencyFormat = NumberFormat.compactCurrency(
+        final compactFormat = NumberFormat.compactCurrency(
           locale: 'id_ID',
-          symbol: 'Rp',
-          decimalDigits: 1,
+          symbol: 'Rp ',
+          decimalDigits: 0,
         );
-
-        // Aggregate quick stats for cards status
-        int safeCount = 0;
-        int warningCount = 0;
-        int overCount = 0;
-        for (final b in budgets) {
-          final spent = budgetProvider.spentForCategory(b.category);
-          final progress = b.limitAmount > 0 ? (spent / b.limitAmount) : 0;
-          final thresholdPct = b.threshold / 100;
-          if (progress >= 1.0) {
-            overCount++;
-          } else if (progress >= thresholdPct) {
-            warningCount++;
-          } else {
-            safeCount++;
-          }
-        }
 
         return CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            // -------- Hero Card --------
+            // Hero Semi-Circular Arc Gauge (180°)
             SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.grey[200]!),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 15,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Title + Progress Badge
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Ringkasan Anggaran",
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                child: GlassCard(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                  borderRadius: 26,
+                  child: Column(
+                    children: [
+                      const Text(
+                        'JATAH HARIAN DINAMIS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.slateText,
+                          letterSpacing: 0.6,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${(overallProgress * 100).toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              color: Theme.of(context).primaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                      ),
+                      const SizedBox(height: 8),
+                      BudgetArcGauge(
+                        progress: overallProgress,
+                        pacingProgress: pacingProgress,
+                        centerValue:
+                            compactFormat.format(smartInfo.globalDailyAllowance),
+                        centerSubtitle:
+                            'per hari · sisa ${smartInfo.remainingDays} hr',
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.scaffoldBg,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Terpakai ${compactFormat.format(totalSpent)} (${(overallProgress * 100).round()}%)',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.deepInk,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      currencyFormat.format(totalSpent),
-                      style: const TextStyle(
-                        color: Colors.black87,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.cobaltTint,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Batas ${compactFormat.format(totalBudget)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.electricCobalt,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'dari total anggaran ${currencyFormat.format(totalBudget)}',
-                      style: TextStyle(
-                        color: Colors.grey[500],
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Progress Bar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: overallProgress,
-                        minHeight: 10,
-                        backgroundColor: Colors.grey[100],
-                        color: overallProgress > 0.85 ? Colors.redAccent : (overallProgress > 0.5 ? Colors.orangeAccent : Theme.of(context).primaryColor),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Quick Stats
-                    Row(
-                      children: [
-                        _buildQuickStat(context, '$safeCount', 'Aman', FontAwesomeIcons.shieldHalved, Colors.green),
-                        const SizedBox(width: 12),
-                        _buildQuickStat(context, '$warningCount', 'Peringatan', FontAwesomeIcons.triangleExclamation, Colors.orange),
-                        const SizedBox(width: 12),
-                        _buildQuickStat(context, '$overCount', 'Jebol', FontAwesomeIcons.xmark, Colors.red),
-                      ],
-                    ),
-                  ],
-                ),
-              ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOut),
-            ),
-
-            // -------- Budget Cards --------
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final budget = budgets[index];
-                    final spentAmount = budgetProvider.spentForCategory(budget.category);
-                    return _buildBudgetCard(context, budget, spentAmount)
-                        .animate(delay: (index * 50).ms)
-                        .fadeIn(duration: 400.ms)
-                        .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad);
-                  },
-                  childCount: budgets.length,
-                ),
+                    ],
+                  ),
+                ).animate().fadeIn(duration: 360.ms),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 80)),
+
+            // Daftar Kartu Anggaran Kategori
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final budget = budgets[index];
+                  final spentAmount = budgetProvider.spentForCategory(
+                    budget.category,
+                    payDay: payDay,
+                  );
+                  return _buildBudgetCard(
+                    context,
+                    budget,
+                    spentAmount,
+                    pacingProgress,
+                    compactFormat,
+                  )
+                      .animate(delay: (index * 45).ms)
+                      .fadeIn(duration: 320.ms)
+                      .slideY(begin: 0.08, end: 0, duration: 320.ms);
+                }, childCount: budgets.length),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 116)),
           ],
         );
       },
     );
   }
 
-  Widget _buildQuickStat(BuildContext context, String value, String label, FaIconData iconData, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.1)),
-        ),
-        child: Column(
-          children: [
-            FaIcon(iconData, size: 16, color: color),
-            const SizedBox(height: 8),
-            Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-            Text(label, style: TextStyle(fontSize: 11, color: color.withValues(alpha: 0.8), fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBudgetCard(BuildContext context, BudgetItem budget, double spentAmount) {
-    final currencyFormat = NumberFormat.compactCurrency(
-      locale: 'id_ID',
-      symbol: 'Rp',
-      decimalDigits: 1,
-    );
-
-    final categoryName = Constants.expenseCategories.firstWhere(
-      (c) => c == budget.category,
-      orElse: () => budget.category,
-    );
-    final categoryData = Constants.getCategoryStyle(categoryName);
-
-    double progress = budget.limitAmount > 0 ? (spentAmount / budget.limitAmount) : 0;
-    if (progress > 1.0) progress = 1.0;
+  Widget _buildBudgetCard(
+    BuildContext context,
+    BudgetItem budget,
+    double spentAmount,
+    double pacingProgress,
+    NumberFormat compactFormat,
+  ) {
+    final categoryData = Constants.getCategoryStyle(budget.category);
+    final rawRatio =
+        budget.limitAmount > 0 ? (spentAmount / budget.limitAmount) : 0.0;
+    final progress = rawRatio.clamp(0.0, 1.0);
     final thresholdPct = budget.threshold / 100;
 
-    Color progressColor = Colors.green;
-    if (progress >= 1.0) {
-      progressColor = Colors.red;
-    } else if (progress >= thresholdPct) {
-      progressColor = Colors.orange;
-    }
+    final isOver = rawRatio >= 1.0;
+    final isWarning = !isOver && rawRatio >= thresholdPct;
 
-    final remaining = budget.limitAmount - spentAmount < 0 ? 0.0 : budget.limitAmount - spentAmount;
+    final accentColor = isOver
+        ? AppTheme.redDanger
+        : (isWarning ? AppTheme.amberWarning : AppTheme.electricCobalt);
+    final badgeBg = isOver
+        ? AppTheme.redTint
+        : (isWarning ? AppTheme.amberTint : AppTheme.cobaltTint);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    final badgeLabel = isOver
+        ? '+${compactFormat.format(spentAmount - budget.limitAmount)}'
+        : '${(rawRatio * 100).round()}%';
+
+    return GlassCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      borderRadius: 22,
       child: Column(
         children: [
-          // Header: Icon + Info + Menu Options
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: (categoryData.color).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-child: FaIcon(
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: FaIcon(
                     categoryData.icon,
-                    color: categoryData.color,
-                    size: 22,
+                    color: accentColor,
+                    size: 16,
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        budget.category,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Limit: ${currencyFormat.format(budget.limitAmount)} / Bln',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[500],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Peringatan di ${budget.threshold.toInt()}% • ${budget.granularity == 'monthly' ? 'Bulanan' : (budget.granularity == 'weekly' ? 'Mingguan' : 'Harian')}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey[400],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (progress >= 1.0)
-                        Container(
-                          margin: const EdgeInsets.only(top: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FaIcon(FontAwesomeIcons.circleExclamation, size: 10, color: Colors.red),
-                              const SizedBox(width: 4),
-                              const Text('Anggaran Terlewati', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        )
-                      else if (progress >= thresholdPct)
-                        Container(
-                          margin: const EdgeInsets.only(top: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FaIcon(FontAwesomeIcons.triangleExclamation, size: 10, color: Colors.orange),
-                              const SizedBox(width: 4),
-                              const Text('Peringatan', style: TextStyle(fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Menu Options (Edit / Delete)
-                Row(
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      icon: const FaIcon(FontAwesomeIcons.pen, size: 14, color: Colors.grey),
-                      tooltip: 'Edit',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      splashRadius: 20,
-                      onPressed: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => Padding(
-                            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-                            child: AddBudgetBottomSheet(budgetToEdit: budget),
-                          ),
-                        );
-                      },
+                    Text(
+                      budget.category,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.deepInk,
+                      ),
                     ),
-                    IconButton(
-                      icon: const FaIcon(FontAwesomeIcons.trashCan, size: 16, color: Colors.redAccent),
-                      tooltip: 'Hapus',
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      constraints: const BoxConstraints(),
-                      splashRadius: 20,
-                      onPressed: () => _showDeleteDialog(context, budget),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateText,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: accentColor,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  size: 18,
+                  color: AppTheme.mutedText,
+                ),
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (ctx) => Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                        ),
+                        child: AddBudgetBottomSheet(budgetToEdit: budget),
+                      ),
+                    );
+                  } else if (value == 'delete') {
+                    _showDeleteDialog(context, budget);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      'Hapus',
+                      style: TextStyle(color: AppTheme.redDanger),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-
-          // Progress Bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Terpakai: ${currencyFormat.format(spentAmount)}',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: progressColor, fontSize: 13),
-                    ),
-                    Text(
-                      'Sisa: ${currencyFormat.format(remaining)}',
-                      style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey[500], fontSize: 12),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    backgroundColor: Colors.grey[100],
-                    color: progressColor,
-                    minHeight: 10,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${(progress * 100).toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: progressColor,
-                      ),
-                    ),
-                    Text(
-                      'Limit: ${currencyFormat.format(budget.limitAmount)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[400],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          const SizedBox(height: 10),
+          PacingProgressBar(
+            progress: progress,
+            pacingProgress: isOver ? null : pacingProgress,
+            color: accentColor,
+            height: 8,
           ),
         ],
       ),
@@ -469,29 +359,36 @@ child: FaIcon(
   void _showDeleteDialog(BuildContext context, BudgetItem budget) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Hapus Anggaran?'),
-        content: Text('Apakah Anda yakin ingin menghapus anggaran untuk kategori "${budget.category}"?'),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus anggaran untuk kategori "${budget.category}"?',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx),
             child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () {
-              Provider.of<BudgetProvider>(context, listen: false).deleteBudget(budget.id);
-              Navigator.pop(context);
+              Provider.of<BudgetProvider>(
+                context,
+                listen: false,
+              ).deleteBudget(budget.id);
+              Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Text('Anggaran dihapus'),
                   behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.redDanger),
+            child: const Text('Hapus', style: TextStyle(color: AppTheme.white)),
           ),
         ],
       ),

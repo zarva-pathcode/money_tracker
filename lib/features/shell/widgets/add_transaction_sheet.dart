@@ -1,13 +1,11 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Bottom sheet "Tambah Transaksi": 4 kartu pilihan full-width
-/// (Pengeluaran / Pemasukan / Scan Struk / Langganan Rutin).
-///
-/// Sheet menutup dirinya sendiri sebelum memanggil callback, kecuali
-/// [onScanReceipt] — callback scan menutup sheet sendiri via
-/// State.context MainScreen (agar Navigator.push selalu jalan).
+/// Bottom sheet "Tambah Transaksi" bergaya Frosted Glass:
+/// 4 kartu pilihan full-width + banner tips tahan FAB untuk suara.
 Future<void> showAddTransactionSheet({
   required BuildContext context,
   required VoidCallback onSelectExpense,
@@ -20,96 +18,148 @@ Future<void> showAddTransactionSheet({
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (sheetContext) {
-      // Tutup sheet dulu, baru jalankan aksi agar context push tetap valid.
       void dismissThen(VoidCallback action) {
         Navigator.pop(sheetContext);
         action();
       }
 
-      return Container(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-        decoration: const BoxDecoration(
-          color: Color(0xFFF7F8FA),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(3),
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            decoration: BoxDecoration(
+              color: AppTheme.scaffoldBg.withValues(alpha: 0.94),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(32)),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.95),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: AppTheme.mutedText.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Tambah Transaksi',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Pilih jenis pencatatan yang ingin kamu buat',
-              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-            ),
-            const SizedBox(height: 16),
-            ...[
-              _TransactionOption(
-                icon: FontAwesomeIcons.arrowUp,
-                label: 'Pengeluaran',
-                subtitle: 'Catat belanja, jajan, atau tagihan harian',
-                color: Colors.red[700]!,
-                onTap: () => dismissThen(onSelectExpense),
-              ),
-              _TransactionOption(
-                icon: FontAwesomeIcons.arrowDown,
-                label: 'Pemasukan',
-                subtitle: 'Catat gaji, bonus, atau transfer masuk',
-                color: Colors.green[700]!,
-                onTap: () => dismissThen(onSelectIncome),
-              ),
-              _TransactionOption(
-                icon: FontAwesomeIcons.receipt,
-                label: 'Scan Struk Belanja',
-                subtitle: 'Ekstrak total langsung dari foto nota',
-                color: Colors.blue[700]!,
-                badge: 'Otomatis',
-                onTap: onScanReceipt,
-              ),
-              _TransactionOption(
-                icon: FontAwesomeIcons.repeat,
-                label: 'Langganan Rutin',
-                subtitle: 'Kelola pengeluaran berulang tiap bulan',
-                color: Colors.indigo[400]!,
-                onTap: () => dismissThen(onManageSubscription),
-              ),
-            ].animate(interval: 60.ms).fadeIn(duration: 300.ms, curve: Curves.easeOut).slideY(
-                  begin: 0.15,
-                  end: 0,
-                  duration: 300.ms,
-                  curve: Curves.easeOutQuad,
+                const SizedBox(height: 18),
+                const Text(
+                  'Tambah Transaksi',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.deepInk,
+                  ),
                 ),
-          ],
+                const SizedBox(height: 4),
+                const Text(
+                  'Pilih jenis pencatatan yang ingin kamu buat',
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateText),
+                ),
+                const SizedBox(height: 16),
+                ...[
+                  _TransactionOption(
+                    icon: FontAwesomeIcons.arrowUp,
+                    label: 'Pengeluaran',
+                    subtitle: 'Catat belanja, jajan, atau tagihan harian',
+                    color: AppTheme.redDanger,
+                    bgTint: AppTheme.redTint,
+                    onTap: () => dismissThen(onSelectExpense),
+                  ),
+                  _TransactionOption(
+                    icon: FontAwesomeIcons.arrowDown,
+                    label: 'Pemasukan',
+                    subtitle: 'Catat gaji, bonus, atau transfer masuk',
+                    color: AppTheme.emeraldPositive,
+                    bgTint: AppTheme.emeraldTint,
+                    onTap: () => dismissThen(onSelectIncome),
+                  ),
+                  _TransactionOption(
+                    icon: FontAwesomeIcons.receipt,
+                    label: 'Scan Struk Belanja',
+                    subtitle: 'Ekstrak total langsung dari foto nota',
+                    color: AppTheme.electricCobalt,
+                    bgTint: AppTheme.cobaltTint,
+                    badge: 'Otomatis',
+                    onTap: onScanReceipt,
+                  ),
+                  _TransactionOption(
+                    icon: FontAwesomeIcons.repeat,
+                    label: 'Langganan Rutin',
+                    subtitle: 'Kelola pengeluaran berulang tiap bulan',
+                    color: AppTheme.deepInk,
+                    bgTint: AppTheme.meshLavender,
+                    onTap: () => dismissThen(onManageSubscription),
+                  ),
+                ]
+                    .animate(interval: 55.ms)
+                    .fadeIn(duration: 280.ms, curve: Curves.easeOut)
+                    .slideY(
+                      begin: 0.12,
+                      end: 0,
+                      duration: 280.ms,
+                      curve: Curves.easeOutQuad,
+                    ),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cobaltTint,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppTheme.electricCobalt.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.mic_rounded,
+                        size: 16,
+                        color: AppTheme.electricCobalt,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Tips: Tahan tombol + kapan saja untuk catat lewat suara',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.slateText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     },
   );
 }
 
-/// Kartu pilihan full-width: ikon tint + judul + subtitle + chevron.
 class _TransactionOption extends StatelessWidget {
   final FaIconData icon;
   final String label;
   final String subtitle;
   final Color color;
+  final Color bgTint;
   final VoidCallback onTap;
   final String? badge;
 
@@ -118,6 +168,7 @@ class _TransactionOption extends StatelessWidget {
     required this.label,
     required this.subtitle,
     required this.color,
+    required this.bgTint,
     required this.onTap,
     this.badge,
   });
@@ -127,27 +178,27 @@ class _TransactionOption extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: AppTheme.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey[100]!),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.white),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(15),
+                    color: bgTint,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Center(child: FaIcon(icon, color: color, size: 20)),
+                  child: Center(child: FaIcon(icon, color: color, size: 18)),
                 ),
                 const SizedBox(width: 13),
                 Expanded(
@@ -160,9 +211,9 @@ class _TransactionOption extends StatelessWidget {
                             child: Text(
                               label,
                               style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.black87,
+                                color: AppTheme.deepInk,
                               ),
                             ),
                           ),
@@ -174,7 +225,7 @@ class _TransactionOption extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.12),
+                                color: bgTint,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -192,9 +243,9 @@ class _TransactionOption extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         subtitle,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[500],
+                          color: AppTheme.mutedText,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -202,9 +253,9 @@ class _TransactionOption extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.grey[400],
+                  color: AppTheme.mutedText,
                   size: 22,
                 ),
               ],

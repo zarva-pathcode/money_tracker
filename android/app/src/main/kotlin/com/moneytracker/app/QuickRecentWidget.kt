@@ -34,7 +34,6 @@ class QuickRecentWidget : HomeWidgetProvider() {
             intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
             views.setRemoteAdapter(R.id.widget_recent_list, intent)
-            views.setEmptyView(R.id.widget_recent_list, R.id.widget_recent_list) // This is optional if we have empty view
 
             // Voice button
             views.setOnClickPendingIntent(R.id.widget_recent_btn_voice,
@@ -49,6 +48,8 @@ class QuickRecentWidget : HomeWidgetProvider() {
                     Uri.parse("expenseTracker://add?category=empty")))
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
+            @Suppress("DEPRECATION")
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_recent_list)
         }
     }
 }

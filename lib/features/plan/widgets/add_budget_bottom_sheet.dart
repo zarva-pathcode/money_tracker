@@ -34,12 +34,13 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.budgetToEdit != null) {
-      _selectedCategory = widget.budgetToEdit!.category;
-      _threshold = widget.budgetToEdit!.threshold;
-      _granularity = widget.budgetToEdit!.granularity;
+    final editing = widget.budgetToEdit;
+    if (editing != null) {
+      _selectedCategory = editing.category;
+      _threshold = editing.threshold;
+      _granularity = editing.granularity;
       // If daily or weekly, display base input if preferred or display limitAmount
-      final limit = widget.budgetToEdit!.limitAmount;
+      final limit = editing.limitAmount;
       double displayAmount = limit;
       if (_granularity == 'daily') displayAmount = limit / 30;
       if (_granularity == 'weekly') displayAmount = limit / 4;
@@ -169,7 +170,8 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
 
   void _submit() {
     final rawInput = Formatters.parseFormattedNumber(_amountController.text);
-    if (rawInput <= 0 || _selectedCategory == null) {
+    final selectedCat = _selectedCategory;
+    if (rawInput <= 0 || selectedCat == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pilih kategori dan atur jumlah nominal lebih dari 0')),
       );
@@ -183,10 +185,11 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
       finalLimit = rawInput * 4.2857; // ~30/7
     }
 
-    if (widget.budgetToEdit != null) {
+    final editing = widget.budgetToEdit;
+    if (editing != null) {
       final updatedBudget = BudgetItem(
-        id: widget.budgetToEdit!.id,
-        category: _selectedCategory!,
+        id: editing.id,
+        category: selectedCat,
         limitAmount: finalLimit,
         threshold: _threshold,
         granularity: _granularity,
@@ -195,7 +198,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     } else {
       final newBudget = BudgetItem(
         id: const Uuid().v4(),
-        category: _selectedCategory!,
+        category: selectedCat,
         limitAmount: finalLimit,
         threshold: _threshold,
         granularity: _granularity,
@@ -223,7 +226,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
             color: isSelected ? primaryColor : Colors.grey[100],
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? primaryColor : Colors.grey[300]!,
+              color: isSelected ? primaryColor : Colors.grey.shade300,
             ),
           ),
           child: Center(
@@ -251,7 +254,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
         decoration: BoxDecoration(
           color: isSelected ? Theme.of(context).primaryColor : Colors.grey[100],
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Colors.grey[300]!),
+          border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade300),
         ),
         child: Text(
           '${value.toInt()}%',
@@ -344,7 +347,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
                                 color: isSelected ? baseColor.withValues(alpha: 0.15) : Colors.grey[50],
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: isSelected ? baseColor : Colors.grey[200]!,
+                                  color: isSelected ? baseColor : Colors.grey.shade200,
                                   width: isSelected ? 2 : 1,
                                 ),
                               ),

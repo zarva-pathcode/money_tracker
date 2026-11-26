@@ -23,8 +23,8 @@ class CashFlowHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSurplus = netFlow >= 0;
     final rate = incomeTotal > 0 ? netFlow / incomeTotal : 0.0;
-    final badgeColor = isSurplus ? Colors.green[700]! : Colors.red[700]!;
-    final badgeBg = isSurplus ? Colors.green[50]! : Colors.red[50]!;
+    final badgeColor = isSurplus ? Colors.green.shade700 : Colors.red.shade700;
+    final badgeBg = isSurplus ? Colors.green.shade50 : Colors.red.shade50;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -48,7 +48,7 @@ class CashFlowHero extends StatelessWidget {
                   icon: FontAwesomeIcons.arrowDown,
                   label: 'Pemasukan',
                   value: '+ ${currency.format(incomeTotal)}',
-                  color: Colors.green[700]!,
+                  color: Colors.green.shade700,
                 ),
               ),
               Container(width: 1, height: 44, color: Colors.grey[200]),
@@ -57,7 +57,7 @@ class CashFlowHero extends StatelessWidget {
                   icon: FontAwesomeIcons.arrowUp,
                   label: 'Pengeluaran',
                   value: '- ${currency.format(expenseTotal)}',
-                  color: Colors.red[700]!,
+                  color: Colors.red.shade700,
                 ),
               ),
             ],

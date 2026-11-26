@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/models/chart_data.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
+/// Donut chart tebal bergaya 60-30-10 Electric Cobalt.
 class ExpenseChart extends StatelessWidget {
   final double totalAmount;
   final List<ChartData> chartData;
   final String period;
+
   const ExpenseChart({
     super.key,
     required this.totalAmount,
@@ -30,70 +33,50 @@ class ExpenseChart extends StatelessWidget {
           margin: EdgeInsets.zero,
           tooltipBehavior: TooltipBehavior(
             enable: true,
-            // Custom tooltip agar terlihat modern
-            color: Colors.black87,
-            textStyle: const TextStyle(color: Colors.white),
+            color: AppTheme.deepInk,
+            textStyle: const TextStyle(color: AppTheme.white),
           ),
           series: <CircularSeries>[
             DoughnutSeries<ChartData, String>(
               dataSource: chartData,
               xValueMapper: (ChartData data, _) => data.category,
               yValueMapper: (ChartData data, _) => data.amount,
-              pointColorMapper: (ChartData data, _) => data.color,
-
-              // STYLING MODERN
+              pointColorMapper: (ChartData data, int idx) =>
+                  AppTheme.chartPalette[idx % AppTheme.chartPalette.length],
               radius: '100%',
-              innerRadius: '75%', // Ring tipis
+              innerRadius: '62%',
               startAngle: 0,
               endAngle: 360,
-              strokeColor: Colors.white, // Pemisah warna putih
-              strokeWidth: 3,
-              cornerStyle: CornerStyle.bothCurve, // Ujung bulat
-
+              strokeColor: AppTheme.white,
+              strokeWidth: 2.5,
+              cornerStyle: CornerStyle.bothCurve,
               explode: true,
               explodeIndex: 0,
-              explodeOffset: '5%',
+              explodeOffset: '4%',
               dataLabelSettings: const DataLabelSettings(isVisible: false),
             ),
           ],
         ),
-
-        // TEKS TENGAH (Hitam di atas Putih)
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              "Total",
+            const Text(
+              'Total',
               style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[400],
-                fontWeight: FontWeight.w500,
+                fontSize: 10,
+                color: AppTheme.mutedText,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               _formatCompactCurrency(totalAmount),
               style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                color: Colors.black87,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                _getShortPeriod(period),
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.bold,
-                ),
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.deepInk,
+                letterSpacing: -0.4,
+                fontFeatures: AppTheme.tabularFigures,
               ),
             ),
           ],
@@ -104,36 +87,23 @@ class ExpenseChart extends StatelessWidget {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.grey[100]!, width: 15),
-                ),
-              ),
-              Icon(
-                Icons.pie_chart_outline_rounded,
-                size: 48,
-                color: Colors.grey[300],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            "Belum ada data",
+      child: Container(
+        width: 112,
+        height: 112,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppTheme.trackNeutral, width: 14),
+        ),
+        child: const Center(
+          child: Text(
+            'Kosong',
             style: TextStyle(
-              color: Colors.grey[400],
-              fontWeight: FontWeight.w500,
+              fontSize: 11,
+              color: AppTheme.mutedText,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -144,10 +114,6 @@ class ExpenseChart extends StatelessWidget {
       symbol: '',
       decimalDigits: 1,
     );
-    return "Rp ${formatter.format(amount)}";
-  }
-
-  String _getShortPeriod(String fullPeriod) {
-    return fullPeriod.replaceAll('Semua Bulan', 'Total');
+    return 'Rp ${formatter.format(amount)}';
   }
 }

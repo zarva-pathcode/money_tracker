@@ -1,7 +1,10 @@
+import 'package:uuid/uuid.dart';
 import '../models/expense.dart';
 import '../services/transaction_parser_service.dart';
 
 class VoiceTransactionService {
+  static const _uuid = Uuid();
+
   static double calculateNetExpense(List<ParsedTransaction> results) {
     final totalNewExpense = results
         .where((r) => r.type == 'expense' && r.amount > 0)
@@ -14,18 +17,17 @@ class VoiceTransactionService {
 
   static List<Expense> buildExpenses(List<ParsedTransaction> results) {
     final expenses = <Expense>[];
-    int i = 0;
+    final now = DateTime.now();
     for (final r in results) {
       if (r.amount <= 0) continue;
       expenses.add(Expense(
-        id: '${DateTime.now().millisecondsSinceEpoch}_$i',
+        id: _uuid.v4(),
         title: r.description,
         amount: r.amount.toDouble(),
-        date: DateTime.now(),
+        date: now,
         category: r.category,
         type: r.type,
       ));
-      i++;
     }
     return expenses;
   }

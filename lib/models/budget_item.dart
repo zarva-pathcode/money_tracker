@@ -44,12 +44,19 @@ class BudgetItem extends HiveObject {
       return double.tryParse(v.toString()) ?? fallback;
     }
 
+    final threshold = toDouble(map['threshold'], 80.0).clamp(50.0, 100.0);
+    final rawGran = (map['granularity'] ?? 'monthly').toString();
+    final granularity =
+        const {'daily', 'weekly', 'monthly'}.contains(rawGran)
+            ? rawGran
+            : 'monthly';
+
     return BudgetItem(
       id: map['id'].toString(),
       category: (map['category'] ?? '').toString(),
-      limitAmount: toDouble(map['limitAmount']),
-      threshold: toDouble(map['threshold'], 80.0),
-      granularity: (map['granularity'] ?? 'monthly').toString(),
+      limitAmount: toDouble(map['limitAmount']).clamp(0.0, double.infinity),
+      threshold: threshold,
+      granularity: granularity,
     );
   }
 }

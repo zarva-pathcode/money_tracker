@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Segmented pill switcher Pengeluaran / Pemasukan di tab Bulanan.
+/// Segmented pill switcher Pengeluaran / Pemasukan bergaya Glass di tab Bulanan.
 class ReportModeSegment extends StatelessWidget {
   final bool isIncome;
   final ValueChanged<bool> onChanged;
@@ -17,8 +18,9 @@ class ReportModeSegment extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(16),
+        color: Colors.white.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
       ),
       child: Row(
         children: [
@@ -26,14 +28,14 @@ class ReportModeSegment extends StatelessWidget {
             selected: !isIncome,
             icon: FontAwesomeIcons.arrowUp,
             label: 'Pengeluaran',
-            activeColor: Colors.red[700]!,
+            activeColor: AppTheme.deepInk,
             onTap: () => onChanged(false),
           ),
           _ReportModeSegmentItem(
             selected: isIncome,
             icon: FontAwesomeIcons.arrowDown,
             label: 'Pemasukan',
-            activeColor: Colors.green[700]!,
+            activeColor: AppTheme.emeraldPositive,
             onTap: () => onChanged(true),
           ),
         ],
@@ -66,26 +68,25 @@ class _ReportModeSegmentItem extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow:
-                selected
-                    ? [
-                      BoxShadow(
-                        color: Colors.grey.withValues(alpha: 0.15),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                    : null,
+            color: selected ? AppTheme.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppTheme.deepInk.withValues(alpha: 0.06),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               FaIcon(
                 icon,
-                size: 13,
-                color: selected ? activeColor : Colors.grey[500],
+                size: 12,
+                color: selected ? activeColor : AppTheme.mutedText,
               ),
               const SizedBox(width: 6),
               Text(
@@ -93,7 +94,7 @@ class _ReportModeSegmentItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.black87 : Colors.grey[500],
+                  color: selected ? AppTheme.deepInk : AppTheme.slateText,
                 ),
               ),
             ],

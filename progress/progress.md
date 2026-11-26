@@ -239,3 +239,181 @@
 | 2026-09-06 | Ekstraksi monthly_report | 2187→428 baris. Baru: `report_mode_segment.dart`, `cash_flow_hero.dart` (Hero + TopCategoryPill), `monthly_donut_card.dart`, `category_breakdown_list.dart` (Empty + Expense), `income_category_breakdown.dart`, `report_year_picker.dart`, `yoy_comparison_card.dart`, `yearly_charts.dart` (YearlyChartData + bar + cashflow + legend; forecast regresi ikut pindah), `report_stat_grid.dart`, `monthly_cashflow_list.dart` (navigasi detail internal), `wealth_summary_card.dart` (Wealth + Goals); komputasi agregasi tetap di tab; 2 lint to_list_in_spreads hilang; `dart analyze` 0 error, `flutter test` 112/112 passed | ✅ Done |
 | 2026-09-06 | Ekstraksi scan_receipt | 865→145 baris. Baru: `scan_processing_view.dart`, `scan_initial_view.dart` (+ _GuideRow), `scan_result_view.dart` (komposisi, Stateless), `scan_total_hero.dart` (Stateful: controller + mode edit pindah ke sini, onAmountEdited ke screen), `scan_confidence_badge.dart`; alur OCR + navigasi tetap di screen; `dart analyze` 0 error, `flutter test` 112/112 passed | ✅ Done |
 | 2026-09-06 | Migrasi feature-first (Opsi B) | 66 file UI via `git mv`/Move-Item → `lib/features/` (home/shell/transaction/plan/report/scan/settings, masing-masing screens+widgets) + `lib/shared/widgets` (animated_tap, simple_fab, filter_bar, filter_bottom_sheet, month_picker_button, month_filter_selector, category_chip, overspend_bottom_sheet); `lib/screens/` & `lib/widgets/` kosong. Import: `../models|providers|services|utils|themes|main.dart` → `package:` absolut (script), cross-feature (edit_expense, animated_tap, overspend, numeric/modern, filter) → `package:`; `main.dart` + `expense_provider.dart` diperbaiki manual. Insiden: script PS `Get/Set-Content` merusak encoding UTF-8 (byte 0x95) → 4 file invisible (`uri_does_not_exist` palsu); recovery cp1252→UTF-8 tanpa BOM, byte-perfect (offset 13749 = U+2022). `dart analyze` 0 error (34 pre-existing), `flutter test` 112/112 passed | ✅ Done |
+## Fase 1: Tabungan & Integritas Saldo
+Status: KOMPLET (kompilasi bersih, test hijau, Chaos Note lengkap)
+Perubahan utama: plan_item.copyWith, expense.copyWith, expense_provider (3 lokasi), savings_service.dart (baru), fake_hive_service.dart + fixed_clock.dart, 3 file test baru
+Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gagal), validasi withdraw (ArgumentError), rollback createPlanWithInitial
+
+## Recently Completed (2026-11-06)
+
+- **Implementasi SavingsService (P0)**: `lib/services/savings_service.dart` diimplementasikan penuh:
+  - `deposit`, `withdraw`, `createPlanWithInitial`, `deleteWithRefund` dengan validasi nominal sebelum penulisan dan rollback transaksional.
+  - `resetFailureInjection()` ditambahkan ke `HiveService` (no-op) agar rollback bisa diuji dengan `FakeHiveService`.
+- **Fix PlanProvider**: constructor DI diperbaiki, import `SavingsService` dipindah ke atas, `addFundToPlan`/`withdrawFromPlan` memakai `copyWith` agar `targetDate`/`isArchived` tidak hilang, `deletePlan` memakai `SavingsService.deleteWithRefund` bila tersedia.
+- **Wiring main.dart**: `PlanProvider` menerima `SavingsService(hiveService: hs)`.
+- Verifikasi: `flutter test` 141 pass, `dart analyze` 0 error/0 warning (30 info pre-existing).
+
+## Recently Completed (2026-11-26) — Fase 0 & Fase 1B (Integritas Uang, Tabungan & Overspend)
+
+- **Fase 0 — Sinkronisasi Aturan & Kebersihan Baseline**:
+  - `AGENTS.md` (tetap di `.gitignore`) diperbarui: hapus referensi `petitparser` & folder legacy `screens/`/`widgets/`, perbarui info `QuickRecentWidget`, ganti `FailingHiveService` → `FakeHiveService`, dan `lib/utils/keywords/` → `assets/json/dictionary.json`.
+  - `dart analyze` bersih dari warning (`unused_import` di `savings_service_test.dart` & lint `overspend_service_test.dart` selesai).
+- **Fase 1B — Wiring `SavingsService` & `OverspendService` ke Provider + UI**:
+  - `lib/services/savings_service.dart`: tambah `payExpenseFromSavings` (3-langkah atomik + rollback penuh) dan `withdrawMultiple` (validasi seluruh alokasi sebelum tulis + rollback berantai multi-goal).
+  - `lib/services/overspend_service.dart`: perketat toleransi pembulatan `_rebalanceAllocations` (`> 0.01`), tambah `calculateEditCashImpact` (termasuk kasus `income → expense` dan `income → income` turun), arahkan `executeAllocations` ke `SavingsService.withdrawMultiple`.
+  - `lib/providers/plan_provider.dart`: `_savingsService` non-nullable dengan default instance; tambah `createPlanWithInitial`, `depositToPlan`, `withdrawFromPlanWithSync`, `payExpenseFromPlan`, dan `reload()`; `deletePlan` menyinkronkan `ExpenseProvider`.
+  - Layar & Sheet (`add_plan_screen.dart`, `add_fund_bottom_sheet.dart`, `withdraw_fund_bottom_sheet.dart`, `plan_screen.dart`, `add_expense_screen.dart`, `edit_expense_screen.dart`): seluruh operasi uang tabungan memakai `PlanProvider` + `SavingsService` dengan validasi saldo, `copyWith` (menjaga `planId`, `targetDate`, `isArchived`), dan error handling ramah pengguna.
+  - `lib/shared/widgets/overspend_bottom_sheet.dart`: hilangkan deadlock tombol Konfirmasi saat `totalPlansBalance < shortfall`, perbaiki teks selisih agar tidak muncul `kurang -Rp...`, dan guard overflow.
+- **Chaos Note — Fase 1B**:
+  1. Skenario: Gagal tulis Hive pada langkah ke-2 (`updatePlan`) atau ke-3 (`addExpense`) saat "Bayar dari Tabungan", serta nominal melebihi saldo goal.
+     Titik gagal: `add_expense_screen.dart` → `SavingsService.payExpenseFromSavings`.
+     Perilaku lama: Tidak ada validasi saldo goal (menciptakan kekayaan fiktif) & tanpa rollback jika salah satu write gagal.
+     Perbaikan: Validasi saldo sebelum tulis + rollback berurutan pada `payExpenseFromSavings`.
+     Bukti: `test/services/savings_service_test.dart` (`nominal melebihi saldo goal ditolak...`, `rollback 1`, `rollback 2`) & `test/providers/plan_provider_sync_test.dart` (`payExpenseFromPlan...`).
+  2. Skenario: Gagal tulis Hive pada goal ke-2 saat eksekusi alokasi multi-goal overspend.
+     Titik gagal: `overspend_service.dart` (`executeAllocations`) → `SavingsService.withdrawMultiple`.
+     Perilaku lama: Goal ke-1 sudah terpotong saat goal ke-2 melempar error.
+     Perbaikan: Validasi awal seluruh entri + rollback seluruh goal yang sudah terpotong pada `withdrawMultiple`.
+     Bukti: `test/services/savings_service_test.dart` (`rollback 3`, `rollback 4`) & `test/services/overspend_service_test.dart` (`rollback penuh saat gagal menulis goal ke-2`).
+  3. Skenario: Total semua tabungan lebih kecil dari `shortfall` pada `OverspendBottomSheet`, dan input user melebihi `shortfall`.
+     Titik gagal: `lib/shared/widgets/overspend_bottom_sheet.dart`.
+     Perilaku lama: Tombol `Konfirmasi & Simpan` terkunci selamanya; label menampilkan `kurang -Rp...`.
+     Perbaikan: Target disesuaikan ke `totalPlansBalance` saat tabungan tidak cukup, dan label selisih dipisah `kurang` vs `lebih`.
+     Bukti: `test/widgets/overspend_bottom_sheet_test.dart`.
+  4. Skenario: Edit transaksi `income → expense` atau edit metadata transaksi/plan.
+     Titik gagal: `edit_expense_screen.dart` & `add_plan_screen.dart`.
+     Perilaku lama: `income → expense` melewati cek overspend; `planId`, `targetDate`, `isArchived` terhapus saat edit.
+     Perbaikan: `OverspendService.calculateEditCashImpact` + `copyWith` di kedua screen.
+     Bukti: `test/services/overspend_service_test.dart` (`OverspendService.calculateEditCashImpact`).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (22 info pre-existing); `flutter test` → **166 passed, 0 failed**.
+- **Next**: Fase 2 (Backup/Restore JSON/CSV & Reset Data Atomik).
+
+## Recently Completed (2026-11-26) — Fase 2 (Backup/Restore JSON & CSV + Reset Data Atomik)
+
+- **Model & Storage Atomik**:
+  - `lib/models/budget_item.dart`: `fromMap` sekarang melakukan clamp `threshold` (`50..100`), sanitasi `granularity`, dan clamp `limitAmount >= 0`.
+  - `lib/services/hive_service.dart` & `test/helpers/fake_hive_service.dart`: tambah `deleteAllExpensesByIds`, `clearAllPlans`, `deleteAllPlansByIds`, `clearAllBudgets`, `deleteAllBudgetsByIds`, `clearAllWordCorrections`, `clearAllSubscriptions`.
+  - `lib/services/backup_restore_service.dart` (baru) & `lib/main.dart`: `restoreBackup` (impor expenses/plans/budgets atomik dengan rollback snapshot) dan `clearAllData` (bersihkan 5 box sekaligus dengan rollback jika gagal); didaftarkan di `MultiProvider`.
+- **Ekspor/Impor Tangguh**:
+  - `lib/services/export_service.dart`: pindah ke Scoped Storage (`getApplicationDocumentsDirectory()/exports`) + `SharePlus.instance.share(...)`; CSV kini menyertakan kolom `Tipe` dan `PlanId` serta bersih dari info lint.
+  - `lib/services/import_service.dart`: `decodeFileBytes` (UTF-8 + strip BOM), batal picker mengembalikan `null` (bukan throw), parser murni `parseJsonContent` & `parseCsvContent` mendukung delimiter `,`/`;`, header fleksibel ID/EN, tanggal `dd/MM/yyyy` + waktu, format angka `1.500,00` / `2,500,000.75`, dan skip baris korup.
+- **UI Pengaturan & Provider**:
+  - `lib/providers/budget_provider.dart`: tambah `reload()`.
+  - `lib/features/settings/widgets/settings_dialogs.dart`: selaraskan teks dialog hapus semua data.
+  - `lib/features/settings/screens/settings_screen.dart`: wiring `BackupRestoreService`, tutup loading dialog aman tanpa `popUntil`, tangani cancel FilePicker tanpa dialog error, petakan seluruh pesan error ke Bahasa Indonesia ramah pengguna, dan bungkus `_launchPrivacyPolicy` dengan `try/catch`.
+- **Chaos Note — Fase 2**:
+  1. Skenario: Gagal tulis Hive di tengah `restoreBackup` (`addAllPlans` atau `addAllBudgets` melempar `HiveError`) dan gagal di tengah `clearAllData` (`clearAllBudgets` melempar `HiveError`).
+     Titik gagal: `settings_screen.dart` → `BackupRestoreService.restoreBackup` / `clearAllData`.
+     Perilaku lama: Impor JSON menulis 3 box tanpa rollback (data setengah masuk); reset data hanya menghapus transaksi sehingga saldo fiktif dari goal lama tersisa.
+     Perbaikan: Snapshot sebelum mutasi + rollback penuh pada `BackupRestoreService` serta clear seluruh 5 box.
+     Bukti: `test/services/backup_restore_service_test.dart` (5 test, termasuk `rollback 1`, `rollback 2`, `rollback clearAllData`).
+  2. Skenario: File CSV dengan UTF-8 BOM, delimiter `;`, angka Indonesia `1.500.000,50`, header Bahasa Inggris urutan acak, baris korup, dan beban 10.000 baris, serta JSON dengan `BudgetItem.threshold` di luar 50–100.
+     Titik gagal: `lib/services/import_service.dart` & `lib/models/budget_item.dart`.
+     Perilaku lama: `String.fromCharCodes` merusak UTF-8/BOM, kolom `type` hilang di CSV sehingga pemasukan berubah jadi pengeluaran, delimiter `;` & format `1.500,00` gagal, dan `threshold` di luar batas memicu `AssertionError`.
+     Perbaikan: `utf8.decode` + strip BOM, deteksi delimiter otomatis, `parseFlexibleAmount`, pemetaan header fleksibel, kolom `Tipe` & `PlanId` di CSV, dan clamp di `BudgetItem.fromMap`.
+     Bukti: `test/services/import_export_service_test.dart` (8 test termasuk 10.000 baris & `BudgetItem` clamp).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (20 info pre-existing); `flutter test` → **179 passed, 0 failed**.
+- **Next**: Fase 3 (Anggaran, Periode & Konsistensi Laporan).
+
+## Recently Completed (2026-11-26) — Fase 3 (Anggaran, Periode & Konsistensi Laporan)
+
+- **Periode & Anggaran**:
+  - `lib/utils/period_helper.dart`: tambah `_safePayDay` (clamp `1..31` di semua method) dan `getPeriodKey` (`yyyy-MM-dd`) untuk stempel periode unik.
+  - `lib/providers/budget_provider.dart` & `lib/features/plan/widgets/budget_tab.dart`:
+    - Perbaiki rumus `weekly` di akhir periode (`remainingWeeks` di-clamp minimal `1.0` agar jatah tidak menggelembung saat sisa hari `< 7`).
+    - Samakan `totalSpent`, `totalSpentForPeriod`, dan `spentForCategory` memakai `PeriodHelper.isInPeriod(..., payDay)`.
+    - Kunci anti-spam notifikasi sekarang memakai `budget_alert_<kategori>_<periodKey>` dan memeriksa level dari tertinggi ke terendah.
+    - Tambah DI opsional `now` & `notify` di constructor untuk chaos test deterministik; perbaiki `progress` saat `dailyAllowance == 0` dan `spentToday > 0`.
+- **Konsistensi Operasional `Tabungan` & PDF**:
+  - `lib/providers/analysis_provider.dart`: tambah `filteredOperationalIncome` & `filteredOperationalExpenses`; `getMonthlyExpenseTotals` & `getMonthlyIncomeTotals` mengecualikan `Tabungan` secara default.
+  - `lib/features/home/widgets/home_hero_card.dart`: selalu gunakan arus kas periode operasional (`getPeriodIncome`/`getPeriodExpenses`), tidak terpengaruh filter search.
+  - `lib/features/report/screens/monthly_report_screen.dart` & `monthly_report_detail_screen.dart`: gunakan angka operasional (exclude `Tabungan`) sehingga konsisten dengan potongan Donut Chart.
+  - `lib/services/pdf_export_service.dart`: exclude `Tabungan` pada ringkasan periode/kategori/tren bulanan, tambah `sanitizePdfText` untuk karakter non-WinAnsi/emoji, dan ekspos `buildReportBytes`.
+- **Chaos Note — Fase 3**:
+  1. Skenario: Budget `weekly` tersisa 2 hari di akhir periode, `limitAmount = 0`, sisa jatah `0` dengan belanja hari ini, serta loncatan pemakaian lintas pergantian bulan/periode (`oct` 100% → `nov` 85%).
+     Titik gagal: `lib/providers/budget_provider.dart` (`getSmartDailyBudgetInfo`, `checkAndNotify`, `progress`).
+     Perilaku lama: Jatah mingguan menggelembung menjadi 3.5x sisa budget, tab Anggaran berbeda hitungan dengan Kartu Jatah Hari Ini saat `periodStartDay > 1`, dan alert bulan lalu memblokir alert 80% di bulan baru.
+     Perbaikan: Clamp pembagi mingguan minimal `1.0`, hitung berbasis `periodStartDay`, kunci anti-spam per `periodKey`, dan cek level dari tertinggi.
+     Bukti: `test/providers/budget_provider_test.dart` (7 test dengan `FixedClock`).
+  2. Skenario: Setor/tarik `Tabungan` dalam laporan bulanan/tahunan/PDF, PDF dengan 0 transaksi, goal `targetAmount = 0`, dan judul transaksi/goal ber-emoji, serta `payDay` di luar rentang (`0`, `-5`, `99`) & batas `00:00:00` / kabisat.
+     Titik gagal: `analysis_provider.dart`, `home_hero_card.dart`, `monthly_report_screen.dart`, `pdf_export_service.dart`, `period_helper.dart`.
+     Perilaku lama: Setoran tabungan mengotori pengeluaran laporan & PDF, dan emoji pada judul gagal di-encode font Helvetica PDF.
+     Perbaikan: Definisi operasional seragam (exclude `Tabungan`), `sanitizePdfText`, dan clamp `payDay`.
+     Bukti: `test/providers/analysis_and_pdf_consistency_test.dart` (4 test) & `test/utils/period_helper_test.dart` (+4 test baru).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (18 info pre-existing); `flutter test` → **194 passed, 0 failed**.
+- **Next**: Fase 4 (Platform Android Widget, Performa `SubscriptionService`, `OcrService`, `SpeechService`, `NotificationService`, & Cleanup).
+
+## Recently Completed (2026-11-26) — Fase 4 (Platform, Performa & Cleanup)
+
+- **Home Widget Flutter & Android Kotlin**:
+  - `lib/providers/recent_widget_provider.dart` & `lib/providers/expense_provider.dart`: tambah `buildPayload(...)` sehingga `periodExpenses` mengirim pengeluaran operasional periode (bukan saldo bersih `balance`) dan maks 10 transaksi terbaru.
+  - `android/.../QuickRecentWidget.kt`: panggil `notifyAppWidgetViewDataChanged` agar `ListView` selalu refresh dan hapus `setEmptyView` yang menunjuk ke dirinya sendiri.
+  - `android/.../QuickRecentWidgetService.kt`: pakai `optJSONObject(position)` agar aman dari elemen JSON tidak valid.
+  - `android/.../QuickActionWidget.kt`: tambah `safeParseColor` (try/catch fallback) dan `Uri.encode(cat)` pada deep link.
+- **Performa & Stabilitas Layanan**:
+  - `lib/services/subscription_service.dart` & `expense_provider.dart`: optimasi `detectSubscriptions` dari `O(n²)` ke bucketing `O(n)` + fuzzy merge dengan *length-ratio pruning*, serta simpan ke Hive hanya saat ada langganan baru.
+  - `lib/services/ocr_service.dart` & `lib/utils/receipt_parser.dart`: offload preprocessing ke `compute()`, tutup `DocumentScanner` di `finally`, hapus file temp di `finally`, guard gambar `0×0` pada `ensureMinWidth` & `adaptiveThreshold`, dan bersihkan dead branch di `ReceiptParser`.
+  - `lib/services/speech_service.dart`, `voice_transaction_service.dart`, & `main_screen.dart`: hubungkan `onError` & `onStatus` di `SpeechToText.initialize()`, pakai `Uuid().v4()`, dan simpan multi-transaksi suara via batch atomik `addAllExpenses` dengan error handling ramah pengguna.
+  - `lib/services/notification_service.dart`: tambah `resolveReminderNotificationId` & `resolveBudgetAlertNotificationId` untuk menghilangkan double-offset ID serta bersihkan legacy ID saat cancel.
+- **Cleanup Dead Code & Sinkronisasi Dokumen**:
+  - Hapus 10 file dead code legacy STT (`lib/utils/parser_constants.dart` dan 9 file di `lib/utils/keywords/`) serta getter mati `totalSavingsAllTime`/`totalSavings` di `analysis_provider.dart`.
+  - Perbarui `.agents/rules/project-context.md` dan `AGENTS.md` (tetap di `.gitignore`).
+- **Chaos Note — Fase 4**:
+  1. Skenario: Beban 3.000 transaksi pada deteksi langganan, serta simpan multi-transaksi suara saat Hive gagal menulis (`failAfterWrites = 0`).
+     Titik gagal: `subscription_service.dart`, `voice_transaction_service.dart`, `main_screen.dart`.
+     Perilaku lama: Loop `O(n²)` pada tiap `loadExpenses()`; loop `addExpense` satu per satu meninggalkan transaksi parsial jika salah satu gagal.
+     Perbaikan: Bucketing `O(n)` + pruning, batch atomik `addAllExpenses`, dan `Uuid().v4()`.
+     Bukti: `test/services/subscription_service_test.dart` (`3.000 transaksi selesai cepat...`) & `test/services/platform_and_ocr_chaos_test.dart` (`Voice batch atomik (chaos)`).
+  2. Skenario: Gambar OCR berdimensi `0×0`, `periodExpenses` widget berisi pemasukan + tabungan, dan double-offset ID notifikasi (`101` menjadi `201`, `200` menjadi `400`).
+     Titik gagal: `ocr_service.dart`, `recent_widget_provider.dart`, `notification_service.dart`.
+     Perilaku lama: Pembagian nol di `adaptiveThreshold`, widget menampilkan `balance` di kolom pengeluaran, dan ID notifikasi keluar dari rentang 100–199.
+     Perbaikan: Guard dimensi `0×0`, `RecentWidgetProvider.buildPayload`, dan resolver ID tanpa double-offset.
+     Bukti: `test/services/platform_and_ocr_chaos_test.dart`.
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (16 info pre-existing); `flutter test` → **201 passed, 0 failed**.
+- **Status Roadmap**: Seluruh fase audit & chaos engineering (Fase 0, 1B, 2, 3, 4) selesai 100%.
+
+
+## Recently Completed (2026-11-26) — Redesain UI di FigCraft (`money-tracker.figcraft`)
+
+- **File Desain Baru**: `D:\Zarva\design\figcraft\projects\money-tracker.figcraft` (`Adulaga.figcraft` tidak disentuh).
+- **Sistem Visual**: Adaptasi *Soft Glassmorphism Fintech* (`DESIGN.md`) ke fitur asli `money_tracker`:
+  - Kanvas **Pastel Mesh** (`#F4F5F8` + Lilac, Sky, Mint, Blush), permukaan *frosted glass*, **Plus Jakarta Sans** (`tnum` aktif).
+  - **Varian A — Center Elevated Halo Voice FAB**: Floating Glass Dock (`2 · FAB · 2`) dengan Hero Voice FAB (`#222325`) + *micro mic badge* yang mempertahankan gesture **Tap (`+` Sheet)** dan **Tahan (`Voice STT` + geser atas untuk batal)**.
+- **Cakupan Artboard (3 Halaman, 11 Layar/Sheet)**:
+  - `01 · Design System`: Mesh swatches, Color/Glass/Semantic tokens, Typography scale, 3 state Voice FAB + Floating Dock, Component Kit.
+  - `02 · Core Screens`: `01 Beranda`, `02 Tambah Transaksi`, `03 Statistik`, `04 Rencana — Anggaran`, `05 Rencana — Target Impian`, `06 Pengaturan`.
+  - `03 · Key Flows & Sheets`: `07 Add Transaction Sheet`, `08 Voice Recording Overlay`, `09 Scan Struk (OCR)`, `10 Overspend Bottom Sheet`, `11 Detail Transaksi Sheet`.
+- **Verifikasi**: `file.fontReport` (`Plus Jakarta Sans` tersedia, 0 missing) dan inspeksi visual seluruh ekspor PNG di `D:\Zarva\design\figcraft\exports\money-tracker-*.png`.
+- **Next**: Tinjau desain di FigCraft; jika disetujui, lanjutkan implementasi tema & UI ke Flutter secara bertahap.
+
+- **Revisi v2 FigCraft (`60 · 30 · 10` Electric Cobalt)**:
+  - Mengganti palet v1 ke identitas warna orisinal **Racikan C**: `60%` Ivory Fog (`#F6F7FA`) + Glass, `30%` Deep Ink (`#141824`), `10% Loud` Electric Cobalt (`#2563FF`).
+  - Memperkaya visualisasi grafik & memangkas teks: `03 Statistik Bulanan` (Spline Area + tooltip, Thick Donut + mini-bars, Wealth Split Bar), layar baru `03B Statistik Tahunan` (Dual Rounded Bar 6 bulan + Dark Ink Savings Sparkline), `04 Rencana Anggaran` (Semi-Circular Arc Gauge 180° + pacing markers), `05 Target Impian` (Dark Hero Composition Bar + Radial Progress Rings), `06 Pengaturan` (ikon squircle di setiap baris), plus penyelarasan `01 Design System` & `03 Key Flows`.
+  - Seluruh PNG `scale: 2` di `D:\Zarva\design\figcraft\exports\` telah diinspeksi visual dan diperbaiki alignment micro-icon FAB.
+
+
+## Recently Completed (2026-11-26) — Implementasi Redesain UI v2 Flutter (`60 · 30 · 10` Electric Cobalt)
+
+- **Tema & Shared Components**:
+  - `lib/themes/app_theme.dart`: Palet `60 · 30 · 10` (`scaffoldBg #F6F7FA`, `deepInk #141824`, `electricCobalt #2563FF`, `chartPalette`), tipografi global `Plus Jakarta Sans` + helper `tabularFigures`.
+  - `lib/shared/widgets/pastel_mesh_background.dart`, `glass_card.dart` (`GlassCard`, `DarkInkCard`), `data_viz_widgets.dart` (`BudgetArcGauge`, `RadialGoalRing`, `PacingProgressBar`, `SegmentedSplitBar` dengan guard `NaN`/infinity/nilai nol).
+- **Shell, Home & Transaction**:
+  - Floating Glass Dock (`MainBottomNav`), Center Elevated Halo `VoiceFab` (`#2563FF` + gesture tap/tahan/geser-atas-batal), `AddTransactionSheet`, `VoiceRecordingOverlay`, `MainScreen` dengan `PastelMeshBackground` & callback quick actions beranda.
+  - `HomeHeroCard` (Open Glass + 4 quick action squircle), `TodayBudgetCard` (`PacingProgressBar` + breakdown `DarkInkCard`), `TransactionListView` (`GlassCard` + padding dock `116px`), `ExpenseOptionsSheet`, `HomeScreen` (SliverAppBar transparan + sticky filter bar).
+  - `TransactionModeSegment`, `AmountHeroInput`, `CategoryPicker`, `NumericKeyboard`.
+- **Report, Plan & Settings**:
+  - `MonthlySplineCard` (tren mingguan operasional `Mg 1..Mg 4`, mengecualikan `Tabungan`), `MonthlyDonutCard` & `ExpenseChart` (`innerRadius: 62%` + top-4 mini bars), `WealthSummaryCard` (`SegmentedSplitBar`), `YearlyCharts` (`YearlyBarChart` & `CashFlowChart` dalam `DarkInkCard`), `ReportModeSegment`, `MonthlyReportScreen`.
+  - `BudgetTab` (`BudgetArcGauge` 180° + marker pacing berbasis `PeriodHelper`), `PlanScreen` (`DarkInkCard` total tabungan + `SegmentedSplitBar` + `RadialGoalRing` per goal), `SettingsHeroCard` (`DarkInkCard`), `SettingsSection`, `SettingsScreen`.
+- **Chaos Note — Redesain UI v2 Flutter**:
+  1. Skenario      : Input grafik & indikator progres menerima nilai ekstrem (`NaN`, `infinity`, nilai negatif, `target <= 0`, atau `segments` kosong) serta transaksi hanya berisi `Tabungan` / 0 transaksi pada tren mingguan.
+     Titik gagal   : `lib/shared/widgets/data_viz_widgets.dart`, `lib/features/report/widgets/monthly_spline_card.dart`.
+     Perilaku lama : Berpotensi menyebabkan `AssertionError`/`RenderBox` NaN atau memunculkan alokasi tabungan sebagai pengeluaran di grafik mingguan.
+     Perbaikan     : Guard `isFinite`/`clamp` pada `BudgetArcGauge`, `RadialGoalRing`, `PacingProgressBar`, dan `SegmentedSplitBar`, serta filter `category != 'Tabungan'` di `MonthlySplineCard`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`DataViz widgets tahan nilai NaN, negatif, infinity, dan target nol`, `SegmentedSplitBar aman saat segments kosong atau seluruh nilai <= 0`, `MonthlySplineCard aman pada 0 transaksi dan mengecualikan Tabungan`).
+  2. Skenario      : Interaksi `VoiceFab` (tap vs long-press + geser atas `>80px` untuk batal) dan `MainBottomNav` di layar sempit (`320px`).
+     Titik gagal   : `lib/features/shell/widgets/voice_fab.dart`, `lib/features/shell/widgets/main_bottom_nav.dart`.
+     Perilaku lama : Berisiko overflow horizontal di viewport sempit atau salah memicu selesai/batal gesture suara.
+     Perbaikan     : Layout proporsional `MainBottomNav` (`Expanded` kiri/kanan + gap tengah tetap) dan pelacakan offset vertical drag `VoiceFab`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`VoiceFab mempertahankan tap, long-press, dan geser atas untuk batal`, `MainBottomNav tidak overflow pada lebar sempit 320px dan switch tab bekerja`).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (16 info pre-existing); `flutter test` → **206 passed, 0 failed** (201 eksisting + 5 test baru di `test/widgets/redesign_v2_widgets_test.dart`).
+- **Next**: Review hasil visual di emulator/device; jika siap, lakukan `git commit` dan `git push`.

@@ -33,18 +33,6 @@ class AnalysisProvider with ChangeNotifier {
     return allTimeIncome - allTimeExpenses;
   }
 
-  double get totalSavingsAllTime {
-    return _all
-        .where((e) => e.category == 'Tabungan')
-        .fold(0.0, (sum, e) => sum + e.amount);
-  }
-
-  double get totalSavings {
-    return _filtered
-        .where((e) => e.category == 'Tabungan')
-        .fold(0.0, (sum, e) => sum + e.amount);
-  }
-
   double get totalNonSavingsExpenses {
     return _filtered
         .where((e) => e.type == 'expense' && e.category != 'Tabungan')
@@ -95,6 +83,20 @@ class AnalysisProvider with ChangeNotifier {
   double get filteredIncome {
     return _filtered
         .where((e) => e.type == 'income')
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Pemasukan operasional tersaring (mengecualikan penarikan Tabungan).
+  double get filteredOperationalIncome {
+    return _filtered
+        .where((e) => e.type == 'income' && e.category != 'Tabungan')
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Pengeluaran operasional tersaring (mengecualikan setoran Tabungan).
+  double get filteredOperationalExpenses {
+    return _filtered
+        .where((e) => e.type == 'expense' && e.category != 'Tabungan')
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 
@@ -174,24 +176,34 @@ class AnalysisProvider with ChangeNotifier {
     return categoryTotals;
   }
 
-  Map<int, double> getMonthlyExpenseTotals(int year) {
+  Map<int, double> getMonthlyExpenseTotals(
+    int year, {
+    bool includeSavings = false,
+  }) {
     final data = <int, double>{};
-    for (int i = 1; i <= 12; i++) data[i] = 0.0;
+    for (int i = 1; i <= 12; i++) {
+      data[i] = 0.0;
+    }
     for (var e in _all) {
-      if (e.date.year == year && e.type == 'expense') {
-        data[e.date.month] = (data[e.date.month] ?? 0) + e.amount;
-      }
+      if (e.date.year != year || e.type != 'expense') continue;
+      if (!includeSavings && e.category == 'Tabungan') continue;
+      data[e.date.month] = (data[e.date.month] ?? 0) + e.amount;
     }
     return data;
   }
 
-  Map<int, double> getMonthlyIncomeTotals(int year) {
+  Map<int, double> getMonthlyIncomeTotals(
+    int year, {
+    bool includeSavings = false,
+  }) {
     final data = <int, double>{};
-    for (int i = 1; i <= 12; i++) data[i] = 0.0;
+    for (int i = 1; i <= 12; i++) {
+      data[i] = 0.0;
+    }
     for (var e in _all) {
-      if (e.date.year == year && e.type == 'income') {
-        data[e.date.month] = (data[e.date.month] ?? 0) + e.amount;
-      }
+      if (e.date.year != year || e.type != 'income') continue;
+      if (!includeSavings && e.category == 'Tabungan') continue;
+      data[e.date.month] = (data[e.date.month] ?? 0) + e.amount;
     }
     return data;
   }

@@ -113,6 +113,36 @@ class PdfExportService {
     return '${base}_${df.format(now)}';
   }
 
+  /// Membersihkan karakter non-WinAnsi (mis. emoji) agar font PDF bawaan
+  /// Helvetica tidak gagal render atau melempar error encoding.
+  static String sanitizePdfText(String text) {
+    if (text.isEmpty) return '';
+    final cleaned = text
+        .replaceAll(RegExp(r'[^\x20-\xFF\n\r\t]'), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return cleaned.isEmpty ? '-' : cleaned;
+  }
+
+  /// Membangun bytes PDF laporan keuangan secara langsung (tanpa I/O disk).
+  static Future<Uint8List> buildReportBytes({
+    required List<Expense> allExpenses,
+    required List<Expense> filteredExpenses,
+    required List<PlanItem> plans,
+    required int periodStartDay,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _buildReport(
+      allExpenses: allExpenses,
+      filteredExpenses: filteredExpenses,
+      plans: plans,
+      periodStartDay: periodStartDay,
+      startDate: startDate,
+      endDate: endDate,
+    );
+  }
+
   static Future<Uint8List> _buildReport({
     required List<Expense> allExpenses,
     required List<Expense> filteredExpenses,
@@ -139,10 +169,16 @@ class PdfExportService {
     final totalWealth = allTimeBalance + totalGoals;
 
     final periodIncome = allExpenses
-        .where((e) => e.type == 'income' && PeriodHelper.isInPeriod(e.date, periodStartDay))
+        .where((e) =>
+            e.type == 'income' &&
+            e.category != 'Tabungan' &&
+            PeriodHelper.isInPeriod(e.date, periodStartDay))
         .fold<double>(0, (s, e) => s + e.amount);
     final periodExpense = allExpenses
-        .where((e) => e.type == 'expense' && PeriodHelper.isInPeriod(e.date, periodStartDay))
+        .where((e) =>
+            e.type == 'expense' &&
+            e.category != 'Tabungan' &&
+            PeriodHelper.isInPeriod(e.date, periodStartDay))
         .fold<double>(0, (s, e) => s + e.amount);
     final periodBalance = periodIncome - periodExpense;
 
@@ -378,7 +414,9 @@ class PdfExportService {
     pw.Font font,
     pw.Font boldFont,
   ) {
-    final filtered = expenses.where((e) => e.type == type).toList();
+    final filtered = expenses
+        .where((e) => e.type == type && e.category != 'Tabungan')
+        .toList();
     final totals = <String, double>{};
     for (var e in filtered) {
       totals[e.category] = (totals[e.category] ?? 0) + e.amount;
@@ -425,7 +463,7 @@ class PdfExportService {
           ),
           child: pw.Row(
             children: [
-              pw.Expanded(flex: 2, child: pw.Text(entry.key, style: pw.TextStyle(font: font, fontSize: 9, color: _textDark))),
+              pw.Expanded(flex: 2, child: pw.Text(sanitizePdfText(entry.key), style: pw.TextStyle(font: font, fontSize: 9, color: _textDark))),
               pw.Expanded(flex: 1, child: pw.Text(currency(entry.value), style: pw.TextStyle(font: font, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
               pw.Expanded(flex: 1, child: pw.Text('${pct.toStringAsFixed(1)}%', style: pw.TextStyle(font: font, fontSize: 9, color: _textMedium), textAlign: pw.TextAlign.right)),
             ],
@@ -464,7 +502,7 @@ class PdfExportService {
       monthlyIncome[i] = 0.0;
     }
     for (var e in allExpenses) {
-      if (e.date.year != year) continue;
+      if (e.date.year != year || e.category == 'Tabungan') continue;
       if (e.type == 'expense') monthlyExpense[e.date.month] = (monthlyExpense[e.date.month] ?? 0) + e.amount;
       if (e.type == 'income') monthlyIncome[e.date.month] = (monthlyIncome[e.date.month] ?? 0) + e.amount;
     }
@@ -575,8 +613,8 @@ class PdfExportService {
           ),
           child: pw.Row(
             children: [
-              pw.Expanded(flex: 3, child: pw.Text(top[i].title, style: pw.TextStyle(font: font, fontSize: 8, color: _textDark), maxLines: 1)),
-              pw.Expanded(flex: 2, child: pw.Text(top[i].category, style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium), textAlign: pw.TextAlign.center)),
+              pw.Expanded(flex: 3, child: pw.Text(sanitizePdfText(top[i].title), style: pw.TextStyle(font: font, fontSize: 8, color: _textDark), maxLines: 1)),
+              pw.Expanded(flex: 2, child: pw.Text(sanitizePdfText(top[i].category), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium), textAlign: pw.TextAlign.center)),
               pw.Expanded(flex: 2, child: pw.Text(dateFormat.format(top[i].date), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium), textAlign: pw.TextAlign.center)),
               pw.Expanded(flex: 2, child: pw.Text(
                 currency(top[i].amount),
@@ -629,7 +667,7 @@ class PdfExportService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text(plan.title, style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark)),
+                  pw.Text(sanitizePdfText(plan.title), style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark)),
                   pw.Text('${pct.toStringAsFixed(0)}%', style: pw.TextStyle(font: boldFont, fontSize: 9, color: color)),
                 ],
               ),

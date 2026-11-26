@@ -6,6 +6,7 @@ import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:uuid/uuid.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/models/plan_item.dart';
+import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
@@ -59,13 +60,14 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
     _targetNumeric = NumericInputController(controller: _targetAmountController);
     _initialNumeric = NumericInputController(controller: _initialAmountController);
 
-    if (widget.planToEdit != null) {
-      _titleController.text = widget.planToEdit!.title;
+    final editingPlan = widget.planToEdit;
+    if (editingPlan != null) {
+      _titleController.text = editingPlan.title;
       _targetAmountController.text = Formatters.formatNumberInput(
-        widget.planToEdit!.targetAmount.toInt().toString(),
+        editingPlan.targetAmount.toInt().toString(),
       );
-      _selectedColor = Color(widget.planToEdit!.colorValue);
-      _selectedIcon = Constants.getPlanIcon(widget.planToEdit!.iconCodePoint);
+      _selectedColor = Color(editingPlan.colorValue);
+      _selectedIcon = Constants.getPlanIcon(editingPlan.iconCodePoint);
     }
 
     // Listeners to manage custom keyboard visibility and active controller
@@ -176,7 +178,7 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
     setState(() {});
   }
 
-  void _savePlan() {
+  Future<void> _savePlan() async {
     final title = _titleController.text.trim();
     final targetAmount = Formatters.parseFormattedNumber(
       _targetAmountController.text,
@@ -198,29 +200,45 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
       return;
     }
 
-    if (widget.planToEdit != null) {
-      final updatedPlan = PlanItem(
-        id: widget.planToEdit!.id,
-        title: title,
-        targetAmount: targetAmount,
-        currentAmount: widget.planToEdit!.currentAmount,
-        colorValue: _selectedColor.value,
-        iconCodePoint: _selectedIcon.codePoint,
-      );
-      Provider.of<PlanProvider>(context, listen: false).updatePlan(updatedPlan);
-    } else {
-      final newPlan = PlanItem(
-        id: const Uuid().v4(),
-        title: title,
-        targetAmount: targetAmount,
-        currentAmount: initialAmount,
-        colorValue: _selectedColor.value,
-        iconCodePoint: _selectedIcon.codePoint,
-      );
-      Provider.of<PlanProvider>(context, listen: false).addPlan(newPlan);
-    }
+    final planProvider = Provider.of<PlanProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
 
-    Navigator.pop(context);
+    try {
+      final editingPlan = widget.planToEdit;
+      if (editingPlan != null) {
+        final updatedPlan = editingPlan.copyWith(
+          title: title,
+          targetAmount: targetAmount,
+          colorValue: _selectedColor.toARGB32(),
+          iconCodePoint: _selectedIcon.codePoint,
+        );
+        await planProvider.updatePlan(updatedPlan);
+      } else {
+        final newPlan = PlanItem(
+          id: const Uuid().v4(),
+          title: title,
+          targetAmount: targetAmount,
+          currentAmount: 0,
+          colorValue: _selectedColor.toARGB32(),
+          iconCodePoint: _selectedIcon.codePoint,
+        );
+        await planProvider.createPlanWithInitial(
+          newPlan,
+          initialAmount: initialAmount,
+          expenseProvider: expenseProvider,
+        );
+      }
+
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan target tabungan. Silakan coba lagi.'),
+          ),
+        );
+      }
+    }
   }
 
   @override

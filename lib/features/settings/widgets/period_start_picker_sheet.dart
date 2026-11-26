@@ -203,7 +203,7 @@ class PeriodPresetChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: isSelected ? primary : Colors.grey[100],
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSelected ? primary : Colors.grey[200]!),
+            border: Border.all(color: isSelected ? primary : Colors.grey.shade200),
           ),
           child: Center(
             child: Text(label,

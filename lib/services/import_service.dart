@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:uuid/uuid.dart';
 import '../models/budget_item.dart';
 import '../models/expense.dart';
 import '../models/plan_item.dart';
@@ -23,10 +24,21 @@ class ImportResult {
 }
 
 class ImportService {
-  // Import dari JSON — dukung 2 format:
-  // v1 legacy: [...] (List<Expense>)
-  // v2 envelope: {"version":2,"expenses":[...],"plans":[...],"budgets":[...]}
-  static Future<ImportResult> importFromJson() async {
+  static const _uuid = Uuid();
+
+  /// Menghapus UTF-8 BOM di awal string jika ada.
+  static String stripBom(String text) {
+    return text.startsWith('\uFEFF') ? text.substring(1) : text;
+  }
+
+  /// Mendekode bytes file sebagai UTF-8 dengan aman dan menghapus BOM.
+  static String decodeFileBytes(List<int> bytes) {
+    return stripBom(utf8.decode(bytes, allowMalformed: true));
+  }
+
+  /// Memilih & mengurai file JSON backup (v1 atau v2).
+  /// Mengembalikan `null` jika pengguna membatalkan pemilih file.
+  static Future<ImportResult?> importFromJson() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
@@ -35,165 +47,367 @@ class ImportService {
     );
 
     if (result == null || result.files.isEmpty) {
-      throw Exception('Tidak ada file yang dipilih');
+      return null;
     }
 
     final file = result.files.first;
-    String content;
+    final String content;
     if (file.bytes != null) {
-      content = String.fromCharCodes(file.bytes!);
+      content = decodeFileBytes(file.bytes!);
     } else if (file.path != null) {
-      content = await File(file.path!).readAsString();
+      content = stripBom(await File(file.path!).readAsString(encoding: utf8));
     } else {
-      throw Exception('Gagal membaca file');
+      throw const FormatException('Gagal membaca konten file');
     }
 
-    try {
-      final decoded = jsonDecode(content);
-
-      // Legacy v1: root adalah List
-      if (decoded is List) {
-        final expenses = <Expense>[];
-        for (final item in decoded) {
-          if (item is Map<String, dynamic>) {
-            try {
-              expenses.add(Expense.fromMap(item));
-            } catch (_) {}
-          } else if (item is Map) {
-            try {
-              expenses.add(Expense.fromMap(Map<String, dynamic>.from(item)));
-            } catch (_) {}
-          }
-        }
-        return ImportResult(expenses: expenses, plans: const [], budgets: const []);
-      }
-
-      // Envelope v2: root adalah Map
-      if (decoded is Map) {
-        final map = decoded is Map<String, dynamic>
-            ? decoded
-            : Map<String, dynamic>.from(decoded);
-
-        final expenses = <Expense>[];
-        final plans = <PlanItem>[];
-        final budgets = <BudgetItem>[];
-
-        final rawExpenses = map['expenses'];
-        if (rawExpenses is List) {
-          for (final item in rawExpenses) {
-            if (item is Map<String, dynamic>) {
-              try {
-                expenses.add(Expense.fromMap(item));
-              } catch (_) {}
-            } else if (item is Map) {
-              try {
-                expenses.add(Expense.fromMap(Map<String, dynamic>.from(item)));
-              } catch (_) {}
-            }
-          }
-        }
-
-        final rawPlans = map['plans'];
-        if (rawPlans is List) {
-          for (final item in rawPlans) {
-            if (item is Map<String, dynamic>) {
-              try {
-                plans.add(PlanItem.fromMap(item));
-              } catch (_) {}
-            } else if (item is Map) {
-              try {
-                plans.add(PlanItem.fromMap(Map<String, dynamic>.from(item)));
-              } catch (_) {}
-            }
-          }
-        }
-
-        final rawBudgets = map['budgets'];
-        if (rawBudgets is List) {
-          for (final item in rawBudgets) {
-            if (item is Map<String, dynamic>) {
-              try {
-                budgets.add(BudgetItem.fromMap(item));
-              } catch (_) {}
-            } else if (item is Map) {
-              try {
-                budgets.add(BudgetItem.fromMap(Map<String, dynamic>.from(item)));
-              } catch (_) {}
-            }
-          }
-        }
-
-        // Fallback: jika map tidak punya key expenses/plans/budgets tapi file
-        // sebenarnya adalah single expense object — anggap tidak valid
-        if (expenses.isEmpty && plans.isEmpty && budgets.isEmpty) {
-          // Coba anggap map itu sendiri adalah satu Expense (edge case)
-          // jangan throw — kembalikan kosong agar caller bisa tampilkan error
-        }
-
-        return ImportResult(expenses: expenses, plans: plans, budgets: budgets);
-      }
-
-      throw Exception('Format JSON tidak dikenali');
-    } catch (e) {
-      // Jika e sudah Exception dengan pesan format, teruskan
-      if (e.toString().contains('Format file tidak valid')) rethrow;
-      throw Exception('Format file tidak valid: $e');
-    }
+    return parseJsonContent(content);
   }
 
-  // Import dari CSV — hanya transaksi
-  static Future<List<Expense>> importFromCsv() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['csv'],
-        allowMultiple: false,
-        withData: true,
-      );
+  /// Memilih & mengurai file CSV transaksi.
+  /// Mengembalikan `null` jika pengguna membatalkan pemilih file.
+  static Future<List<Expense>?> importFromCsv() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      allowMultiple: false,
+      withData: true,
+    );
 
-      if (result == null || result.files.isEmpty) {
-        throw Exception('Tidak ada file yang dipilih');
-      }
-
-      final file = result.files.first;
-      String content;
-      if (file.bytes != null) {
-        content = String.fromCharCodes(file.bytes!);
-      } else if (file.path != null) {
-        content = await File(file.path!).readAsString();
-      } else {
-        throw Exception('Gagal membaca file');
-      }
-
-      try {
-        final csvData = const CsvToListConverter().convert(content);
-        final expenses = <Expense>[];
-
-        for (int i = 1; i < csvData.length; i++) {
-          final row = csvData[i];
-          if (row.length >= 5) {
-            final expense = Expense(
-              id: row[0].toString(),
-              title: row[1].toString(),
-              amount: double.tryParse(row[2].toString()) ?? 0,
-              date: DateTime.tryParse(row[3].toString()) ?? DateTime.now(),
-              category: row[4].toString(),
-            );
-            expenses.add(expense);
-          }
-        }
-
-        return expenses;
-      } catch (e) {
-        throw Exception('Format CSV tidak valid: $e');
-      }
-    } catch (e) {
-      // Jangan double-wrap jika sudah Exception dengan pesan yang jelas
-      if (e.toString().contains('Tidak ada file') ||
-          e.toString().contains('Format CSV')) {
-        rethrow;
-      }
-      throw Exception('Gagal mengimpor: $e');
+    if (result == null || result.files.isEmpty) {
+      return null;
     }
+
+    final file = result.files.first;
+    final String content;
+    if (file.bytes != null) {
+      content = decodeFileBytes(file.bytes!);
+    } else if (file.path != null) {
+      content = stripBom(await File(file.path!).readAsString(encoding: utf8));
+    } else {
+      throw const FormatException('Gagal membaca konten file');
+    }
+
+    return parseCsvContent(content);
+  }
+
+  /// Mengurai string JSON backup (v1 List atau v2 Envelope Map).
+  static ImportResult parseJsonContent(String content) {
+    final cleaned = stripBom(content).trim();
+    if (cleaned.isEmpty) {
+      throw const FormatException('File JSON kosong');
+    }
+
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(cleaned);
+    } catch (e) {
+      throw const FormatException('Format JSON tidak valid');
+    }
+
+    // Legacy v1: root adalah List
+    if (decoded is List) {
+      return ImportResult(
+        expenses: _parseExpenseList(decoded),
+        plans: const [],
+        budgets: const [],
+      );
+    }
+
+    // Envelope v2: root adalah Map
+    if (decoded is Map) {
+      final map = decoded is Map<String, dynamic>
+          ? decoded
+          : Map<String, dynamic>.from(decoded);
+
+      final expenses = map['expenses'] is List
+          ? _parseExpenseList(map['expenses'] as List)
+          : <Expense>[];
+      final plans = map['plans'] is List
+          ? _parsePlanList(map['plans'] as List)
+          : <PlanItem>[];
+      final budgets = map['budgets'] is List
+          ? _parseBudgetList(map['budgets'] as List)
+          : <BudgetItem>[];
+
+      return ImportResult(expenses: expenses, plans: plans, budgets: budgets);
+    }
+
+    throw const FormatException('Format JSON tidak dikenali');
+  }
+
+  static List<Expense> _parseExpenseList(List raw) {
+    final expenses = <Expense>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      try {
+        final map = item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from(item);
+        var exp = Expense.fromMap(map);
+        if (!exp.amount.isFinite || exp.amount <= 0) continue;
+        if (exp.id.trim().isEmpty || exp.id == 'null') {
+          exp = exp.copyWith(id: _uuid.v4());
+        }
+        expenses.add(exp);
+      } catch (_) {
+        // Lewati item korup agar baris valid tetap dapat diimpor
+      }
+    }
+    return expenses;
+  }
+
+  static List<PlanItem> _parsePlanList(List raw) {
+    final plans = <PlanItem>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      try {
+        final map = item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from(item);
+        final plan = PlanItem.fromMap(map);
+        if (plan.id.trim().isEmpty || plan.id == 'null') continue;
+        plans.add(plan);
+      } catch (_) {}
+    }
+    return plans;
+  }
+
+  static List<BudgetItem> _parseBudgetList(List raw) {
+    final budgets = <BudgetItem>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      try {
+        final map = item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from(item);
+        final budget = BudgetItem.fromMap(map);
+        if (budget.id.trim().isEmpty || budget.id == 'null') continue;
+        budgets.add(budget);
+      } catch (_) {}
+    }
+    return budgets;
+  }
+
+  /// Mengurai string CSV transaksi secara toleran terhadap BOM, delimiter `,`/`;`,
+  /// urutan header yang berbeda, format angka `1.500,00`, serta baris korup.
+  static List<Expense> parseCsvContent(String content) {
+    final normalized = stripBom(content)
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .trim();
+    if (normalized.isEmpty) return [];
+
+    final firstNewline = normalized.indexOf('\n');
+    final firstLine =
+        firstNewline == -1 ? normalized : normalized.substring(0, firstNewline);
+    final delimiter = _detectDelimiter(firstLine);
+
+    final rows = CsvToListConverter(
+      fieldDelimiter: delimiter,
+      eol: '\n',
+      shouldParseNumbers: false,
+    ).convert(normalized);
+
+    if (rows.isEmpty) return [];
+
+    final colMap = _detectHeaderColumns(rows.first);
+    final hasHeader = colMap != null;
+    final startRow = hasHeader ? 1 : 0;
+
+    final expenses = <Expense>[];
+    for (int i = startRow; i < rows.length; i++) {
+      final row = rows[i];
+      if (row.isEmpty) continue;
+
+      final exp = _parseCsvRow(row, colMap);
+      if (exp != null) {
+        expenses.add(exp);
+      }
+    }
+    return expenses;
+  }
+
+  static String _detectDelimiter(String headerLine) {
+    int commas = 0;
+    int semicolons = 0;
+    bool inQuotes = false;
+    for (int i = 0; i < headerLine.length; i++) {
+      final ch = headerLine[i];
+      if (ch == '"') {
+        inQuotes = !inQuotes;
+      } else if (!inQuotes) {
+        if (ch == ',') commas++;
+        if (ch == ';') semicolons++;
+      }
+    }
+    return semicolons > commas ? ';' : ',';
+  }
+
+  static Map<String, int>? _detectHeaderColumns(List<dynamic> firstRow) {
+    final mapping = <String, int>{};
+    for (int idx = 0; idx < firstRow.length; idx++) {
+      final key = firstRow[idx]
+          .toString()
+          .toLowerCase()
+          .trim()
+          .replaceAll(RegExp(r'[\s_\-]'), '');
+      if (key == 'id') {
+        mapping['id'] = idx;
+      } else if (const {'judul', 'title', 'deskripsi', 'catatan', 'keterangan', 'note'}
+          .contains(key)) {
+        mapping['title'] = idx;
+      } else if (const {'jumlah', 'amount', 'nominal', 'harga', 'total'}
+          .contains(key)) {
+        mapping['amount'] = idx;
+      } else if (const {'tanggal', 'date'}.contains(key)) {
+        mapping['date'] = idx;
+      } else if (const {'kategori', 'category'}.contains(key)) {
+        mapping['category'] = idx;
+      } else if (const {'waktu', 'time'}.contains(key)) {
+        mapping['time'] = idx;
+      } else if (const {'tipe', 'type', 'jenis'}.contains(key)) {
+        mapping['type'] = idx;
+      } else if (const {'planid', 'idtabungan'}.contains(key)) {
+        mapping['planId'] = idx;
+      }
+    }
+    // Dianggap header valid bila minimal mengenali kolom jumlah & (tanggal/judul)
+    if (mapping.containsKey('amount') &&
+        (mapping.containsKey('date') || mapping.containsKey('title'))) {
+      return mapping;
+    }
+    return null;
+  }
+
+  static Expense? _parseCsvRow(List<dynamic> row, Map<String, int>? colMap) {
+    String cell(String key, int fallbackIdx) {
+      final idx = colMap != null ? colMap[key] : fallbackIdx;
+      if (idx == null || idx < 0 || idx >= row.length) return '';
+      return row[idx].toString().trim();
+    }
+
+    final amount = parseFlexibleAmount(cell('amount', 2));
+    if (amount == null) return null;
+
+    final date = _parseDateTime(cell('date', 3), cell('time', 5));
+    if (date == null) return null;
+
+    final rawId = cell('id', 0);
+    final id = rawId.isNotEmpty ? rawId : _uuid.v4();
+    final title = cell('title', 1);
+    final rawCat = cell('category', 4);
+    final category = rawCat.isNotEmpty ? rawCat : 'Lainnya';
+    final rawType = cell('type', 6).toLowerCase();
+    final type = const {'income', 'pemasukan', 'masuk', 'in'}.contains(rawType)
+        ? 'income'
+        : 'expense';
+    final rawPlanId = cell('planId', 7);
+    final planId = rawPlanId.isNotEmpty ? rawPlanId : null;
+
+    return Expense(
+      id: id,
+      title: title,
+      amount: amount,
+      date: date,
+      category: category,
+      type: type,
+      planId: planId,
+    );
+  }
+
+  /// Mengurai nominal uang lintas format (`15000`, `1.500,00`, `1,500.50`, `Rp 25.000`).
+  /// Mengembalikan `null` jika tidak valid atau <= 0.
+  static double? parseFlexibleAmount(String raw) {
+    var s = raw.trim();
+    if (s.isEmpty) return null;
+
+    // Hilangkan prefix mata uang & spasi
+    s = s.replaceAll(RegExp(r'\b(?:rp|idr)\b\.?', caseSensitive: false), '').trim();
+    s = s.replaceAll(RegExp(r'\s+'), '');
+    if (s.isEmpty || s.startsWith('-')) return null;
+
+    final hasComma = s.contains(',');
+    final hasDot = s.contains('.');
+
+    if (hasComma && hasDot) {
+      final lastComma = s.lastIndexOf(',');
+      final lastDot = s.lastIndexOf('.');
+      if (lastComma > lastDot) {
+        // Format Indonesia/Eropa: 1.500.000,50
+        s = s.replaceAll('.', '').replaceAll(',', '.');
+      } else {
+        // Format US: 1,500,000.50
+        s = s.replaceAll(',', '');
+      }
+    } else if (hasComma) {
+      final lastComma = s.lastIndexOf(',');
+      final after = s.length - lastComma - 1;
+      final commaCount = ','.allMatches(s).length;
+      if (commaCount == 1 && (after == 1 || after == 2)) {
+        s = s.replaceAll(',', '.');
+      } else {
+        s = s.replaceAll(',', '');
+      }
+    } else if (hasDot) {
+      final lastDot = s.lastIndexOf('.');
+      final after = s.length - lastDot - 1;
+      final dotCount = '.'.allMatches(s).length;
+      if (dotCount > 1 || (after == 3 && !s.startsWith('0.'))) {
+        s = s.replaceAll('.', '');
+      }
+    }
+
+    final val = double.tryParse(s);
+    if (val == null || !val.isFinite || val <= 0) return null;
+    return val;
+  }
+
+  static DateTime? _parseDateTime(String dateRaw, String timeRaw) {
+    if (dateRaw.isEmpty) return null;
+
+    DateTime? parsed = DateTime.tryParse(dateRaw);
+    if (parsed == null) {
+      final dmyMatch =
+          RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$').firstMatch(dateRaw);
+      if (dmyMatch != null) {
+        final day = int.tryParse(dmyMatch.group(1)!);
+        final month = int.tryParse(dmyMatch.group(2)!);
+        final year = int.tryParse(dmyMatch.group(3)!);
+        if (day != null &&
+            month != null &&
+            year != null &&
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            day <= 31) {
+          parsed = DateTime(year, month, day);
+        }
+      }
+    }
+    if (parsed == null) return null;
+
+    if (timeRaw.isNotEmpty &&
+        parsed.hour == 0 &&
+        parsed.minute == 0 &&
+        parsed.second == 0) {
+      final tm =
+          RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(timeRaw);
+      if (tm != null) {
+        final h = int.tryParse(tm.group(1)!) ?? 0;
+        final m = int.tryParse(tm.group(2)!) ?? 0;
+        final sec = int.tryParse(tm.group(3) ?? '0') ?? 0;
+        if (h >= 0 && h < 24 && m >= 0 && m < 60 && sec >= 0 && sec < 60) {
+          parsed = DateTime(
+            parsed.year,
+            parsed.month,
+            parsed.day,
+            h,
+            m,
+            sec,
+          );
+        }
+      }
+    }
+    return parsed;
   }
 }

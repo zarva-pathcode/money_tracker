@@ -5,12 +5,16 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/models/plan_item.dart';
+import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/formatters.dart';
 import '../widgets/add_fund_bottom_sheet.dart';
 import '../widgets/withdraw_fund_bottom_sheet.dart';
 import '../widgets/add_budget_bottom_sheet.dart';
 import 'package:money_tracker/features/plan/widgets/budget_tab.dart';
-import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'add_plan_screen.dart';
 
 class PlanScreen extends StatefulWidget {
@@ -28,17 +32,23 @@ class PlanScreenState extends State<PlanScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _tabController.index = 0; // Budget first
+    _tabController.index = 0;
     _tabController.addListener(() {
-      setState(() {});
+      if (mounted) setState(() {});
     });
   }
 
-  /// Dipanggil dari MainScreen saat tab Plan ditekan — pastikan selalu di Anggaran.
   void resetToBudgetTab() {
     if (!mounted) return;
     if (_tabController.index != 0) {
       _tabController.animateTo(0);
+    }
+  }
+
+  void switchToGoalsTab() {
+    if (!mounted) return;
+    if (_tabController.index != 1) {
+      _tabController.animateTo(1);
     }
   }
 
@@ -58,23 +68,53 @@ class PlanScreenState extends State<PlanScreen>
   }
 
   void _confirmDeletePlan(BuildContext context, PlanItem plan) {
+    final planProvider = Provider.of<PlanProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    final message = plan.currentAmount > 0
+        ? 'Yakin ingin menghapus target "${plan.title}"? Saldo terkumpul sebesar ${Formatters.formatRupiah(plan.currentAmount)} akan dikembalikan ke saldo dompet.'
+        : 'Yakin ingin menghapus target "${plan.title}"?';
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Hapus Target?'),
-        content: Text('Yakin ingin menghapus target "${plan.title}"? Saldo yang sudah terkumpul tidak akan berubah di rekap transaksi, hanya target ini yang dihapus.'),
+        content: Text(message),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Provider.of<PlanProvider>(context, listen: false).deletePlan(plan.id);
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              try {
+                await planProvider.deletePlan(
+                  plan.id,
+                  returnFundsToWallet: true,
+                  expenseProvider: expenseProvider,
+                );
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Gagal menghapus target tabungan. Silakan coba lagi.',
+                    ),
+                  ),
+                );
+              }
             },
-            child: const Text('Hapus', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(
+                color: AppTheme.redDanger,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -96,7 +136,7 @@ class PlanScreenState extends State<PlanScreen>
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[300],
+                color: AppTheme.trackNeutral,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -110,7 +150,9 @@ class PlanScreenState extends State<PlanScreen>
                   Navigator.pop(context);
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => AddPlanScreen(planToEdit: plan)),
+                    MaterialPageRoute(
+                      builder: (context) => AddPlanScreen(planToEdit: plan),
+                    ),
                   );
                 },
               ),
@@ -118,8 +160,15 @@ class PlanScreenState extends State<PlanScreen>
             Material(
               color: Colors.transparent,
               child: ListTile(
-                leading: const FaIcon(FontAwesomeIcons.trashCan, size: 18, color: Colors.red),
-                title: const Text('Hapus Target', style: TextStyle(color: Colors.red)),
+                leading: const FaIcon(
+                  FontAwesomeIcons.trashCan,
+                  size: 18,
+                  color: AppTheme.redDanger,
+                ),
+                title: const Text(
+                  'Hapus Target',
+                  style: TextStyle(color: AppTheme.redDanger),
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   _confirmDeletePlan(context, plan);
@@ -136,33 +185,35 @@ class PlanScreenState extends State<PlanScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) {
             return [
               SliverAppBar(
                 systemOverlayStyle: SystemUiOverlayStyle.dark,
-                backgroundColor: Colors.grey[50],
+                backgroundColor: Colors.transparent,
                 elevation: 0,
                 pinned: true,
                 floating: true,
                 automaticallyImplyLeading: false,
                 title: const Text(
-                  'Perencanaan',
+                  'Rencana',
                   style: TextStyle(
-                    color: Colors.black87,
+                    color: AppTheme.deepInk,
                     fontWeight: FontWeight.w800,
                     fontSize: 22,
                   ),
                 ),
                 actions: [
                   Padding(
-                    padding: const EdgeInsets.only(right: 16.0),
+                    padding: const EdgeInsets.only(right: 18),
                     child: Tooltip(
-                      message: _tabController.index == 0 ? 'Buat Anggaran' : 'Buat Target',
+                      message: _tabController.index == 0
+                          ? 'Buat Anggaran'
+                          : 'Buat Target',
                       child: Material(
-                        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                        color: Colors.white.withValues(alpha: 0.85),
                         shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
@@ -179,14 +230,14 @@ class PlanScreenState extends State<PlanScreen>
                               );
                             }
                           },
-                          child: SizedBox(
+                          child: const SizedBox(
                             width: 38,
                             height: 38,
                             child: Center(
                               child: FaIcon(
                                 FontAwesomeIcons.plus,
-                                size: 16,
-                                color: Theme.of(context).primaryColor,
+                                size: 15,
+                                color: AppTheme.deepInk,
                               ),
                             ),
                           ),
@@ -196,30 +247,43 @@ class PlanScreenState extends State<PlanScreen>
                   ),
                 ],
                 bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(72),
+                  preferredSize: const Size.fromHeight(64),
                   child: Container(
-                    height: 48,
-                    margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    height: 44,
+                    margin: const EdgeInsets.fromLTRB(20, 4, 20, 14),
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.grey[200],
-                      borderRadius: BorderRadius.circular(24),
+                      color: Colors.white.withValues(alpha: 0.60),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
                     ),
                     child: TabBar(
                       controller: _tabController,
                       indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
                       indicator: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppTheme.white,
+                        borderRadius: BorderRadius.circular(18),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2)),
+                          BoxShadow(
+                            color: AppTheme.deepInk.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       ),
-                      labelColor: Colors.black87,
-                      unselectedLabelColor: Colors.grey[500],
-                      labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      tabs: const [Tab(text: "Anggaran"), Tab(text: "Target Impian")],
+                      labelColor: AppTheme.deepInk,
+                      unselectedLabelColor: AppTheme.slateText,
+                      labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                      tabs: const [
+                        Tab(text: 'Anggaran'),
+                        Tab(text: 'Target Impian'),
+                      ],
                     ),
                   ),
                 ),
@@ -245,81 +309,60 @@ class PlanScreenState extends State<PlanScreen>
 
         if (plans.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: FaIcon(
-                    FontAwesomeIcons.piggyBank,
-                    size: 60,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Belum ada target tabungan.',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Mulai rencanakan masa depanmu sekarang.',
-                  style: TextStyle(
-                    color: Colors.grey[500],
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const AddPlanScreen(),
-                      ),
-                    );
-                  },
-                  icon: const FaIcon(FontAwesomeIcons.plus, size: 16),
-                  label: const Text('Buat Target Pertama', style: TextStyle(fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: const BoxDecoration(
+                      color: AppTheme.cobaltTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const FaIcon(
+                      FontAwesomeIcons.piggyBank,
+                      size: 46,
+                      color: AppTheme.electricCobalt,
                     ),
                   ),
-                ),
-              ],
-            ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOut),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Belum ada target tabungan',
+                    style: TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Mulai rencanakan masa depanmu sekarang.',
+                    style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
+                  ),
+                  const SizedBox(height: 22),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AddPlanScreen(),
+                        ),
+                      );
+                    },
+                    icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
+                    label: const Text('Buat Target Pertama'),
+                  ),
+                ],
+              ).animate().fadeIn(duration: 360.ms),
+            ),
           );
         }
 
-        double totalTarget = 0;
-        double totalCollected = 0;
-        int activeCount = 0;
-        int completedCount = 0;
-
-        for (var p in plans) {
-          totalTarget += p.targetAmount;
-          totalCollected += p.currentAmount;
-          if (p.progressPercentage >= 1.0) {
-            completedCount++;
-          } else {
-            activeCount++;
-          }
-        }
-
-        double overallProgress = totalTarget > 0 ? totalCollected / totalTarget : 0;
-        if (overallProgress > 1.0) overallProgress = 1.0;
+        final totalCollected = plans.fold<double>(
+          0,
+          (sum, p) => sum + p.currentAmount,
+        );
 
         final currencyFormat = NumberFormat.currency(
           locale: 'id_ID',
@@ -332,308 +375,299 @@ class PlanScreenState extends State<PlanScreen>
           decimalDigits: 0,
         );
 
+        const segColors = [
+          AppTheme.electricCobalt,
+          AppTheme.skyAccent,
+          Color(0xFF64748B),
+          Color(0xFF94A3B8),
+        ];
+
+        final segments = List.generate(plans.length, (i) {
+          final p = plans[i];
+          return SplitSegment(
+            value: p.currentAmount,
+            color: segColors[i % segColors.length],
+            label: p.title,
+          );
+        });
+
         return CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
+            // Dark Ink Hero Card + Multi-Segment Composition Bar
             SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.grey[200]!),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 15,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Total Tabungan",
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${(overallProgress * 100).toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              color: Theme.of(context).primaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                child: DarkInkCard(
+                  padding: const EdgeInsets.all(20),
+                  borderRadius: 26,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Total Dana Tersimpan',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.65),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.electricCobalt,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Text(
+                              '${plans.length} Target',
+                              style: const TextStyle(
+                                color: AppTheme.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 10,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        currencyFormat.format(totalCollected),
+                        style: const TextStyle(
+                          color: AppTheme.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SegmentedSplitBar(
+                        segments: segments,
+                        height: 12,
+                        emptyColor: Colors.white.withValues(alpha: 0.16),
+                      ),
+                      if (totalCollected > 0) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          children: plans.take(3).toList().asMap().entries.map((
+                            entry,
+                          ) {
+                            final idx = entry.key;
+                            final p = entry.value;
+                            final pct = ((p.currentAmount / totalCollected) * 100)
+                                .round();
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: segColors[idx % segColors.length],
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${p.title} $pct%',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }).toList(),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      currencyFormat.format(totalCollected),
-                      style: const TextStyle(
-                        color: Colors.black87,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'dari target ${currencyFormat.format(totalTarget)}',
-                      style: TextStyle(
-                        color: Colors.grey[500],
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: overallProgress,
-                        minHeight: 10,
-                        backgroundColor: Colors.grey[100],
-                        color: Theme.of(context).primaryColor,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        _buildQuickStat(context, '${plans.length}', 'Semua', FontAwesomeIcons.bullseye, Colors.blue),
-                        const SizedBox(width: 12),
-                        _buildQuickStat(context, '$activeCount', 'Aktif', FontAwesomeIcons.spinner, Colors.orange),
-                        const SizedBox(width: 12),
-                        _buildQuickStat(context, '$completedCount', 'Tercapai', FontAwesomeIcons.check, Colors.green),
-                      ],
-                    )
-                  ],
-                ),
-              ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOut),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final plan = plans[index];
-                    return _buildGoalCard(context, plan, currencyFormat, compactFormat)
-                        .animate(delay: (index * 50).ms)
-                        .fadeIn(duration: 400.ms)
-                        .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad);
-                  },
-                  childCount: plans.length,
-                ),
+                    ],
+                  ),
+                ).animate().fadeIn(duration: 360.ms),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 80)),
+
+            // Daftar Kartu Target dengan Radial Progress Rings
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final plan = plans[index];
+                  final ringColor =
+                      segColors[index % segColors.length];
+                  return _buildGoalCard(
+                    context,
+                    plan,
+                    ringColor,
+                    currencyFormat,
+                    compactFormat,
+                  )
+                      .animate(delay: (index * 45).ms)
+                      .fadeIn(duration: 320.ms)
+                      .slideY(begin: 0.08, end: 0, duration: 320.ms);
+                }, childCount: plans.length),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 116)),
           ],
         );
       },
     );
   }
 
-  Widget _buildQuickStat(BuildContext context, String value, String label, FaIconData icon, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.1)),
-        ),
-        child: Column(
-          children: [
-            FaIcon(icon, size: 16, color: color),
-            const SizedBox(height: 8),
-            Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-            Text(label, style: TextStyle(fontSize: 11, color: color.withValues(alpha: 0.8), fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGoalCard(BuildContext context, PlanItem plan, NumberFormat currencyFormat, NumberFormat compactFormat) {
+  Widget _buildGoalCard(
+    BuildContext context,
+    PlanItem plan,
+    Color ringColor,
+    NumberFormat currencyFormat,
+    NumberFormat compactFormat,
+  ) {
     final isCompleted = plan.progressPercentage >= 1.0;
-    final shortage = plan.targetAmount - plan.currentAmount;
+    final shortage =
+        (plan.targetAmount - plan.currentAmount).clamp(0.0, double.infinity);
+    final pct = (plan.progressPercentage * 100).clamp(0, 100).round();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GlassCard(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      borderRadius: 24,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: plan.color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: FaIcon(plan.icon, color: plan.color, size: 24),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        plan.title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (isCompleted)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FaIcon(FontAwesomeIcons.circleCheck, size: 10, color: Colors.green),
-                              SizedBox(width: 4),
-                              Text('Target Tercapai', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        )
-                      else
-                        Text(
-                          'Kurang ${compactFormat.format(shortage)} lagi',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[500],
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16, color: Colors.grey),
-                  onPressed: () => _showPlanOptions(context, plan),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  splashRadius: 20,
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Row(
+            children: [
+              RadialGoalRing(
+                progress: plan.progressPercentage,
+                color: isCompleted ? AppTheme.emeraldPositive : ringColor,
+                label: '$pct%',
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      currencyFormat.format(plan.currentAmount),
+                      plan.title,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black87,
-                        fontSize: 15,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.deepInk,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${compactFormat.format(plan.currentAmount)} / ${compactFormat.format(plan.targetAmount)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateText,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
-                    Text(
-                      currencyFormat.format(plan.targetAmount),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.grey[400],
-                        fontSize: 13,
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isCompleted
+                            ? AppTheme.emeraldTint
+                            : AppTheme.cobaltTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        isCompleted
+                            ? 'Target Tercapai'
+                            : 'Kurang ${compactFormat.format(shortage)}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isCompleted
+                              ? AppTheme.emeraldPositive
+                              : AppTheme.electricCobalt,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: plan.progressPercentage,
-                    backgroundColor: Colors.grey[100],
-                    color: isCompleted ? Colors.green : plan.color,
-                    minHeight: 8,
-                  ),
+              ),
+              IconButton(
+                icon: const FaIcon(
+                  FontAwesomeIcons.ellipsisVertical,
+                  size: 16,
+                  color: AppTheme.mutedText,
                 ),
-              ],
-            ),
+                onPressed: () => _showPlanOptions(context, plan),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFF5F5F5)),
+          const SizedBox(height: 14),
           Row(
             children: [
-              if (plan.currentAmount > 0)
-                Expanded(
-                  flex: 1,
-                  child: AnimatedTap(
-                    onTap: () => _showWithdrawDialog(context, plan),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: const BoxDecoration(
-                        border: Border(right: BorderSide(color: Color(0xFFF5F5F5))),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.remove_circle_outline, size: 18, color: Colors.grey[600]),
-                          const SizedBox(width: 6),
-                          Text('Tarik', style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold, fontSize: 13)),
-                        ],
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: ElevatedButton(
+                    onPressed: () => _showAddFundDialog(context, plan),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.deepInk,
+                      foregroundColor: AppTheme.white,
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                  ),
-                ),
-              Expanded(
-                flex: 2,
-                child: AnimatedTap(
-                  onTap: () => _showAddFundDialog(context, plan),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.add_circle, size: 18, color: plan.color),
-                        const SizedBox(width: 8),
-                        Text('Tambah Saldo', style: TextStyle(color: plan.color, fontWeight: FontWeight.bold, fontSize: 13)),
-                      ],
+                    child: const Text(
+                      '+ Setor',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
               ),
+              if (plan.currentAmount > 0) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: OutlinedButton(
+                      onPressed: () => _showWithdrawDialog(context, plan),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.slateText,
+                        backgroundColor: AppTheme.scaffoldBg,
+                        side: const BorderSide(color: AppTheme.trackNeutral),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: const Text(
+                        '− Tarik',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ],

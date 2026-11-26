@@ -1,10 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Overlay fullscreen saat merekam suara (STT).
-///
-/// Murni presentasional: semua status recording dikelola MainScreen,
-/// widget ini hanya menerima nilai + [pulseController] untuk animasi mic.
+/// Overlay fullscreen bergaya Deep Ink Frosted Glass saat merekam suara (STT).
 class VoiceRecordingOverlay extends StatelessWidget {
   final String liveText;
   final double cancelProgress;
@@ -24,213 +22,179 @@ class VoiceRecordingOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
-      child: Container(
-        color: Colors.black54,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-          child: Center(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          color: AppTheme.deepInk.withValues(alpha: 0.88),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: SafeArea(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Recording card
+                // Badge status mendengarkan
                 Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 40),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 32,
+                    horizontal: 16,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 30,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+                    color: AppTheme.redDanger.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppTheme.redDanger.withValues(alpha: 0.45),
+                    ),
                   ),
-                  child: Column(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedBuilder(
                         animation: pulseController,
-                        builder: (context, child) {
-                          final scale = 1.0 + (pulseController.value * 0.15);
+                        builder: (_, _) {
+                          final scale = 0.9 + (pulseController.value * 0.25);
                           return Transform.scale(
                             scale: scale,
                             child: Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha:
-                                  0.9 - (pulseController.value * 0.3),
-                                ),
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.redDanger,
                                 shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.mic,
-                                color: Colors.white,
-                                size: 32,
                               ),
                             ),
                           );
                         },
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(width: 8),
                       const Text(
-                        'Merekam...',
+                        'Mendengarkan...',
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.white,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        constraints: const BoxConstraints(maxHeight: 120),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(12),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Kartu transkrip live kaca
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.20),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Transkrip Langsung',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.60),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: 72,
+                          maxHeight: 140,
                         ),
                         child: SingleChildScrollView(
                           child: Text(
                             liveText.isEmpty
-                                ? 'Belum ada suara terdeteksi...'
-                                : liveText,
+                                ? 'Contoh: "Kopi susu 25rb dan parkir 5rb"'
+                                : '"$liveText"',
                             style: TextStyle(
-                              fontSize: 14,
-                              color:
-                                  liveText.isEmpty
-                                      ? Colors.grey[400]
-                                      : Colors.black87,
-                              height: 1.4,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              height: 1.38,
+                              color: liveText.isEmpty
+                                  ? Colors.white.withValues(alpha: 0.45)
+                                  : AppTheme.white,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
                         height: 48,
-                        child: OutlinedButton(
+                        child: ElevatedButton.icon(
                           onPressed: onDone,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF10375C),
-                            side: const BorderSide(
-                              color: Color(0xFF10375C),
-                              width: 1.5,
-                            ),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Selesai & Simpan'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.electricCobalt,
+                            foregroundColor: AppTheme.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(24),
                             ),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.check, size: 20),
-                              SizedBox(width: 8),
-                              Text(
-                                'Selesai',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                // Boundary indicator
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.25),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.arrow_upward,
-                      size: 12,
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Geser ke atas untuk batalkan',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.arrow_upward,
-                      size: 12,
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 40,
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.25),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                // Cancel zone
+                const SizedBox(height: 36),
+
+                // Zona batal geser ke atas
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: isCancelling ? 200 : 180,
-                  height: isCancelling ? 64 : 56,
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color:
-                        isCancelling
-                            ? Colors.red.withValues(alpha: 0.9)
-                            : Colors.white.withValues(alpha:
-                              0.15 + cancelProgress * 0.5,
-                            ),
-                    borderRadius: BorderRadius.circular(28),
+                    color: isCancelling
+                        ? AppTheme.redDanger
+                        : AppTheme.redDanger.withValues(
+                            alpha: 0.16 + cancelProgress * 0.45,
+                          ),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color:
-                          isCancelling
-                              ? Colors.red[300]!
-                              : Colors.white.withValues(alpha: 0.3),
-                      width: 1.5,
+                      color: AppTheme.redDanger.withValues(alpha: 0.55),
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        isCancelling ? Icons.cancel : Icons.keyboard_arrow_up,
-                        color: isCancelling ? Colors.white : Colors.white70,
-                        size: 28,
+                        isCancelling
+                            ? Icons.close_rounded
+                            : Icons.keyboard_arrow_up_rounded,
+                        color: isCancelling
+                            ? AppTheme.white
+                            : const Color(0xFFFCA5A5),
+                        size: 20,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(width: 6),
                       Text(
-                        isCancelling ? 'Lepaskan!' : 'Geser ke sini',
+                        isCancelling
+                            ? 'Lepas untuk membatalkan'
+                            : 'Geser ke atas untuk batal',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isCancelling ? Colors.white : Colors.white70,
+                          fontWeight: FontWeight.w700,
+                          color: isCancelling
+                              ? AppTheme.white
+                              : const Color(0xFFFCA5A5),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Progress bar
                 SizedBox(
-                  width: 120,
+                  width: 140,
                   height: 3,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(2),
@@ -238,11 +202,12 @@ class VoiceRecordingOverlay extends StatelessWidget {
                       value: cancelProgress,
                       backgroundColor: Colors.white12,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        isCancelling ? Colors.red[300]! : Colors.white54,
+                        isCancelling ? AppTheme.redDanger : Colors.white54,
                       ),
                     ),
                   ),
                 ),
+                const SizedBox(height: 84),
               ],
             ),
           ),
@@ -253,8 +218,6 @@ class VoiceRecordingOverlay extends StatelessWidget {
 }
 
 /// Overlay loading saat parsing STT + menyimpan transaksi.
-///
-/// Menjembatani jeda milidetik antara overlay rekaman dan snackbar hasil.
 class VoiceProcessingOverlay extends StatelessWidget {
   const VoiceProcessingOverlay({super.key});
 
@@ -262,52 +225,52 @@ class VoiceProcessingOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: AbsorbPointer(
-        child: Container(
-          color: Colors.black54,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            color: AppTheme.deepInk.withValues(alpha: 0.65),
             child: Center(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 40),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
-                  vertical: 32,
+                  vertical: 28,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
+                  color: AppTheme.white,
+                  borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 30,
+                      color: AppTheme.deepInk.withValues(alpha: 0.18),
+                      blurRadius: 28,
                       offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: Column(
+                child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(
-                      width: 48,
-                      height: 48,
+                    SizedBox(
+                      width: 44,
+                      height: 44,
                       child: CircularProgressIndicator(
-                        strokeWidth: 4,
-                        color: Colors.deepPurple,
+                        strokeWidth: 3.5,
+                        color: AppTheme.electricCobalt,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
+                    SizedBox(height: 18),
+                    Text(
                       'Memproses transaksi...',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.deepInk,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 6),
                     Text(
                       'Harap tunggu sebentar',
-                      style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+                      style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                     ),
                   ],
                 ),

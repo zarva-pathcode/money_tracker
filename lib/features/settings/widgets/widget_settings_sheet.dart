@@ -56,7 +56,7 @@ Future<void> showWidgetSettingsSheet(BuildContext context) {
                 decoration: BoxDecoration(
                   color: Colors.grey[50],
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey[200]!),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
                 child: Row(
                   children: List.generate(3, (i) {
@@ -107,7 +107,7 @@ Future<void> showWidgetSettingsSheet(BuildContext context) {
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: Colors.grey[200]!),
+                        side: BorderSide(color: Colors.grey.shade200),
                       ),
                       tileColor: Colors.white,
                       leading: CircleAvatar(
@@ -232,7 +232,7 @@ Future<void> showCategoryPickerSheet({
                       color: isSelected ? col.withValues(alpha: 0.12) : Colors.grey[50],
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                          color: isSelected ? col : Colors.grey[200]!,
+                          color: isSelected ? col : Colors.grey.shade200,
                           width: isSelected ? 2 : 1),
                     ),
                     child: Column(

@@ -22,7 +22,7 @@ class YoyComparisonCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withValues(alpha: 0.06),
@@ -114,12 +114,12 @@ class _ChangeBadge extends StatelessWidget {
     final isBad = invertMeaning ? isUp : isDown;
     final trendColor =
         isGood
-            ? Colors.green[700]!
-            : (isBad ? Colors.red[700]! : Colors.grey[500]!);
+            ? Colors.green.shade700
+            : (isBad ? Colors.red.shade700 : Colors.grey.shade500);
     final trendBg =
         isGood
-            ? Colors.green[50]!
-            : (isBad ? Colors.red[50]! : Colors.grey[100]!);
+            ? Colors.green.shade50
+            : (isBad ? Colors.red.shade50 : Colors.grey.shade100);
     return Column(
       children: [
         Text(

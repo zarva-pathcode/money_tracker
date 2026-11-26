@@ -11,6 +11,7 @@ import 'package:money_tracker/providers/settings_provider.dart';
 import 'reminder_settings_screen.dart';
 import 'subscription_screen.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/services/backup_restore_service.dart';
 import 'package:money_tracker/services/pdf_export_service.dart';
 import 'package:money_tracker/services/export_service.dart';
 import 'package:money_tracker/services/import_service.dart';
@@ -28,10 +29,26 @@ class SettingsScreen extends StatelessWidget {
   final String _privacyPolicyUrl =
       'https://doc-hosting.flycricket.io/money-tracker-privacy-policy/1d30a982-afeb-484e-b862-fafa71e1646b/privacy';
 
-  Future<void> _launchPrivacyPolicy() async {
-    final Uri url = Uri.parse(_privacyPolicyUrl);
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      throw Exception('Could not launch $_privacyPolicyUrl');
+  Future<void> _launchPrivacyPolicy(BuildContext context) async {
+    try {
+      final Uri url = Uri.parse(_privacyPolicyUrl);
+      final launched =
+          await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat membuka halaman kebijakan privasi saat ini.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat membuka halaman kebijakan privasi saat ini.'),
+          ),
+        );
+      }
     }
   }
 
@@ -44,18 +61,22 @@ class SettingsScreen extends StatelessWidget {
     final analysisProvider = Provider.of<AnalysisProvider>(context);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: const Text(
           'Pengaturan',
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 20),
+          style: TextStyle(
+            color: Color(0xFF141824),
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+          ),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
         children: [
           // -- App Identity Hero --
           const SettingsHeroCard()
@@ -193,7 +214,7 @@ class SettingsScreen extends StatelessWidget {
               iconColor: Colors.blueGrey,
               title: 'Kebijakan Privasi',
               subtitle: 'Ketentuan penggunaan data',
-              onTap: () => _launchPrivacyPolicy(),
+              onTap: () => _launchPrivacyPolicy(context),
             ),
           ]),
 
@@ -217,7 +238,12 @@ class SettingsScreen extends StatelessWidget {
               title: 'Hapus Semua Data',
               subtitle: 'Tindakan ini permanen & tidak dapat dibatalkan',
               textColor: Colors.red,
-              onTap: () => _clearAllData(context, expenseProvider),
+              onTap: () => _clearAllData(
+                context,
+                expenseProvider,
+                planProvider,
+                budgetProvider,
+              ),
             ),
           ),
 
@@ -278,27 +304,41 @@ class SettingsScreen extends StatelessWidget {
         budgets: budgetProvider.budgets,
       );
       if (!context.mounted) return;
+      final fileName = result.split(RegExp(r'[/\\]')).last;
       showSuccessDialog(
         context,
         'Berhasil Ekspor',
-        'File tersimpan di:\n$result',
+        'Backup berhasil dibuat dan siap dibagikan.',
+        fileName: fileName,
       );
-    } catch (e) {
+    } catch (_) {
       if (!context.mounted) return;
-      showErrorDialog(context, 'Gagal Ekspor', e.toString());
+      showErrorDialog(
+        context,
+        'Gagal Ekspor',
+        'Gagal mengekspor data. Pastikan ruang penyimpanan perangkat mencukupi.',
+      );
     }
   }
 
   void _exportToCsv(BuildContext context, ExpenseProvider provider) async {
     try {
       final result = await ExportService.exportToCsv(provider.allExpenses);
+      if (!context.mounted) return;
+      final fileName = result.split(RegExp(r'[/\\]')).last;
       showSuccessDialog(
         context,
         'Berhasil Ekspor',
-        'File tersimpan di:\n$result',
+        'Backup berhasil dibuat dan siap dibagikan.',
+        fileName: fileName,
       );
-    } catch (e) {
-      showErrorDialog(context, 'Gagal Ekspor', e.toString());
+    } catch (_) {
+      if (!context.mounted) return;
+      showErrorDialog(
+        context,
+        'Gagal Ekspor',
+        'Gagal mengekspor data. Pastikan ruang penyimpanan perangkat mencukupi.',
+      );
     }
   }
 
@@ -362,9 +402,13 @@ class SettingsScreen extends StatelessWidget {
           folder: folder,
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (context.mounted) {
-        showErrorDialog(context, 'Gagal Export PDF', e.toString());
+        showErrorDialog(
+          context,
+          'Gagal Export PDF',
+          'Gagal membuat laporan PDF. Silakan coba lagi.',
+        );
       }
     }
   }
@@ -375,29 +419,39 @@ class SettingsScreen extends StatelessWidget {
     PlanProvider planProvider,
     BudgetProvider budgetProvider,
   ) async {
+    final backupRestore = context.read<BackupRestoreService>();
+    bool loadingOpen = false;
     try {
       final imported = await ImportService.importFromJson();
+      if (imported == null) return; // Pengguna membatalkan picker
+
       if (imported.isEmpty) {
         if (context.mounted) {
-          showErrorDialog(context, 'Gagal Impor', 'Tidak ada data valid.');
+          showErrorDialog(
+            context,
+            'Gagal Impor',
+            'File tidak berisi data transaksi yang valid.',
+          );
         }
         return;
       }
 
       if (context.mounted) {
         showLoadingDialog(context, "Mengimpor Data...");
+        loadingOpen = true;
       }
 
-      await expenseProvider.addAllExpenses(imported.expenses);
-      if (imported.plans.isNotEmpty) {
-        await planProvider.addAllPlans(imported.plans);
-      }
-      if (imported.budgets.isNotEmpty) {
-        await budgetProvider.addAllBudgets(imported.budgets);
+      await backupRestore.restoreBackup(imported);
+      expenseProvider.loadExpenses();
+      planProvider.reload();
+      budgetProvider.reload();
+
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingOpen = false;
       }
 
       if (context.mounted) {
-        Navigator.pop(context);
         final parts = <String>[];
         if (imported.expenses.isNotEmpty) parts.add('${imported.expenses.length} transaksi');
         if (imported.plans.isNotEmpty) parts.add('${imported.plans.length} tabungan');
@@ -408,59 +462,126 @@ class SettingsScreen extends StatelessWidget {
           '${parts.join(", ")} ditambahkan.',
         );
       }
-    } catch (e) {
+    } on FormatException {
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).popUntil((route) {
-          return route.settings.name != null || route.isFirst;
-        });
-        showErrorDialog(context, 'Gagal Impor', e.toString());
+        showErrorDialog(
+          context,
+          'Gagal Impor',
+          'Format file tidak dikenali atau rusak. Pastikan memilih file backup yang sesuai.',
+        );
+      }
+    } catch (_) {
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (context.mounted) {
+        showErrorDialog(
+          context,
+          'Gagal Impor',
+          'Gagal mengimpor data. Tidak ada data yang berubah.',
+        );
       }
     }
   }
 
   void _importFromCsv(BuildContext context, ExpenseProvider provider) async {
+    final backupRestore = context.read<BackupRestoreService>();
+    bool loadingOpen = false;
     try {
       final imported = await ImportService.importFromCsv();
+      if (imported == null) return; // Pengguna membatalkan picker
+
       if (imported.isEmpty) {
         if (context.mounted) {
-          showErrorDialog(context, 'Gagal Impor', 'Tidak ada data valid.');
+          showErrorDialog(
+            context,
+            'Gagal Impor',
+            'File tidak berisi data transaksi yang valid.',
+          );
         }
         return;
       }
 
       if (context.mounted) {
-        showLoadingDialog(context, "Mengimpor Data Csv...");
+        showLoadingDialog(context, "Mengimpor Data CSV...");
+        loadingOpen = true;
       }
 
-      await provider.addAllExpenses(imported);
+      await backupRestore.restoreBackup(
+        ImportResult(expenses: imported, plans: const [], budgets: const []),
+      );
+      provider.loadExpenses();
+
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingOpen = false;
+      }
 
       if (context.mounted) {
-        Navigator.pop(context);
         showSuccessDialog(
           context,
           'Berhasil Impor',
           '${imported.length} transaksi ditambahkan.',
         );
       }
-    } catch (e) {
+    } on FormatException {
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
-        showErrorDialog(context, 'Gagal Impor', e.toString());
+        showErrorDialog(
+          context,
+          'Gagal Impor',
+          'Format file CSV tidak dikenali atau rusak.',
+        );
+      }
+    } catch (_) {
+      if (loadingOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (context.mounted) {
+        showErrorDialog(
+          context,
+          'Gagal Impor',
+          'Gagal mengimpor data. Tidak ada data yang berubah.',
+        );
       }
     }
   }
 
-  void _clearAllData(BuildContext context, ExpenseProvider provider) {
+  void _clearAllData(
+    BuildContext context,
+    ExpenseProvider expenseProvider,
+    PlanProvider planProvider,
+    BudgetProvider budgetProvider,
+  ) {
+    final backupRestore = context.read<BackupRestoreService>();
     showClearAllDataDialog(
       context: context,
       onConfirm: () async {
-        await provider.clearAllExpenses();
-        if (context.mounted) {
-          showSuccessDialog(
-            context,
-            'Berhasil',
-            'Aplikasi telah di-reset bersih.',
-          );
+        try {
+          await backupRestore.clearAllData();
+          expenseProvider.loadExpenses();
+          planProvider.reload();
+          budgetProvider.reload();
+          if (context.mounted) {
+            showSuccessDialog(
+              context,
+              'Berhasil',
+              'Aplikasi telah di-reset bersih.',
+            );
+          }
+        } catch (_) {
+          if (context.mounted) {
+            showErrorDialog(
+              context,
+              'Gagal Menghapus Data',
+              'Terjadi kesalahan saat menghapus data. Data Anda tetap aman.',
+            );
+          }
         }
       },
     );

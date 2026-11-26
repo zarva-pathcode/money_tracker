@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 /// Judul seksi Pengaturan (huruf kapital + letter spacing).
 class SettingsSectionHeader extends StatelessWidget {
@@ -10,21 +12,21 @@ class SettingsSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 16, bottom: 10),
+      padding: const EdgeInsets.only(left: 6, bottom: 10),
       child: Text(
         title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Colors.grey[600],
-          letterSpacing: 1.2,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: AppTheme.mutedText,
+          letterSpacing: 1.1,
         ),
       ),
     );
   }
 }
 
-/// Kontainer putih pembungkus grup tile pengaturan.
+/// Kontainer kaca pembungkus grup tile pengaturan.
 class SettingsSection extends StatelessWidget {
   final List<Widget> children;
 
@@ -32,36 +34,31 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      borderRadius: 24,
       child: Column(children: children),
     );
   }
 }
 
-/// Pembatas antar tile (indent mengikuti ikon).
+/// Pembatas antar tile (indent mengikuti squircle ikon).
 class SettingsDivider extends StatelessWidget {
   const SettingsDivider({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Divider(height: 1, thickness: 1, color: Colors.grey[100], indent: 76, endIndent: 20);
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: AppTheme.deepInk.withValues(alpha: 0.05),
+      indent: 66,
+      endIndent: 16,
+    );
   }
 }
 
-/// Baris pengaturan navigasi: ikon tint + judul + subtitle + chevron.
+/// Baris pengaturan navigasi dengan ikon squircle 36x36 di kiri.
 class SettingsTile extends StatelessWidget {
   final FaIconData icon;
   final Color iconColor;
@@ -77,31 +74,33 @@ class SettingsTile extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onTap,
-    this.textColor = Colors.black87,
+    this.textColor = AppTheme.deepInk,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Center(child: FaIcon(icon, color: iconColor, size: 18)),
+                child: Center(
+                  child: FaIcon(icon, color: iconColor, size: 15),
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,8 +108,8 @@ class SettingsTile extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                         color: textColor,
                       ),
                     ),
@@ -118,16 +117,19 @@ class SettingsTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.mutedText,
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-              FaIcon(
+              const FaIcon(
                 FontAwesomeIcons.chevronRight,
-                color: Colors.grey[300],
-                size: 14,
+                color: AppTheme.mutedText,
+                size: 12,
               ),
             ],
           ),
@@ -137,7 +139,7 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// Baris pengaturan toggle: ikon tint + judul + subtitle + switch.
+/// Baris pengaturan toggle dengan ikon squircle 36x36 di kiri.
 class SettingsToggleTile extends StatelessWidget {
   final FaIconData icon;
   final Color iconColor;
@@ -158,50 +160,50 @@ class SettingsToggleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(child: FaIcon(icon, color: iconColor, size: 18)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
+            child: Center(child: FaIcon(icon, color: iconColor, size: 15)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.deepInk,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.mutedText,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Switch.adaptive(
-              value: value,
-              onChanged: onChanged,
-              activeThumbColor: iconColor,
-              activeTrackColor: iconColor.withValues(alpha: 0.35),
-            ),
-          ],
-        ),
+          ),
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: AppTheme.white,
+            activeTrackColor: AppTheme.electricCobalt,
+          ),
+        ],
       ),
     );
   }
