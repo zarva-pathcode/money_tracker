@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
 import 'package:money_tracker/services/ocr_service.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/receipt_parser.dart';
 import '../widgets/scan_initial_view.dart';
 import '../widgets/scan_processing_view.dart';
@@ -114,42 +116,50 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'Scan Struk Belanja',
-          style: TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-          ),
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        physics: const BouncingScrollPhysics(),
+      backgroundColor: AppTheme.scaffoldBg,
+      body: PastelMeshBackground(
         child: Column(
           children: [
-            if (_isProcessing) ...[
-              const ScanProcessingView(),
-            ] else if (_image == null) ...[
-              ScanInitialView(onStartScan: _startScanSequence),
-            ] else ...[
-              ScanResultView(
-                image: _image,
-                errorMessage: _errorMessage,
-                detectedTotal: _detectedTotal,
-                merchant: _firstOcrLine(),
-                rawOcrText: _rawOcrText,
-                onAmountEdited: (value) =>
-                    setState(() => _detectedTotal = value),
-                onProceed: _proceedWithAmount,
-                onRescan: _startScanSequence,
+            AppBar(
+              title: const Text(
+                'Scan Struk Belanja',
+                style: TextStyle(
+                  color: AppTheme.deepInk,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
               ),
-            ],
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              iconTheme: const IconThemeData(color: AppTheme.deepInk),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  children: [
+                    if (_isProcessing) ...[
+                      const ScanProcessingView(),
+                    ] else if (_image == null) ...[
+                      ScanInitialView(onStartScan: _startScanSequence),
+                    ] else ...[
+                      ScanResultView(
+                        image: _image,
+                        errorMessage: _errorMessage,
+                        detectedTotal: _detectedTotal,
+                        merchant: _firstOcrLine(),
+                        rawOcrText: _rawOcrText,
+                        onAmountEdited: (value) =>
+                            setState(() => _detectedTotal = value),
+                        onProceed: _proceedWithAmount,
+                        onRescan: _startScanSequence,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

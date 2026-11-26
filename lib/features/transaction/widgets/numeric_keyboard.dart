@@ -9,6 +9,8 @@ class NumericKeyboard extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback? onCursorLeft;
   final VoidCallback? onCursorRight;
+  final bool showToolbar;
+  final bool transparentBackground;
 
   const NumericKeyboard({
     super.key,
@@ -17,55 +19,59 @@ class NumericKeyboard extends StatelessWidget {
     required this.onSubmit,
     this.onCursorLeft,
     this.onCursorRight,
+    this.showToolbar = true,
+    this.transparentBackground = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppTheme.scaffoldBg,
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      color: transparentBackground ? Colors.transparent : AppTheme.scaffoldBg,
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: Column(
         children: [
-          // Baris kontrol cursor & selesai
-          SizedBox(
-            height: 40,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    if (onCursorLeft != null)
-                      _buildControlBtn(
-                        FontAwesomeIcons.chevronLeft,
-                        onCursorLeft!,
-                      ),
-                    if (onCursorRight != null)
-                      _buildControlBtn(
-                        FontAwesomeIcons.chevronRight,
-                        onCursorRight!,
-                      ),
-                  ],
-                ),
-                TextButton.icon(
-                  onPressed: onSubmit,
-                  icon: const FaIcon(
-                    FontAwesomeIcons.keyboard,
-                    color: AppTheme.electricCobalt,
-                    size: 14,
+          if (showToolbar) ...[
+            // Baris kontrol cursor & selesai
+            SizedBox(
+              height: 40,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      if (onCursorLeft != null)
+                        _buildControlBtn(
+                          FontAwesomeIcons.chevronLeft,
+                          onCursorLeft!,
+                        ),
+                      if (onCursorRight != null)
+                        _buildControlBtn(
+                          FontAwesomeIcons.chevronRight,
+                          onCursorRight!,
+                        ),
+                    ],
                   ),
-                  label: const Text(
-                    'Selesai',
-                    style: TextStyle(
+                  TextButton.icon(
+                    onPressed: onSubmit,
+                    icon: const FaIcon(
+                      FontAwesomeIcons.keyboard,
                       color: AppTheme.electricCobalt,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      size: 14,
+                    ),
+                    label: const Text(
+                      'Selesai',
+                      style: TextStyle(
+                        color: AppTheme.electricCobalt,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
+          ],
           Expanded(
             child: Column(
               children: [
@@ -108,7 +114,7 @@ class NumericKeyboard extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
-                      _buildCustomBtn('.000'),
+                      _buildCustomBtn('.000', '000'),
                       const SizedBox(width: 8),
                       _buildNumberBtn('0'),
                       const SizedBox(width: 8),
@@ -127,16 +133,20 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildNumberBtn(String label) {
     return Expanded(
       child: Material(
-        color: Colors.white.withValues(alpha: 0.85),
+        color: transparentBackground
+            ? Colors.transparent
+            : Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () => onKeyPressed(label),
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.white),
-            ),
+            decoration: transparentBackground
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.white),
+                  ),
             child: Center(
               child: Text(
                 label,
@@ -154,21 +164,23 @@ class NumericKeyboard extends StatelessWidget {
     );
   }
 
-  Widget _buildCustomBtn(String label) {
+  Widget _buildCustomBtn(String value, String displayLabel) {
     return Expanded(
       child: Material(
-        color: AppTheme.cobaltTint,
+        color: transparentBackground ? Colors.transparent : AppTheme.cobaltTint,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          onTap: () => onKeyPressed(label),
+          onTap: () => onKeyPressed(value),
           borderRadius: BorderRadius.circular(14),
           child: Center(
             child: Text(
-              label,
-              style: const TextStyle(
+              displayLabel,
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.electricCobalt,
+                color: transparentBackground
+                    ? AppTheme.slateText
+                    : AppTheme.electricCobalt,
                 fontFeatures: AppTheme.tabularFigures,
               ),
             ),
@@ -181,7 +193,9 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildBackspaceBtn() {
     return Expanded(
       child: Material(
-        color: Colors.white.withValues(alpha: 0.65),
+        color: transparentBackground
+            ? Colors.transparent
+            : Colors.white.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onBackspace,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 /// Kartu hero kategori: identitas + total + badge persentase.
 class CategoryDetailHeroCard extends StatelessWidget {
@@ -128,17 +129,25 @@ class CategoryDetailHeroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
+          const Text(
             'Total belanja',
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 12, color: AppTheme.slateText),
           ),
           const SizedBox(height: 2),
-          Text(
-            currency.format(categoryTotal),
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              currency.format(categoryTotal),
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+                color: AppTheme.deepInk,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
         ],

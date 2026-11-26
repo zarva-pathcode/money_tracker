@@ -1,21 +1,26 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
 class MonthPickerButton extends StatelessWidget {
   final MonthFilter selectedMonth;
   final Function(MonthFilter) onMonthChanged;
+  final String? labelOverride;
 
   const MonthPickerButton({
     super.key,
     required this.selectedMonth,
     required this.onMonthChanged,
+    this.labelOverride,
   });
 
   void _showMonthPicker(BuildContext context) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: AppGlassSheet.barrierColor,
       isScrollControlled: true,
       builder:
           (context) => _MonthPickerSheet(
@@ -32,9 +37,10 @@ class MonthPickerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Label ringkas: 'Semua' atau 3 huruf pertama nama bulan.
     String label;
-    if (selectedMonth == MonthFilter.all) {
+    if (labelOverride != null) {
+      label = labelOverride!;
+    } else if (selectedMonth == MonthFilter.all) {
       label = 'Semua';
     } else {
       final fullName = Constants.months[selectedMonth.index];
@@ -43,16 +49,16 @@ class MonthPickerButton extends StatelessWidget {
 
     return InkWell(
       onTap: () => _showMonthPicker(context),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
+          color: Colors.white.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppTheme.white),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
+              color: AppTheme.deepInk.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -61,38 +67,23 @@ class MonthPickerButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Icon(
-                Icons.calendar_month_rounded,
-                size: 14,
-                color: Theme.of(context).primaryColor,
-              ),
-            ),
-            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(
-                  fontSize: 13,
+                style: const TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey[800],
+                  color: AppTheme.deepInk,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(
+            const Icon(
               Icons.keyboard_arrow_down_rounded,
-              size: 18,
-              color: Colors.grey[600],
+              size: 16,
+              color: AppTheme.slateText,
             ),
           ],
         ),
@@ -117,32 +108,15 @@ class _MonthPickerSheet extends StatelessWidget {
     final thisMonth = MonthFilter.values[now.month - 1];
     // Bulan lalu dengan wrap-around Januari -> Desember.
     final lastMonth = MonthFilter.values[(now.month + 10) % 12];
-    final primary = Theme.of(context).primaryColor;
+    final primary = AppTheme.electricCobalt;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SafeArea(
-        top: false,
+    return AppGlassSheet(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Gagang tarik
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
             // Judul + badge tahun
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -246,7 +220,7 @@ class _MonthPickerSheet extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
           ],
         ),
       ),

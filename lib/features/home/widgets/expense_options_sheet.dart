@@ -1,17 +1,16 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/features/transaction/screens/edit_expense_screen.dart';
-import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
-/// Menampilkan bottom sheet detail transaksi bergaya Frosted Glass.
+/// Menampilkan bottom sheet detail transaksi bergaya Floating Frosted Glass.
 Future<void> showExpenseOptionsSheet(
   BuildContext context,
   Expense expense,
@@ -19,6 +18,8 @@ Future<void> showExpenseOptionsSheet(
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    barrierColor: AppGlassSheet.barrierColor,
+    isScrollControlled: true,
     builder: (_) => ExpenseOptionsSheet(expense: expense),
   );
 }
@@ -43,66 +44,43 @@ class ExpenseOptionsSheet extends StatelessWidget {
       decimalDigits: 0,
     );
     final dateString = DateFormat(
-      'd MMM yyyy, HH:mm',
+      'd MMM, HH:mm',
       'id_ID',
     ).format(expense.date);
     final style = Constants.getCategoryStyle(expense.category);
     final isIncome = expense.type == 'income';
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
-          decoration: BoxDecoration(
-            color: AppTheme.scaffoldBg.withValues(alpha: 0.94),
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(32)),
-            border: Border.all(color: AppTheme.white, width: 1.2),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  decoration: BoxDecoration(
-                    color: AppTheme.mutedText.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              Row(
+    return AppGlassSheet(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppGlassSheet.headerRow(
+              title: Row(
                 children: [
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
-                      color: isIncome ? AppTheme.emeraldTint : AppTheme.white,
+                      color: isIncome
+                          ? AppTheme.emeraldTint
+                          : Colors.white.withValues(alpha: 0.8),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.deepInk.withValues(alpha: 0.06),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
                     child: Center(
-                      child: FaIcon(
-                        style.icon,
+                      child: HugeIcon(
+                        icon: style.hugeIcon,
                         color: isIncome
                             ? AppTheme.emeraldPositive
                             : AppTheme.deepInk,
-                        size: 20,
+                        size: 18,
+                        strokeWidth: 1.8,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,19 +90,21 @@ class ExpenseOptionsSheet extends StatelessWidget {
                               ? expense.title
                               : expense.category,
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.deepInk,
                           ),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           '${expense.category} · $dateString',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.mutedText,
+                            fontSize: 11.5,
+                            color: AppTheme.slateText,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -133,90 +113,89 @@ class ExpenseOptionsSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Text(
-                '${isIncome ? '+' : '−'}${currencyFormatter.format(expense.amount)}',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                  color:
-                      isIncome ? AppTheme.emeraldPositive : AppTheme.deepInk,
-                  fontFeatures: AppTheme.tabularFigures,
+              trailing: InkWell(
+                onTap: () => _confirmDelete(
+                  context,
+                  navigator,
+                  messenger,
+                  expenseProvider,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    'Hapus',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.redDanger,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
-              _BalanceImpactCard(
-                before: before,
-                after: after,
-                currencyFormatter: currencyFormatter,
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${isIncome ? '+' : '-'}${currencyFormatter.format(expense.amount)}',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.9,
+                    color:
+                        isIncome ? AppTheme.emeraldPositive : AppTheme.deepInk,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        navigator.pop();
-                        navigator.push(
-                          MaterialPageRoute(
-                            builder: (_) => EditExpenseScreen(
-                              expense: expense,
-                              onSave: (updatedExpense) =>
-                                  expenseProvider.editExpense(
-                                updatedExpense,
-                                sttCategory: expense.category,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.edit_rounded, size: 17),
-                      label: const Text('Edit'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.deepInk,
-                        foregroundColor: AppTheme.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
+            ),
+            const SizedBox(height: 16),
+            _BalanceImpactStrip(
+              before: before,
+              after: after,
+              currencyFormatter: currencyFormatter,
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  navigator.pop();
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => EditExpenseScreen(
+                        expense: expense,
+                        onSave: (updatedExpense) =>
+                            expenseProvider.editExpense(
+                          updatedExpense,
+                          sttCategory: expense.category,
                         ),
                       ),
                     ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.deepInk,
+                  foregroundColor: AppTheme.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () => _confirmDelete(
-                        context,
-                        navigator,
-                        messenger,
-                        expenseProvider,
-                      ),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppTheme.redDanger,
-                        size: 18,
-                      ),
-                      label: const Text(
-                        'Hapus',
-                        style: TextStyle(
-                          color: AppTheme.redDanger,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: AppTheme.redTint,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+                child: const Text(
+                  'Edit Transaksi',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -260,12 +239,12 @@ class ExpenseOptionsSheet extends StatelessWidget {
   }
 }
 
-class _BalanceImpactCard extends StatelessWidget {
+class _BalanceImpactStrip extends StatelessWidget {
   final double before;
   final double after;
   final NumberFormat currencyFormatter;
 
-  const _BalanceImpactCard({
+  const _BalanceImpactStrip({
     required this.before,
     required this.after,
     required this.currencyFormatter,
@@ -273,9 +252,12 @@ class _BalanceImpactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      borderRadius: 20,
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -283,58 +265,69 @@ class _BalanceImpactCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Saldo Sebelum',
+                  'Saldo sebelum',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.mutedText,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.slateText,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  currencyFormatter.format(before),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.slateText,
-                    fontFeatures: AppTheme.tabularFigures,
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    currencyFormatter.format(before),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.slateText,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          Container(
-            width: 1,
-            height: 38,
-            color: AppTheme.trackNeutral,
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              size: 16,
+              color: AppTheme.slateText,
+            ),
           ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Saldo Sesudah',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.mutedText,
-                    ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const Text(
+                  'Saldo sesudah',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.slateText,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
                     currencyFormatter.format(after),
-                    style: TextStyle(
-                      fontSize: 15,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color:
-                          after >= 0 ? AppTheme.deepInk : AppTheme.redDanger,
+                      color: AppTheme.deepInk,
                       fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],

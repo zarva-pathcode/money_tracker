@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 /// Halaman awal scan (fallback): hero ilustrasi + kartu panduan + tombol scan.
 class ScanInitialView extends StatelessWidget {
@@ -10,7 +12,6 @@ class ScanInitialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -22,77 +23,66 @@ class ScanInitialView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(30),
                 decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.1),
+                  color: AppTheme.cobaltTint,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: primary.withValues(alpha: 0.15),
+                      color: AppTheme.electricCobalt.withValues(alpha: 0.14),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: FaIcon(
+                child: const FaIcon(
                   FontAwesomeIcons.fileInvoice,
                   size: 64,
-                  color: primary,
+                  color: AppTheme.electricCobalt,
                 ),
               ),
               const SizedBox(height: 24),
               const Text(
-                "Scan & Ekstrak Struk Otomatis",
+                'Scan & Ekstrak Struk Otomatis',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 21,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
-                  color: Colors.black87,
+                  color: AppTheme.deepInk,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                "Foto nota belanja, total & nama toko terisi sendiri",
+              const Text(
+                'Foto nota belanja, total & nama toko terisi sendiri',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+                style: TextStyle(fontSize: 13, color: AppTheme.slateText),
               ),
             ],
           ),
         ).animate().fadeIn(duration: 350.ms, curve: Curves.easeOut),
         const SizedBox(height: 24),
         // Kartu panduan scan
-        Container(
+        GlassCard(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.grey.shade100),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.grey.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
+          borderRadius: 22,
+          child: const Column(
             children: [
               _GuideRow(
                 icon: FontAwesomeIcons.lightbulb,
-                color: Colors.amber.shade700,
+                color: AppTheme.amberWarning,
                 title: 'Pencahayaan cukup',
                 subtitle: 'Pastikan cahaya terang dan tidak berbayang',
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               _GuideRow(
                 icon: FontAwesomeIcons.expand,
-                color: Colors.blue.shade700,
+                color: AppTheme.electricCobalt,
                 title: 'Posisi struk rata',
                 subtitle: 'Ratakan nota agar tepinya terdeteksi sempurna',
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               _GuideRow(
                 icon: FontAwesomeIcons.bolt,
-                color: Colors.green.shade700,
+                color: AppTheme.emeraldPositive,
                 title: 'Otomatis terisi',
                 subtitle: 'Total belanja & nama toko diekstrak oleh AI',
               ),
@@ -113,20 +103,20 @@ class ScanInitialView extends StatelessWidget {
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: onStartScan,
-            icon: const Icon(Icons.camera_alt_rounded, color: Colors.white),
+            icon: const Icon(Icons.camera_alt_rounded, color: AppTheme.white),
             label: const Text(
-              "Mulai Scan Nota",
+              'Mulai Scan Nota',
               style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+                color: AppTheme.white,
+                fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
+              backgroundColor: AppTheme.electricCobalt,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(26),
               ),
               elevation: 0,
             ),

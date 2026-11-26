@@ -3,6 +3,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 class ReminderSettingsScreen extends StatelessWidget {
   const ReminderSettingsScreen({super.key});
@@ -10,7 +13,7 @@ class ReminderSettingsScreen extends StatelessWidget {
   void _showReminderSheet(BuildContext context, SettingsProvider provider, {ReminderSetting? existingRem}) {
     final labelController = TextEditingController(text: existingRem?.label ?? '');
     TimeOfDay selectedTime = existingRem?.time ?? TimeOfDay.now();
-    final primary = Theme.of(context).primaryColor;
+    const primary = AppTheme.electricCobalt;
 
     showModalBottomSheet(
       context: context,
@@ -21,8 +24,8 @@ class ReminderSettingsScreen extends StatelessWidget {
           builder: (context, setState) {
             return Container(
               decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                color: AppTheme.scaffoldBg,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
               padding: EdgeInsets.only(
                 left: 24,
@@ -161,7 +164,7 @@ class ReminderSettingsScreen extends StatelessWidget {
                         backgroundColor: primary,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(26),
                         ),
                       ),
                       onPressed: () {
@@ -263,162 +266,174 @@ class ReminderSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settingsProvider = Provider.of<SettingsProvider>(context);
-    final primary = Theme.of(context).primaryColor;
+    const primary = AppTheme.electricCobalt;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.black87, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Pengingat Harian',
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 20),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          // Info banner — modern pastel
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: primary.withValues(alpha: 0.12)),
+      backgroundColor: AppTheme.scaffoldBg,
+      body: PastelMeshBackground(
+        child: Column(
+          children: [
+            AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.deepInk, size: 22),
+                onPressed: () => Navigator.pop(context),
+              ),
+              title: const Text(
+                'Pengingat Harian',
+                style: TextStyle(color: AppTheme.deepInk, fontWeight: FontWeight.w800, fontSize: 20),
+              ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.lightbulb_outline_rounded, color: primary, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Jangan sampai lupa mencatat",
-                          style: TextStyle(color: Colors.grey[800], fontSize: 13, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Aktifkan pengingat harian agar kamu konsisten mencatat transaksi dan keuangan tetap terkontrol.",
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12, height: 1.5),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  // Info banner — modern glass
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cobaltTint,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: primary.withValues(alpha: 0.16)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.lightbulb_outline_rounded, color: primary, size: 18),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Jangan sampai lupa mencatat',
+                                style: TextStyle(
+                                  color: AppTheme.deepInk,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Aktifkan pengingat harian agar kamu konsisten mencatat transaksi dan keuangan tetap terkontrol.',
+                                style: TextStyle(
+                                  color: AppTheme.slateText,
+                                  fontSize: 12,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ).animate().fadeIn(duration: 400.ms, curve: Curves.easeOut).slideY(begin: 0.06, end: 0, duration: 400.ms),
+
+                  const SizedBox(height: 20),
+
+                  if (settingsProvider.reminders.isEmpty)
+                    _buildEmptyState(context, primary, settingsProvider)
+                        .animate(delay: 80.ms)
+                        .fadeIn(duration: 400.ms)
+                        .slideY(begin: 0.06, end: 0, duration: 400.ms)
+                  else
+                    _buildReminderList(context, settingsProvider)
+                        .animate(delay: 80.ms)
+                        .fadeIn(duration: 400.ms)
+                        .slideY(begin: 0.06, end: 0, duration: 400.ms),
+
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: primary),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        backgroundColor: AppTheme.white,
                       ),
-                    ],
+                      onPressed: () => _showReminderSheet(context, settingsProvider),
+                      icon: const Icon(Icons.add_rounded, color: primary),
+                      label: const Text(
+                        'Tambah Pengingat',
+                        style: TextStyle(
+                          color: primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ).animate(delay: 160.ms).fadeIn(duration: 400.ms),
+
+                  const SizedBox(height: 12),
+                  // Tip footer
+                  GlassCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    borderRadius: 14,
+                    child: const Row(
+                      children: [
+                        FaIcon(FontAwesomeIcons.circleInfo, size: 12, color: AppTheme.mutedText),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Tap pengingat untuk mengedit • Geser switch untuk mengaktifkan',
+                            style: TextStyle(fontSize: 11, color: AppTheme.slateText),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ).animate().fadeIn(duration: 400.ms, curve: Curves.easeOut).slideY(begin: 0.06, end: 0, duration: 400.ms),
-
-          const SizedBox(height: 24),
-
-          if (settingsProvider.reminders.isEmpty)
-            _buildEmptyState(context, primary, settingsProvider)
-                .animate(delay: 80.ms)
-                .fadeIn(duration: 400.ms)
-                .slideY(begin: 0.06, end: 0, duration: 400.ms)
-          else
-            _buildReminderList(context, settingsProvider)
-                .animate(delay: 80.ms)
-                .fadeIn(duration: 400.ms)
-                .slideY(begin: 0.06, end: 0, duration: 400.ms),
-
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                side: BorderSide(color: primary),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                backgroundColor: Colors.white,
-              ),
-              onPressed: () => _showReminderSheet(context, settingsProvider),
-              icon: Icon(Icons.add_rounded, color: primary),
-              label: Text(
-                'Tambah Pengingat',
-                style: TextStyle(
-                  color: primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
+                ],
               ),
             ),
-          ).animate(delay: 160.ms).fadeIn(duration: 400.ms),
-
-          const SizedBox(height: 12),
-          // Tip footer
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.grey[50],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Row(
-              children: [
-                FaIcon(FontAwesomeIcons.circleInfo, size: 12, color: Colors.grey[400]),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Tap pengingat untuk mengedit • Geser switch untuk mengaktifkan',
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500])),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildEmptyState(BuildContext context, Color primary, SettingsProvider provider) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
+      borderRadius: 24,
       child: Column(
         children: [
           Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
+            decoration: const BoxDecoration(
+              color: AppTheme.scaffoldBg,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.alarm_off_rounded, color: Colors.grey[400], size: 32),
+            child: const Icon(Icons.alarm_off_rounded, color: AppTheme.mutedText, size: 32),
           ),
           const SizedBox(height: 16),
           const Text('Belum ada pengingat',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.deepInk)),
           const SizedBox(height: 6),
-          Text('Buat pengingat harian agar tidak lupa\nmencatat transaksi pentingmu.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Colors.grey[500], height: 1.5)),
+          const Text('Buat pengingat harian agar tidak lupa\nmencatat transaksi pentingmu.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppTheme.slateText, height: 1.5)),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => _showReminderSheet(context, provider),
-              icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+              icon: const Icon(Icons.add_rounded, size: 18, color: AppTheme.white),
               label: const Text('Buat Pengingat Pertama',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                  style: TextStyle(color: AppTheme.white, fontWeight: FontWeight.w700, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               ),
             ),
           ),
@@ -434,23 +449,12 @@ class ReminderSettingsScreen extends StatelessWidget {
     for (int i = 0; i < tiles.length; i++) {
       children.add(tiles[i]);
       if (i != tiles.length - 1) {
-        children.add(Divider(height: 1, thickness: 1, color: Colors.grey[100], indent: 68, endIndent: 16));
+        children.add(Divider(height: 1, thickness: 1, color: AppTheme.deepInk.withValues(alpha: 0.05), indent: 68, endIndent: 16));
       }
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GlassCard(
       padding: const EdgeInsets.symmetric(vertical: 8),
+      borderRadius: 24,
       child: Column(children: children),
     );
   }

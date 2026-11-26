@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 class ModernInputField extends StatelessWidget {
   final TextEditingController controller;
@@ -35,52 +36,55 @@ class ModernInputField extends StatelessWidget {
       onTap: onTap,
       onFieldSubmitted: onSubmitted,
       textInputAction: textInputAction,
-      style:
-          textStyle ??
+      style: textStyle ??
           const TextStyle(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: AppTheme.deepInk,
+            fontFeatures: AppTheme.tabularFigures,
           ),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(
-          color: Colors.grey[400],
-          fontWeight: FontWeight.normal,
-          fontSize: 15,
+        hintStyle: const TextStyle(
+          color: AppTheme.mutedText,
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
         ),
         prefixIcon: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Icon(icon, color: Theme.of(context).primaryColor, size: 20),
+          child: Icon(icon, color: AppTheme.electricCobalt, size: 20),
         ),
         prefixIconConstraints: const BoxConstraints(minWidth: 40),
         prefixText: prefixText,
         prefixStyle: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: Colors.black87,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.deepInk,
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: Colors.white.withValues(alpha: 0.85),
         contentPadding: const EdgeInsets.symmetric(
-          vertical: 18,
+          vertical: 16,
           horizontal: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: AppTheme.white),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: AppTheme.white),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1.5),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(
+            color: AppTheme.electricCobalt,
+            width: 1.5,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: AppTheme.redDanger, width: 1),
         ),
       ),
     );

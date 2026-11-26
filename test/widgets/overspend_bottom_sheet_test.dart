@@ -57,7 +57,8 @@ void main() {
       findsOneWidget,
     );
 
-    final confirmButton = find.widgetWithText(FilledButton, 'Konfirmasi & Simpan');
+    final confirmButton =
+        find.widgetWithText(FilledButton, 'Tarik & Simpan Transaksi');
     expect(tester.widget<FilledButton>(confirmButton).onPressed, isNotNull);
 
     await tester.tap(confirmButton);

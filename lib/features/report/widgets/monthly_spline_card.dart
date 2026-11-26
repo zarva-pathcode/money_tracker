@@ -53,6 +53,15 @@ class MonthlySplineCard extends StatelessWidget {
       decimalDigits: 0,
     );
     final isSurplus = netFlow >= 0;
+    final compact = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    WeeklySplinePoint? peakPoint;
+    if (hasAny) {
+      peakPoint = points.reduce((a, b) => a.amount >= b.amount ? a : b);
+    }
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
@@ -95,15 +104,49 @@ class MonthlySplineCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            '${isSurplus ? '+' : ''}${currency.format(netFlow)}',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: isSurplus ? AppTheme.deepInk : AppTheme.redDanger,
-              fontFeatures: AppTheme.tabularFigures,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${isSurplus ? '+' : ''}${currency.format(netFlow)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: isSurplus ? AppTheme.deepInk : AppTheme.redDanger,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+              ),
+              if (peakPoint != null && peakPoint.amount > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.deepInk,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${peakPoint.label} · ${compact.format(peakPoint.amount)}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.white,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -121,21 +164,31 @@ class MonthlySplineCard extends StatelessWidget {
                 : SfCartesianChart(
                     margin: EdgeInsets.zero,
                     plotAreaBorderWidth: 0,
-                    primaryXAxis: const CategoryAxis(
-                      majorGridLines: MajorGridLines(width: 0),
-                      axisLine: AxisLine(width: 0),
-                      labelStyle: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.mutedText,
-                      ),
+                    primaryXAxis: CategoryAxis(
+                      majorGridLines: const MajorGridLines(width: 0),
+                      axisLine: const AxisLine(width: 0),
+                      axisLabelFormatter: (args) {
+                        final isPeak =
+                            peakPoint != null && args.text == peakPoint.label;
+                        return ChartAxisLabel(
+                          args.text,
+                          TextStyle(
+                            fontSize: 10,
+                            fontWeight:
+                                isPeak ? FontWeight.w800 : FontWeight.w600,
+                            color: isPeak
+                                ? AppTheme.electricCobalt
+                                : AppTheme.mutedText,
+                          ),
+                        );
+                      },
                     ),
                     primaryYAxis: NumericAxis(
                       isVisible: false,
                       minimum: 0,
                       majorGridLines: MajorGridLines(
                         width: 0.8,
-                        color: AppTheme.trackNeutral.withValues(alpha: 0.6),
+                        color: AppTheme.trackNeutral.withValues(alpha: 0.7),
                       ),
                     ),
                     tooltipBehavior: TooltipBehavior(
@@ -160,19 +213,27 @@ class MonthlySplineCard extends StatelessWidget {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            AppTheme.electricCobalt.withValues(alpha: 0.28),
+                            AppTheme.electricCobalt.withValues(alpha: 0.24),
                             AppTheme.electricCobalt.withValues(alpha: 0.0),
                           ],
                         ),
-                        markerSettings: const MarkerSettings(
-                          isVisible: true,
-                          color: AppTheme.electricCobalt,
-                          borderColor: AppTheme.white,
-                          borderWidth: 2,
-                          width: 8,
-                          height: 8,
-                        ),
+                        markerSettings: const MarkerSettings(isVisible: false),
                       ),
+                      if (peakPoint != null && peakPoint.amount > 0)
+                        ScatterSeries<WeeklySplinePoint, String>(
+                          dataSource: [peakPoint],
+                          xValueMapper: (p, _) => p.label,
+                          yValueMapper: (p, _) => p.amount,
+                          color: AppTheme.electricCobalt,
+                          markerSettings: const MarkerSettings(
+                            isVisible: true,
+                            color: AppTheme.electricCobalt,
+                            borderColor: AppTheme.white,
+                            borderWidth: 2.5,
+                            width: 10,
+                            height: 10,
+                          ),
+                        ),
                     ],
                   ),
           ),

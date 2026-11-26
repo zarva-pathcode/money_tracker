@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 class CategoryStyle {
-  const CategoryStyle({required this.icon, required this.color});
+  const CategoryStyle({
+    required this.icon,
+    required this.hugeIcon,
+    required this.color,
+  });
   final FaIconData icon;
+  final List<List<dynamic>> hugeIcon;
   final Color color;
 }
 
@@ -14,62 +20,74 @@ class Constants {
       case 'Makanan':
         return const CategoryStyle(
           icon: FontAwesomeIcons.utensils,
+          hugeIcon: HugeIcons.strokeRoundedRestaurant01,
           color: Color(0xFFFF8A65), // Coral Orange
         );
       case 'Transportasi':
         return const CategoryStyle(
           icon: FontAwesomeIcons.car,
+          hugeIcon: HugeIcons.strokeRoundedCar01,
           color: Color(0xFF42A5F5), // Soft Blue
         );
       case 'Belanja':
         return const CategoryStyle(
           icon: FontAwesomeIcons.bagShopping,
+          hugeIcon: HugeIcons.strokeRoundedShoppingBag01,
           color: Color(0xFFAB47BC), // Lilac Purple
         );
       case 'Hiburan':
         return const CategoryStyle(
           icon: FontAwesomeIcons.film,
+          hugeIcon: HugeIcons.strokeRoundedFilm01,
           color: Color(0xFFEC407A), // Raspberry Pink
         );
       case 'Tagihan':
         return const CategoryStyle(
           icon: FontAwesomeIcons.fileInvoiceDollar,
+          hugeIcon: HugeIcons.strokeRoundedInvoice01,
           color: Color(0xFF26A69A), // Teal Green
         );
       case 'Kesehatan':
         return const CategoryStyle(
           icon: FontAwesomeIcons.stethoscope,
+          hugeIcon: HugeIcons.strokeRoundedStethoscope,
           color: Color(0xFFEF5350), // Soft Red
         );
       case 'Tabungan':
         return const CategoryStyle(
           icon: FontAwesomeIcons.piggyBank,
+          hugeIcon: HugeIcons.strokeRoundedPiggyBank,
           color: Color(0xFFFFB74D), // Amber Orange
         );
       case 'Lainnya':
         return const CategoryStyle(
           icon: FontAwesomeIcons.ellipsis,
+          hugeIcon: HugeIcons.strokeRoundedMoreHorizontal,
           color: Color(0xFF78909C), // Blue Grey
         );
       // Kategori Pemasukan
       case 'Gaji':
         return const CategoryStyle(
           icon: FontAwesomeIcons.moneyBillWave,
+          hugeIcon: HugeIcons.strokeRoundedMoney03,
           color: Color(0xFF43A047), // Green
         );
       case 'Bonus':
         return const CategoryStyle(
           icon: FontAwesomeIcons.gift,
+          hugeIcon: HugeIcons.strokeRoundedGift,
           color: Color(0xFF81C784), // Light Green
         );
       case 'Investasi':
         return const CategoryStyle(
           icon: FontAwesomeIcons.chartLine,
+          hugeIcon: HugeIcons.strokeRoundedChartIncrease,
           color: Color(0xFF00897B), // Teal
         );
       default:
         return const CategoryStyle(
           icon: FontAwesomeIcons.layerGroup,
+          hugeIcon: HugeIcons.strokeRoundedLayers01,
           color: Color(0xFFBDBDBD), // Grey
         );
     }

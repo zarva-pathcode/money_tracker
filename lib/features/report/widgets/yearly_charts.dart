@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
-import 'package:money_tracker/utils/linear_regression.dart';
 
 /// Satu titik data grafik tahunan: label bulan + income + expense.
 class YearlyChartData {
@@ -20,13 +19,6 @@ class YearlyChartData {
   });
 }
 
-class _ForecastData {
-  final String label;
-  final double value;
-
-  _ForecastData({required this.label, required this.value});
-}
-
 class _CashFlowData {
   final String month;
   final double net;
@@ -39,7 +31,7 @@ class _CashFlowData {
   });
 }
 
-/// Grafik Dual Rounded Bar 6-12 bulan (bulan berjalan/aktif menyala #2563FF) + proyeksi.
+/// Grafik Dual Rounded Bar 6 bulan terakhir (bulan aktif menyala #2563FF / #141824).
 class YearlyBarChart extends StatelessWidget {
   final List<YearlyChartData> data;
 
@@ -47,18 +39,10 @@ class YearlyBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final window = data.length.clamp(1, 12);
     final recentStart = data.length >= 6 ? data.length - 6 : 0;
     final visibleData = data.sublist(recentStart);
 
-    final netWindow = data.length >= 6 ? 6 : window;
-    final netData = data.sublist(data.length - netWindow).map((d) {
-      final net = d.income - d.expense;
-      return d.income > 0 || d.expense > 0 ? net : 0.0;
-    }).toList();
-    final forecastVals = forecastMonths(netData, 3);
-    final forecastLabels = ['F+1', 'F+2', 'F+3'];
-    final hasData = netData.any((v) => v != 0);
+    final hasData = visibleData.any((d) => d.income > 0 || d.expense > 0);
     final activeMonth = DateTime.now().month;
 
     final totalSurplus = visibleData.fold<double>(
@@ -70,6 +54,18 @@ class YearlyBarChart extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+    final compact = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 1,
+    );
+    final activePoint = visibleData.where((d) => d.monthIndex == activeMonth);
+    final calloutPoint = activePoint.isNotEmpty
+        ? activePoint.first
+        : (visibleData.isNotEmpty ? visibleData.last : null);
+    final calloutNet =
+        calloutPoint != null ? calloutPoint.income - calloutPoint.expense : 0.0;
+    final highlightedIndex = calloutPoint?.monthIndex ?? -1;
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
@@ -89,45 +85,96 @@ class YearlyBarChart extends StatelessWidget {
                   ),
                 ),
               ),
-              Wrap(
-                spacing: 6,
-                children: const [
-                  ChartLegendPill(
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cobaltTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  '6 Bulan',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                     color: AppTheme.electricCobalt,
-                    label: 'Masuk',
                   ),
-                  ChartLegendPill(
-                    color: AppTheme.deepInk,
-                    label: 'Keluar',
-                  ),
-                ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            '${totalSurplus >= 0 ? '+' : ''}${currency.format(totalSurplus)}',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 24,
-              letterSpacing: -0.5,
-              color: totalSurplus >= 0 ? AppTheme.deepInk : AppTheme.redDanger,
-              fontFeatures: AppTheme.tabularFigures,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${totalSurplus >= 0 ? '+' : ''}${currency.format(totalSurplus)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 24,
+                      letterSpacing: -0.5,
+                      color: totalSurplus >= 0
+                          ? AppTheme.deepInk
+                          : AppTheme.redDanger,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+              ),
+              if (calloutPoint != null && hasData) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.deepInk,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${calloutPoint.month} · ${calloutNet >= 0 ? '+' : '-'}${compact.format(calloutNet.abs())}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.white,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 200,
+            height: 185,
             child: SfCartesianChart(
               margin: EdgeInsets.zero,
-              primaryXAxis: const CategoryAxis(
-                majorGridLines: MajorGridLines(width: 0),
-                axisLine: AxisLine(width: 0),
-                labelStyle: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.mutedText,
-                ),
+              primaryXAxis: CategoryAxis(
+                majorGridLines: const MajorGridLines(width: 0),
+                axisLine: const AxisLine(width: 0),
+                axisLabelFormatter: (args) {
+                  final isHighlighted = calloutPoint != null &&
+                      args.text == calloutPoint.month;
+                  return ChartAxisLabel(
+                    args.text,
+                    TextStyle(
+                      fontSize: 10,
+                      fontWeight:
+                          isHighlighted ? FontWeight.w800 : FontWeight.w600,
+                      color: isHighlighted
+                          ? AppTheme.electricCobalt
+                          : AppTheme.mutedText,
+                    ),
+                  );
+                },
               ),
               primaryYAxis: const NumericAxis(isVisible: false, minimum: 0),
               plotAreaBorderWidth: 0,
@@ -144,10 +191,10 @@ class YearlyBarChart extends StatelessWidget {
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.income,
                   pointColorMapper: (YearlyChartData d, _) =>
-                      d.monthIndex == activeMonth
+                      d.monthIndex == highlightedIndex
                           ? AppTheme.electricCobalt
                           : AppTheme.trackNeutral,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(8),
                   spacing: 0.25,
                   width: 0.36,
                 ),
@@ -156,34 +203,13 @@ class YearlyBarChart extends StatelessWidget {
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.expense,
                   pointColorMapper: (YearlyChartData d, _) =>
-                      d.monthIndex == activeMonth
+                      d.monthIndex == highlightedIndex
                           ? AppTheme.deepInk
-                          : AppTheme.deepInk.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(7),
+                          : const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(8),
                   spacing: 0.25,
                   width: 0.36,
                 ),
-                if (hasData)
-                  SplineSeries<_ForecastData, String>(
-                    dataSource: List.generate(
-                      3,
-                      (i) => _ForecastData(
-                        label: forecastLabels[i],
-                        value: forecastVals[i].clamp(0, double.infinity),
-                      ),
-                    ),
-                    xValueMapper: (_ForecastData d, _) => d.label,
-                    yValueMapper: (_ForecastData d, _) => d.value,
-                    color: AppTheme.skyAccent,
-                    width: 2,
-                    dashArray: const <double>[6, 3],
-                    markerSettings: const MarkerSettings(
-                      isVisible: true,
-                      color: AppTheme.skyAccent,
-                      width: 6,
-                      height: 6,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -193,7 +219,7 @@ class YearlyBarChart extends StatelessWidget {
   }
 }
 
-/// Kartu Dark Ink (#141824) Sparkline Pertumbuhan Kas Kumulatif.
+/// Kartu Dark Ink (#141824) Sparkline Pertumbuhan Tabungan Bersih.
 class CashFlowChart extends StatelessWidget {
   final List<YearlyChartData> data;
 
@@ -232,7 +258,7 @@ class CashFlowChart extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Pertumbuhan Kas Kumulatif',
+                  'Pertumbuhan Tabungan Bersih',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
@@ -262,13 +288,19 @@ class CashFlowChart extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            currency.format(latestCumulative),
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              color: AppTheme.white,
-              fontFeatures: AppTheme.tabularFigures,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              currency.format(latestCumulative),
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 26,
+                color: AppTheme.white,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -303,15 +335,23 @@ class CashFlowChart extends StatelessWidget {
                   ),
                   borderColor: AppTheme.skyAccent,
                   borderWidth: 2.8,
-                  markerSettings: const MarkerSettings(
-                    isVisible: true,
-                    color: AppTheme.white,
-                    borderColor: AppTheme.electricCobalt,
-                    borderWidth: 2.5,
-                    width: 8,
-                    height: 8,
-                  ),
+                  markerSettings: const MarkerSettings(isVisible: false),
                 ),
+                if (cashData.isNotEmpty)
+                  ScatterSeries<_CashFlowData, String>(
+                    dataSource: [cashData.last],
+                    xValueMapper: (d, _) => d.month,
+                    yValueMapper: (d, _) => d.cumulative,
+                    color: AppTheme.white,
+                    markerSettings: const MarkerSettings(
+                      isVisible: true,
+                      color: AppTheme.white,
+                      borderColor: AppTheme.electricCobalt,
+                      borderWidth: 2.5,
+                      width: 9,
+                      height: 9,
+                    ),
+                  ),
               ],
             ),
           ),

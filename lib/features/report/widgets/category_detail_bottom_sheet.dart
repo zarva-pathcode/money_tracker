@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
-import 'package:money_tracker/features/report/widgets/category_detail_budget_card.dart';
-import 'package:money_tracker/features/report/widgets/category_detail_empty_state.dart';
-import 'package:money_tracker/features/report/widgets/category_detail_hero_card.dart';
-import 'package:money_tracker/features/report/widgets/category_detail_stat_card.dart';
-import 'package:money_tracker/features/report/widgets/category_detail_transaction_tile.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
-/// Bottom sheet drill-down: menampilkan seluruh transaksi dalam satu
-/// kategori pada periode terpilih, beserta ringkasan statistiknya.
+/// Bottom sheet drill-down kategori laporan bergaya Floating Frosted Glass (Sheet 14).
 class CategoryDetailBottomSheet extends StatelessWidget {
   final String categoryName;
   final List<Expense> transactions;
@@ -47,6 +42,7 @@ class CategoryDetailBottomSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      barrierColor: AppGlassSheet.barrierColor,
       builder: (context) => CategoryDetailBottomSheet(
         categoryName: categoryName,
         transactions: transactions,
@@ -62,8 +58,6 @@ class CategoryDetailBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Constants.getCategoryStyle(categoryName);
-    final color = style.color;
-    final icon = style.icon;
     final isExpense = type == 'expense';
 
     final currency = NumberFormat.currency(
@@ -76,7 +70,7 @@ class CategoryDetailBottomSheet extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
-    final dateFormat = DateFormat('dd MMM yyyy \u2022 HH:mm', 'id_ID');
+    final dateFormat = DateFormat('d MMM, HH:mm', 'id_ID');
 
     final count = transactions.length;
     final average = count > 0 ? categoryTotal / count : 0.0;
@@ -84,176 +78,229 @@ class CategoryDetailBottomSheet extends StatelessWidget {
       0,
       (max, e) => e.amount > max ? e.amount : max,
     );
-    final percent = grandTotal > 0 ? categoryTotal / grandTotal : 0.0;
-    final amountColor = isExpense ? Colors.red.shade700 : Colors.green.shade700;
+    final sharePct = grandTotal > 0 ? ((categoryTotal / grandTotal) * 100).round() : 0;
     final bl = budgetLimit;
+    final hasBudget = bl != null && bl > 0;
+    final budgetProgress = hasBudget ? (categoryTotal / bl).clamp(0.0, 1.0) : 0.0;
+    final isOverBudget = hasBudget && categoryTotal > bl;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.85,
-      minChildSize: 0.5,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFFF7F8FA),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Container(
-                  width: 44,
-                  height: 5,
+    return AppGlassSheet(
+      maxHeightFraction: 0.84,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppGlassSheet.headerRow(
+            title: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(3),
+                    color: Colors.white.withValues(alpha: 0.8),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: HugeIcon(
+                      icon: style.hugeIcon,
+                      color: AppTheme.deepInk,
+                      size: 17,
+                      strokeWidth: 1.8,
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  children: [
-                    CategoryDetailHeroCard(
-                      categoryName: categoryName,
-                      periodLabel: periodLabel,
-                      categoryTotal: categoryTotal,
-                      percent: percent,
-                      color: color,
-                      icon: icon,
-                      currency: currency,
-                    )
-                        .animate()
-                        .fadeIn(duration: 350.ms, curve: Curves.easeOut)
-                        .slideY(
-                          begin: 0.15,
-                          end: 0,
-                          duration: 350.ms,
-                          curve: Curves.easeOutQuad,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        categoryName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.deepInk,
                         ),
-                    if (bl != null && bl > 0) ...[
-                      const SizedBox(height: 12),
-                      CategoryDetailBudgetCard(
-                        spent: categoryTotal,
-                        limit: bl,
-                        currency: currency,
-                      )
-                          .animate()
-                          .fadeIn(
-                            delay: 80.ms,
-                            duration: 350.ms,
-                            curve: Curves.easeOut,
-                          )
-                          .slideY(
-                            begin: 0.15,
-                            end: 0,
-                            delay: 80.ms,
-                            duration: 350.ms,
-                            curve: Curves.easeOutQuad,
-                          ),
+                      ),
+                      Text(
+                        periodLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.slateText,
+                        ),
+                      ),
                     ],
-                    const SizedBox(height: 12),
-                    Row(
+                  ),
+                ),
+              ],
+            ),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.cobaltTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$sharePct%',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.electricCobalt,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                currency.format(categoryTotal),
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                  color: AppTheme.deepInk,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ),
+          ),
+          if (hasBudget) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: budgetProgress,
+                minHeight: 7,
+                backgroundColor: AppTheme.deepInk.withValues(alpha: 0.1),
+                valueColor: AlwaysStoppedAnimation(
+                  isOverBudget ? AppTheme.redDanger : AppTheme.electricCobalt,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${(categoryTotal / bl * 100).round()}% dari batas ${currency.format(bl)}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isOverBudget ? AppTheme.redDanger : AppTheme.slateText,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            '$count transaksi · Rata-rata ${compact.format(average)} · Terbesar ${compact.format(biggest)}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.slateText,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+          const SizedBox(height: 14),
+          AppGlassSheet.hairlineDivider(),
+          const SizedBox(height: 12),
+          const Text(
+            'Riwayat Kategori',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.slateText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (count == 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 22),
+              child: Center(
+                child: Text(
+                  'Belum ada transaksi di kategori ini',
+                  style: TextStyle(fontSize: 13, color: AppTheme.slateText),
+                ),
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                itemCount: transactions.length,
+                separatorBuilder: (_, __) => AppGlassSheet.hairlineDivider(),
+                itemBuilder: (context, index) {
+                  final tx = transactions[index];
+                  final title = tx.title.isNotEmpty ? tx.title : tx.category;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Row(
                       children: [
-                        CategoryDetailStatCard(
-                          icon: FontAwesomeIcons.receipt,
-                          label: 'Transaksi',
-                          value: '$count',
-                          color: color,
-                        ),
-                        const SizedBox(width: 10),
-                        CategoryDetailStatCard(
-                          icon: FontAwesomeIcons.chartColumn,
-                          label: 'Rata-rata',
-                          value: compact.format(average),
-                          color: color,
-                        ),
-                        const SizedBox(width: 10),
-                        CategoryDetailStatCard(
-                          icon: FontAwesomeIcons.trophy,
-                          label: 'Terbesar',
-                          value: compact.format(biggest),
-                          color: color,
-                        ),
-                      ],
-                    )
-                        .animate()
-                        .fadeIn(
-                          delay: 160.ms,
-                          duration: 350.ms,
-                          curve: Curves.easeOut,
-                        )
-                        .slideY(
-                          begin: 0.15,
-                          end: 0,
-                          delay: 160.ms,
-                          duration: 350.ms,
-                          curve: Curves.easeOutQuad,
-                        ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Semua transaksi',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.deepInk,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                dateFormat.format(tx.date),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppTheme.slateText,
+                                ),
+                              ),
+                            ],
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
+                        ),
+                        const SizedBox(width: 10),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 128),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
                             child: Text(
-                              '$count item',
+                              '${isExpense ? '-' : '+'}${currency.format(tx.amount)}',
+                              maxLines: 1,
+                              softWrap: false,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: color,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isExpense
+                                    ? AppTheme.deepInk
+                                    : AppTheme.emeraldPositive,
+                                fontFeatures: AppTheme.tabularFigures,
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    if (count == 0)
-                      CategoryDetailEmptyState(color: color)
-                    else
-                      ...transactions.asMap().entries.map((entry) {
-                        final tx = entry.value;
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom: entry.key == transactions.length - 1
-                                ? 0
-                                : 10,
-                          ),
-                          child: CategoryDetailTransactionTile(
-                            tx: tx,
-                            color: color,
-                            amountColor: amountColor,
-                            amountText:
-                                '${isExpense ? '-' : '+'} ${currency.format(tx.amount)}',
-                            dateText: dateFormat.format(tx.date),
-                          ),
-                        );
-                      }),
-                  ],
-                ),
+                  );
+                },
               ),
-            ],
-          ),
-        );
-      },
+            ),
+        ],
+      ),
     );
   }
 }

@@ -52,29 +52,39 @@ class BudgetArcGauge extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  centerValue,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.deepInk,
-                    letterSpacing: -0.6,
-                    fontFeatures: AppTheme.tabularFigures,
+            child: SizedBox(
+              width: size * 0.62,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      centerValue,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.deepInk,
+                        letterSpacing: -0.6,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  centerSubtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.mutedText,
+                  const SizedBox(height: 2),
+                  Text(
+                    centerSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.mutedText,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -96,7 +106,7 @@ class _BudgetArcPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const strokeWidth = 14.0;
+    const strokeWidth = 16.0;
     final radius = (size.width - strokeWidth) / 2;
     final center = Offset(size.width / 2, size.height);
     final rect = Rect.fromCircle(center: center, radius: radius);
@@ -105,7 +115,7 @@ class _BudgetArcPainter extends CustomPainter {
       ..color = AppTheme.trackNeutral
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.butt;
 
     canvas.drawArc(rect, math.pi, math.pi, false, trackPaint);
 
@@ -119,7 +129,7 @@ class _BudgetArcPainter extends CustomPainter {
           ..color = AppTheme.deepInk
           ..style = PaintingStyle.stroke
           ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.round;
+          ..strokeCap = StrokeCap.butt;
         canvas.drawArc(rect, math.pi, inkSweep, false, inkPaint);
       }
 
@@ -127,7 +137,7 @@ class _BudgetArcPainter extends CustomPainter {
         ..color = accentColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round;
+        ..strokeCap = StrokeCap.butt;
       canvas.drawArc(
         rect,
         math.pi + inkSweep,

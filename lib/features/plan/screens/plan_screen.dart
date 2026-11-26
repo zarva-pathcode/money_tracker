@@ -212,32 +212,46 @@ class PlanScreenState extends State<PlanScreen>
                       message: _tabController.index == 0
                           ? 'Buat Anggaran'
                           : 'Buat Target',
-                      child: Material(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        shape: const CircleBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            if (_tabController.index == 0) {
-                              _showAddBudgetSheet(context);
-                            } else {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const AddPlanScreen(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppTheme.white),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.deepInk.withValues(alpha: 0.06),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              if (_tabController.index == 0) {
+                                _showAddBudgetSheet(context);
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const AddPlanScreen(),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: Center(
+                                child: FaIcon(
+                                  FontAwesomeIcons.plus,
+                                  size: 15,
+                                  color: AppTheme.deepInk,
                                 ),
-                              );
-                            }
-                          },
-                          child: const SizedBox(
-                            width: 38,
-                            height: 38,
-                            child: Center(
-                              child: FaIcon(
-                                FontAwesomeIcons.plus,
-                                size: 15,
-                                color: AppTheme.deepInk,
                               ),
                             ),
                           ),
@@ -438,14 +452,20 @@ class PlanScreenState extends State<PlanScreen>
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        currencyFormat.format(totalCollected),
-                        style: const TextStyle(
-                          color: AppTheme.white,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
-                          fontFeatures: AppTheme.tabularFigures,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          currencyFormat.format(totalCollected),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppTheme.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -567,13 +587,19 @@ class PlanScreenState extends State<PlanScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      '${compactFormat.format(plan.currentAmount)} / ${compactFormat.format(plan.targetAmount)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.slateText,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularFigures,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${currencyFormat.format(plan.currentAmount)} / ${currencyFormat.format(plan.targetAmount)}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.slateText,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -641,33 +667,35 @@ class PlanScreenState extends State<PlanScreen>
                   ),
                 ),
               ),
-              if (plan.currentAmount > 0) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 40,
-                    child: OutlinedButton(
-                      onPressed: () => _showWithdrawDialog(context, plan),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.slateText,
-                        backgroundColor: AppTheme.scaffoldBg,
-                        side: const BorderSide(color: AppTheme.trackNeutral),
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: OutlinedButton(
+                    onPressed: plan.currentAmount > 0
+                        ? () => _showWithdrawDialog(context, plan)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.slateText,
+                      disabledForegroundColor:
+                          AppTheme.mutedText.withValues(alpha: 0.5),
+                      backgroundColor: AppTheme.scaffoldBg,
+                      side: const BorderSide(color: AppTheme.trackNeutral),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Text(
-                        '− Tarik',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ),
+                    child: const Text(
+                      '− Tarik',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ],

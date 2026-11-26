@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Segmented pill switcher tipe transaksi bergaya Glass (Tambah & Edit).
@@ -26,16 +25,12 @@ class TransactionModeSegment extends StatelessWidget {
         children: [
           _ModeItem(
             selected: currentType == 'expense',
-            icon: FontAwesomeIcons.arrowUp,
             label: 'Pengeluaran',
-            activeColor: AppTheme.deepInk,
             onTap: () => onTypeChanged('expense'),
           ),
           _ModeItem(
             selected: currentType == 'income',
-            icon: FontAwesomeIcons.arrowDown,
             label: 'Pemasukan',
-            activeColor: AppTheme.emeraldPositive,
             onTap: () => onTypeChanged('income'),
           ),
         ],
@@ -46,16 +41,12 @@ class TransactionModeSegment extends StatelessWidget {
 
 class _ModeItem extends StatelessWidget {
   final bool selected;
-  final FaIconData icon;
   final String label;
-  final Color activeColor;
   final VoidCallback onTap;
 
   const _ModeItem({
     required this.selected,
-    required this.icon,
     required this.label,
-    required this.activeColor,
     required this.onTap,
   });
 
@@ -80,24 +71,14 @@ class _ModeItem extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              FaIcon(
-                icon,
-                size: 12,
-                color: selected ? activeColor : AppTheme.mutedText,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppTheme.deepInk : AppTheme.slateText,
-                ),
-              ),
-            ],
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: selected ? AppTheme.deepInk : AppTheme.slateText,
+            ),
           ),
         ),
       ),

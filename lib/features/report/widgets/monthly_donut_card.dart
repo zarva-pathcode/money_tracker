@@ -15,6 +15,7 @@ class MonthlyDonutCard extends StatelessWidget {
   final double topCategoryAmount;
   final double topPercent;
   final NumberFormat currency;
+  final VoidCallback? onTopCategoryTap;
 
   const MonthlyDonutCard({
     super.key,
@@ -26,6 +27,7 @@ class MonthlyDonutCard extends StatelessWidget {
     required this.topCategoryAmount,
     required this.topPercent,
     required this.currency,
+    this.onTopCategoryTap,
   });
 
   @override
@@ -166,23 +168,32 @@ class MonthlyDonutCard extends StatelessWidget {
           ),
           if (topCategory case final String tc) ...[
             const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppTheme.cobaltTint,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Text(
-                'Terbesar: $tc (${(topPercent * 100).round()}%) · ${currency.format(topCategoryAmount)}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.electricCobalt,
-                  fontFeatures: AppTheme.tabularFigures,
+            Material(
+              color: AppTheme.cobaltTint,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTopCategoryTap,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    onTopCategoryTap != null
+                        ? 'Terbesar: $tc (${(topPercent * 100).round()}%) — Ketuk untuk rincian ›'
+                        : 'Terbesar: $tc (${(topPercent * 100).round()}%) · ${currency.format(topCategoryAmount)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.electricCobalt,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

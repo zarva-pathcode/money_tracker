@@ -18,6 +18,26 @@
 
 - (none)
 
+## Recently Completed (2026-11-26)
+
+- **Implementasi Sistem Floating Frosted Glass Bottom Sheet (Selaras FigCraft `03 · Key Flows & Sheets`)**:
+  - `lib/shared/widgets/app_glass_sheet.dart` [NEW]: Reusable `AppGlassSheet` (`margin 12px` kiri/kanan/bawah, `radius 32`, `BackdropFilter` blur `24`, gradient putih translucent + *white rim* `1.5px`, scrim dingin ringan `0x24141824`), helper `hairlineDivider` & `headerRow`.
+  - `lib/themes/app_theme.dart` & `numeric_keyboard.dart`: Tambah `bottomSheetTheme` transparan & `transparentBackground` pada `NumericKeyboard` agar keypad terbuka menyatu di atas kaca.
+  - Migrasi seluruh 11 bottom sheet aplikasi (`07 Catat Baru`, `10 Saldo Kas Kurang`, `11 Detail Transaksi`, `12 Rincian Jatah Harian` + tombol `Atur`, `13 Filter & Urutkan`, `14 Detail Kategori Laporan`, `15 Setor/Tarik Tabungan`, `16 Atur Anggaran`, `17 Tanggal Gajian`, `18 Ekspor/Impor`, serta `MonthPicker` & `WidgetSettings`) memakai *open rows* transparan tanpa kotak putih ganda maupun banner filler.
+- **Presisi Navbar Lingkaran Simple & Kartu Jatah `Frame 138` FigCraft**:
+  - `lib/features/shell/widgets/main_bottom_nav.dart`: Sederhanakan `isSelected` kembali ke lingkaran murni (`BoxShape.circle`) lebih besar `50×50` (vs `40×40` non-aktif) dengan warna Soft Cobalt Tint (`electricCobalt` alpha `0.14`) + micro-scale ikon `1.08x` (`easeOutBack`) agar kontras dan tidak nyaru dengan background dock; padding dock `16px`/`8px` + tengah `64px` agar muat lega di `320px`.
+  - `lib/features/home/screens/home_screen.dart` & `transaction_list_view.dart`: Hilangkan penumpukan margin bawah-atas di sekitar `TodayBudgetCard` sehingga jarak Quick Actions → Kartu Jatah → Header Hari tepat `16px` persis FigCraft.
+  - `lib/features/home/widgets/today_budget_card.dart`: Sesuaikan padding & spacing dalam persis `Frame 138` (`fromLTRB(18, 14, 18, 11)`, gap `6px`, 1 baris `Jatah Hari Ini · Sisa X hr` + pill persentase/`Habis`/`Over` tanpa chevron, nominal `Rp X  /  Rp Y`, `PacingProgressBar(height: 8)`).
+- **Penyelarasan Beranda, Kartu Jatah FigCraft, Motion Navbar & Adopsi `hugeicons` (Tahap 1)**:
+  - `pubspec.yaml`: Tambah `hugeicons: ^1.1.7` (terpasang `1.2.0`), `font_awesome_flutter` dipertahankan sementara untuk halaman lain.
+  - `lib/utils/constants.dart`: Tambah `hugeIcon` (`List<List<dynamic>>`) ke `CategoryStyle` untuk seluruh kategori tanpa memecah `FaIconData` atau `PlanItem.iconCodePoint` di Hive.
+  - `lib/features/home/widgets/home_hero_card.dart`: Ubah label quick action pertama `'Pengeluaran'` → **`'Catat'`** (`Key('home_add_expense_action')`) dan migrasikan ikon hero/filter/visibility/quick actions ke `HugeIcon`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Sederhanakan kartu Jatah Hari Ini selaras FigCraft `01 Beranda` (`Jatah Hari Ini` + `Sisa X hari periode` di kiri, pill `Aman`/`Waspada`/`Habis`/`Over` di kanan tanpa chevron `›`, jarak vertikal lapang `14px`, 1 baris nominal `Rp X / Rp Y` dalam `FittedBox`, jarak `10px`, `PacingProgressBar`), tetap mendukung `hideAmount` & `Batas periode tercapai`, serta ikon `HugeIcon` di sheet rincian.
+  - `lib/features/home/widgets/transaction_list_view.dart` & `expense_options_sheet.dart`: Migrasikan ikon transaksi, empty state, dan tombol Edit/Hapus ke `HugeIcon`.
+  - `lib/features/shell/widgets/voice_fab.dart`: Hapus *Micro Mic Affordance Badge* di kanan bawah FAB tengah, ganti ikon `+`/`stop` ke `HugeIcon` dengan `AnimatedSwitcher` (gesture long-press voice STT & geser atas batal tetap aktif).
+  - `lib/features/shell/widgets/main_bottom_nav.dart`: Upgrade state `isSelected` dengan pill gradient glass-cobalt, `AnimatedSlide` + `AnimatedScale` (`Curves.easeOutBack`), animated cobalt indicator bar menyala, `HapticFeedback.selectionClick()`, serta ikon `HugeIcon` — tetap muat tanpa overflow di viewport `320px`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Chaos & widget test untuk label `Catat`, state normal/exhausted/over+hideAmount di `TodayBudgetCard`, ketiadaan mic badge di `VoiceFab`, dan transisi tab `MainBottomNav` di `320px`.
+
 ## Recently Completed (2026-09-04)
 
 - **Fix overspend false-positive (P0)**: 3 file diubah:
@@ -417,3 +437,91 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
      Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`VoiceFab mempertahankan tap, long-press, dan geser atas untuk batal`, `MainBottomNav tidak overflow pada lebar sempit 320px dan switch tab bekerja`).
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (16 info pre-existing); `flutter test` → **206 passed, 0 failed** (201 eksisting + 5 test baru di `test/widgets/redesign_v2_widgets_test.dart`).
 - **Next**: Review hasil visual di emulator/device; jika siap, lakukan `git commit` dan `git push`.
+
+
+## Recently Completed (2026-11-26) — Penyelarasan Parity FigCraft v2 & Responsivitas Nominal Beranda
+
+- **Beranda (`home_hero_card.dart`, `home_screen.dart`, `month_filter_selector.dart`, `month_picker_button.dart`)**:
+  - Tombol **Filter** kaca bulat (`42×42`, indikator aktif) menggantikan posisi tombol visibilitas di kanan mode switcher `Uang Saya | Total Kekayaan`.
+  - Tombol **Visibility** (`eye` / `eyeSlash`, `34×34`) dipindahkan ke baris angka nominal utama, berdampingan dengan `FittedBox(fit: BoxFit.scaleDown)` agar nominal panjang otomatis mengecil tanpa overflow; nilai pada `_FlowPill` juga dibungkus `FittedBox`.
+  - `SliverAppBar` Beranda menampilkan pill periode kaca di kiri (`MonthPickerButton` dengan dukungan rentang periode `PeriodHelper`) dan **tetap mempertahankan badge total transaksi di kanan atas**.
+- **Statistik (`monthly_report_screen.dart`, `monthly_spline_card.dart`, `expense_chart.dart`, `monthly_donut_card.dart`, `yearly_charts.dart`, `report_stat_grid.dart`, `category_breakdown_list.dart`, `income_category_breakdown.dart`, `monthly_cashflow_list.dart`)**:
+  - Header 1 baris (`Statistik` + switcher `Bulanan | Tahunan` + pill bulan/tahun + export PDF), menghapus subheader & `ReportYearPicker` duplikat.
+  - Callout gelap `#141824` untuk minggu puncak di `MonthlySplineCard` & bulan aktif/tertinggi di `YearlyBarChart`; `FittedBox` pada seluruh nominal besar + tengah `ExpenseChart`; pill `Terbesar` pada `MonthlyDonutCard` membuka `CategoryDetailBottomSheet`.
+  - Seluruh kartu `ReportStatGrid`, breakdown kategori, dan `MonthlyCashflowList` bermigrasi ke `GlassCard` + palet `AppTheme`.
+- **Rencana, Pengaturan, Transaksi, Overspend & Scan**:
+  - `BudgetArcGauge` (`strokeWidth = 16`, `FittedBox` nilai tengah), subtitle jatah harian per kategori pada `BudgetTab`, `FittedBox` total tabungan & border/shadow tombol `+` di `PlanScreen`.
+  - `SettingsTile` mendukung `trailingText`/`trailingColor` (`Tgl <payDay>`, `Recent`) dan `SettingsScreen` memakai penuh token `AppTheme` + `GlassCard`.
+  - `AmountHeroInput` (`FittedBox`), `AddExpenseScreen` & `EditExpenseScreen` (`PastelMeshBackground`, AppBar + pill tanggal kaca di kanan, kartu `GlassCard`, CTA stadium `electricCobalt`), `OverspendBottomSheet` (frosted glass v2, kompatibel dengan seluruh test), serta `ScanResultView` (`GlassCard` + `AppTheme`).
+- **Chaos Note — Penyelarasan Parity FigCraft v2**:
+  1. Skenario      : Nominal kuadriliun (`999999999999999`) pada `HomeHeroCard` & `AmountHeroInput`, serta nilai nol/besar pada `ReportStatGrid` dirender di viewport sempit (`320px`).
+     Titik gagal   : `home_hero_card.dart`, `amount_hero_input.dart`, `report_stat_grid.dart`.
+     Perilaku lama : Teks nominal panjang berisiko overflow horizontal di viewport sempit (`320px`) dan tombol filter/visibilitas belum berada di posisi baru.
+     Perbaikan     : `Expanded` + `FittedBox(fit: BoxFit.scaleDown)` pada nominal utama, pemisahan tombol filter & visibilitas di `HomeHeroCard`, serta `FittedBox` pada `AmountHeroInput` dan `ReportStatGrid`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`HomeHeroCard tahan nominal kuadriliun di 320px, toggle visibility & tombol filter bekerja`, `AmountHeroInput tahan nominal panjang tanpa overflow di layar 320px`, `ReportStatGrid aman merender nilai nol dan angka besar di layar 320px`).
+  2. Skenario      : Restyle `OverspendBottomSheet` ke frosted glass v2 saat total tabungan lebih kecil dari `shortfall` dan saat input user melebihi `shortfall`.
+     Titik gagal   : `lib/shared/widgets/overspend_bottom_sheet.dart`.
+     Perilaku lama : Tampilan masih memakai kartu putih/oranye lama.
+     Perbaikan     : Migrasi ke `GlassCard` + `AppTheme.redTint`/`AppTheme.electricCobalt` dengan mempertahankan validasi dan pesan peringatan.
+     Bukti         : `test/widgets/overspend_bottom_sheet_test.dart` (2 test lulus).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (14 info pre-existing); `flutter test --reporter=compact` → **209 passed, 0 failed**.
+- **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
+
+
+## Recently Completed (2026-11-26) — Audit Desain Menyeluruh & Penyelarasan Penuh FigCraft v2
+
+- **Beranda (`home_screen.dart`, `transaction_list_view.dart`, `filter_bottom_sheet.dart`)**:
+  - Menghapus filter chip bulan (`MonthFilterSelector`) dan search bar (`TextField`) dari Beranda; mempertahankan `MonthPickerButton` di kiri AppBar dan badge total transaksi di kanan atas.
+  - Label grup harian di `TransactionListView` dirapikan menjadi `Hari Ini · d MMM` / `Kemarin · d MMM` / `d MMM · EEEE`.
+  - `FilterBottomSheet` dimigrasi ke `AppTheme.scaffoldBg`, `GlassCard`, `AppTheme.electricCobalt`, dan tombol CTA stadium `borderRadius: 26`.
+- **Statistik & Grafik (`monthly_report_screen.dart`, `monthly_spline_card.dart`, `expense_chart.dart`, `yearly_charts.dart`, `report_stat_grid.dart`, `yoy_comparison_card.dart`, `category_detail_*.dart`)**:
+  - Menghapus tombol PDF dari header `MonthlyReportScreen` dan memindahkan akses langsung **Laporan PDF** ke `SettingsScreen` (seksi *Data & Laporan*, sesuai FigCraft `06`).
+  - `MonthlySplineCard`: marker dot tunggal pada titik minggu puncak + highlight sumbu X puncak; `ExpenseChart`: `innerRadius: 60%`, `strokeWidth: 3.5`, `CornerStyle.bothFlat`, angka tengah ringkas tanpa `Rp `.
+  - `YearlyBarChart`: 6 bulan terakhir berujung membulat penuh, pill `6 Bulan` + dark callout pill, tanpa dashed forecast; `CashFlowChart`: judul `Pertumbuhan Tabungan Bersih` + marker tunggal di titik terakhir.
+  - `ReportStatGrid` diselaraskan (`Rata-rata Masuk` / `Rata-rata Keluar` per `/bln`), serta `YoyComparisonCard` dan kartu detail kategori dimigrasi ke `GlassCard` + `AppTheme`.
+- **Rencana & Pengaturan**:
+  - `BudgetArcGauge` memakai `StrokeCap.butt`; `BudgetTab` mengganti menu titik-tiga dengan tap-kartu -> bottom sheet aksi Edit/Hapus; `PlanScreen` menampilkan nominal penuh + tombol `+ Setor` dan `− Tarik` simetris.
+  - `AddPlanScreen`, `AddBudgetBottomSheet`, `AddFundBottomSheet`, `WithdrawFundBottomSheet` dimigrasi ke `PastelMeshBackground` / `AppTheme.scaffoldBg` + `GlassCard`.
+  - `SettingsScreen` disusun menjadi 2 grup (*Preferensi* & *Data & Laporan* termasuk `Laporan PDF`); `SubscriptionScreen` (fix counter aktif), `ReminderSettingsScreen`, `ExportImportSheet`, `PeriodStartPickerSheet`, `WidgetSettingsSheet`, `SettingsDialogs` dimigrasi penuh ke `AppTheme`.
+- **Tambah/Edit Transaksi & Scan Struk**:
+  - `TransactionModeSegment` tanpa ikon panah, `AmountHeroInput` dengan label `Nominal` + tombol clear di kanan angka, `CategoryPicker` grid 4 kolom responsif, `ModernInputField` frosted glass, `NumericKeyboard(showToolbar: false)` dengan `000` di atas tombol CTA `electricCobalt` pada `AddExpenseScreen` & `EditExpenseScreen`.
+  - `ScanReceiptScreen`, `ScanInitialView`, dan `ScanTotalHero` dimigrasi ke `PastelMeshBackground` + `GlassCard` + `AppTheme`.
+- **Chaos Note — Audit Desain Menyeluruh FigCraft v2**:
+  1. Skenario      : Verifikasi Beranda setelah penghapusan filter chip bulan & search bar.
+     Titik gagal   : `lib/features/home/screens/home_screen.dart`.
+     Perilaku lama : Masih merender `SliverPersistentHeader` (`MonthFilterSelector`) dan search `TextField`.
+     Perbaikan     : Menghapus sticky header filter bulan dan search bar sambil mempertahankan `MonthPickerButton`, badge total transaksi, `HomeHeroCard`, `TodayBudgetCard`, dan `TransactionListView`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`HomeScreen tidak merender MonthFilterSelector maupun search TextField dan tetap tampilkan total transaksi`).
+  2. Skenario      : Grid kategori 4 kolom (`CategoryPicker`) dan numpad tanpa toolbar (`NumericKeyboard(showToolbar: false)`) di viewport sempit (`320px`).
+     Titik gagal   : `category_picker.dart`, `numeric_keyboard.dart`.
+     Perilaku lama : `Wrap` lebar tetap dan toolbar numpad memakan tinggi layar.
+     Perbaikan     : `GridView.builder` 4 kolom responsif dan flag `showToolbar: false`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`CategoryPicker dan NumericKeyboard(showToolbar: false) tidak overflow di layar 320px`).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (13 info pre-existing); `flutter test --reporter=compact` → **211 passed, 0 failed**.
+- **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
+
+
+## Recently Completed (2026-11-26) — Penyempurnaan Halaman Beranda (`Home`) & Jatah Hari Ini
+
+- **Hero & Quick Actions Beranda (`home_hero_card.dart`, `home_screen.dart`, `main_screen.dart`)**:
+  - Tombol **Filter** rata kanan (`MainAxisAlignment.spaceBetween` dengan tetap menjaga `Flexible` + `ConstrainedBox(maxWidth: 236)`).
+  - Mengganti tombol cepat pertama `Suara` menjadi **Pengeluaran** berikon `+` (`FontAwesomeIcons.plus`) yang langsung membuka `AddExpenseScreen(initialTransactionType: 'expense')`.
+  - Membungkus teks `_HeroModeItem`, label `_QuickActionSquircle`, dan badge total transaksi agar aman dari wrap/overflow.
+- **Jatah Hari Ini (`budget_provider.dart`, `today_budget_card.dart`, `budget_tab.dart`)**:
+  - Menambah `dailyPerDay` (dan `dailyProgress`, `remainingTodayPerDay`, `isDailyOver`) pada `CategoryAllowanceInfo` agar rincian harian per kategori konsisten membagi sisa anggaran terhadap sisa hari periode (termasuk untuk anggaran `monthly`), tanpa mengubah perilaku `dailyAllowance` pada test `weekly` eksisting.
+  - `TodayBudgetCard` kini mengikuti mode privasi `hideAmount` (`Rp •••`), menampilkan langsung **Sisa** aman hari ini + chevron `›`, serta menangani edge case saat batas periode sudah terpakai penuh (`Batas periode tercapai`).
+- **Daftar Transaksi (`transaction_list_view.dart`)**:
+  - Membungkus label tanggal grup harian (`Expanded` + ellipsis), subtitle kategori · jam (`maxLines: 1, overflow: TextOverflow.ellipsis`), dan kolom nominal kanan (`ConstrainedBox(maxWidth: 136)` + `FittedBox`).
+- **Chaos Note — Penyempurnaan Beranda**:
+  1. Skenario      : `HomeScreen` lengkap dengan saldo kuadriliun, `TodayBudgetCard`, dan transaksi judul panjang + nominal ratusan juta dirender di viewport sempit `320px` + `TextScaler.linear(1.25)`.
+     Titik gagal   : `home_hero_card.dart`, `today_budget_card.dart`, `transaction_list_view.dart`.
+     Perilaku lama : Tombol filter tidak menempel kanan, teks panjang berpotensi overflow pada skala font besar, dan tombol cepat pertama masih `Suara`.
+     Perbaikan     : `MainAxisAlignment.spaceBetween` pada baris switcher+filter, tombol cepat `+ Pengeluaran`, dan `FittedBox`/`Expanded` di seluruh teks Beranda.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`HomeHeroCard tombol filter rata kanan di 390px dan tombol cepat pertama membuka Pengeluaran`, `HomeScreen lengkap tahan nominal ekstrem pada viewport 320px dan TextScaler 1.25 tanpa overflow`).
+  2. Skenario      : `TodayBudgetCard` menerima jatah harian nol (`globalDailyAllowance == 0 && globalSpentToday == 0`) dan mode privasi `hideAmount == true`.
+     Titik gagal   : `lib/features/home/widgets/today_budget_card.dart`.
+     Perilaku lama : Menampilkan `Rp 0 / Rp 0` yang membingungkan dan tetap menampilkan nominal saat `hideAmount == true`.
+     Perbaikan     : Status khusus `Batas periode tercapai` dan masking `Rp •••` mengikuti `SettingsProvider.hideAmount`.
+     Bukti         : `test/widgets/redesign_v2_widgets_test.dart` (`TodayBudgetCard mengikuti hideAmount dan menampilkan Batas periode tercapai saat jatah nol`).
+- **Verifikasi**: `dart analyze` → 0 error, 0 warning (13 info pre-existing); `flutter test --reporter=compact` → **214 passed, 0 failed**.
+- **Next**: Lanjutkan peninjauan & penyelarasan halaman berikutnya (Statistik / Rencana / Pengaturan / Tambah Transaksi) satu per satu sesuai prioritas user, atau commit perubahan Beranda terlebih dahulu.

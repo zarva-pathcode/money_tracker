@@ -4,18 +4,21 @@ import 'package:provider/provider.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
-import 'package:money_tracker/features/transaction/widgets/modern_input_field.dart';
 
+/// Bottom sheet Tarik Tabungan bergaya Floating Frosted Glass (Sheet 15).
 class WithdrawFundBottomSheet extends StatefulWidget {
   final PlanItem plan;
 
   const WithdrawFundBottomSheet({super.key, required this.plan});
 
   @override
-  State<WithdrawFundBottomSheet> createState() => _WithdrawFundBottomSheetState();
+  State<WithdrawFundBottomSheet> createState() =>
+      _WithdrawFundBottomSheetState();
 }
 
 class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
@@ -35,13 +38,9 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
     super.dispose();
   }
 
-  void _onKeyPressed(String value) {
-    _numericInput.handleKeyPress(value);
-  }
+  void _onKeyPressed(String value) => _numericInput.handleKeyPress(value);
 
-  void _onBackspace() {
-    _numericInput.handleBackspace();
-  }
+  void _onBackspace() => _numericInput.handleBackspace();
 
   void _cursorLeft() {
     if (_numericInput.cursorPosition > 0) {
@@ -74,7 +73,8 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
       final current = Formatters.parseFormattedNumber(_amountController.text);
       final total = current + amount;
       if (total <= widget.plan.currentAmount) {
-        _amountController.text = Formatters.formatNumberInput(total.toInt().toString());
+        _amountController.text =
+            Formatters.formatNumberInput(total.toInt().toString());
         _numericInput.updateCursorPosition();
       }
     });
@@ -118,92 +118,118 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-      ),
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
+    final compact = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
 
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Target: ${widget.plan.title}',
+    return AppGlassSheet(
+      maxHeightFraction: 0.88,
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppGlassSheet.headerRow(
+              title: Text(
+                'Tarik · ${widget.plan.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.deepInk,
+                ),
+              ),
+              trailing: Text(
+                'Saldo ${compact.format(widget.plan.currentAmount)}',
+                style: const TextStyle(
+                  color: AppTheme.slateText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _amountController,
+              builder: (context, value, _) {
+                final text = value.text.isEmpty ? '0' : value.text;
+                return SizedBox(
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Rp $text',
+                      maxLines: 1,
+                      softWrap: false,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[800],
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.9,
+                        color: value.text.isEmpty
+                            ? AppTheme.mutedText
+                            : AppTheme.deepInk,
+                        fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
-                    Text(
-                      'Saldo: ${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp ').format(widget.plan.currentAmount)}',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                ModernInputField(
-                  controller: _amountController,
-                  hintText: 'Berapa besar nominalnya?',
-                  icon: Icons.remove_circle_outline,
-                  prefixText: "Rp ",
-                  readOnly: true,
-                ),
-                const SizedBox(height: 20),
-
-                // Shortcut pills
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildShortcutBtn(50000, '+50 rb'),
-                      const SizedBox(width: 8),
-                      _buildShortcutBtn(100000, '+100 rb'),
-                      const SizedBox(width: 8),
-                      _buildShortcutBtn(500000, '+500 rb'),
-                      const SizedBox(width: 8),
-                      _buildShortcutBtn(widget.plan.currentAmount, 'Tarik Semua'),
-                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _buildShortcutBtn(50000, '+50rb'),
+                  _buildShortcutBtn(100000, '+100rb'),
+                  _buildShortcutBtn(500000, '+500rb'),
+                  _buildShortcutBtn(widget.plan.currentAmount, 'Tarik Semua'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            AppGlassSheet.hairlineDivider(),
+            SizedBox(
+              height: 214,
+              child: NumericKeyboard(
+                showToolbar: false,
+                transparentBackground: true,
+                onKeyPressed: _onKeyPressed,
+                onBackspace: _onBackspace,
+                onSubmit: _submit,
+                onCursorLeft: _cursorLeft,
+                onCursorRight: _cursorRight,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.deepInk,
+                  foregroundColor: AppTheme.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-              ],
+                child: const Text(
+                  'Tarik Dana',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-          const Divider(height: 1, thickness: 0.5),
-
-          Container(
-            height: 280,
-            color: Colors.white,
-            child: NumericKeyboard(
-              onKeyPressed: _onKeyPressed,
-              onBackspace: _onBackspace,
-              onSubmit: _submit,
-              onCursorLeft: _cursorLeft,
-              onCursorRight: _cursorRight,
-            ),
-          ),
-          SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -211,24 +237,24 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
   Widget _buildShortcutBtn(double amount, String label) {
     if (amount <= 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: Material(
-        color: Colors.red.withValues(alpha: 0.1),
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: () => _addShortcut(amount),
         borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _addShortcut(amount),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Center(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppTheme.redTint.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.redDanger,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              fontFeatures: AppTheme.tabularFigures,
             ),
           ),
         ),

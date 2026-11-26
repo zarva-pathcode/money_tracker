@@ -10,6 +10,7 @@ class CategoryAllowanceInfo {
   final String category;
   final double limitAmount;
   final double dailyAllowance;
+  final double dailyPerDay;
   final double spentToday;
   final double remainingToday;
   final String granularity;
@@ -18,10 +19,11 @@ class CategoryAllowanceInfo {
     required this.category,
     required this.limitAmount,
     required this.dailyAllowance,
+    double? dailyPerDay,
     required this.spentToday,
     required this.remainingToday,
     this.granularity = 'monthly',
-  });
+  }) : dailyPerDay = dailyPerDay ?? dailyAllowance;
 
   double get progress {
     if (dailyAllowance > 0) return (spentToday / dailyAllowance).clamp(0.0, 1.0);
@@ -29,7 +31,17 @@ class CategoryAllowanceInfo {
     return 0.0;
   }
 
+  double get dailyProgress {
+    if (dailyPerDay > 0) return (spentToday / dailyPerDay).clamp(0.0, 1.0);
+    if (spentToday > 0) return 1.0;
+    return 0.0;
+  }
+
+  double get remainingTodayPerDay => dailyPerDay - spentToday;
+
   bool get isOver => spentToday > dailyAllowance;
+
+  bool get isDailyOver => spentToday > dailyPerDay;
 }
 
 class SmartDailyBudgetInfo {
@@ -149,7 +161,8 @@ class BudgetProvider with ChangeNotifier {
       final catRemainingBudget =
           (budget.limitAmount - catSpentBeforeToday).clamp(0.0, double.infinity);
 
-      double catAllowance = catRemainingBudget / safeRemainingDays;
+      final catPerDay = catRemainingBudget / safeRemainingDays;
+      double catAllowance = catPerDay;
       if (budget.granularity == 'weekly') {
         final remainingWeeks = safeRemainingDays / 7.0;
         catAllowance =
@@ -164,6 +177,7 @@ class BudgetProvider with ChangeNotifier {
         category: budget.category,
         limitAmount: budget.limitAmount,
         dailyAllowance: catAllowance,
+        dailyPerDay: catPerDay,
         spentToday: catSpentToday,
         remainingToday: catRemainingToday,
         granularity: budget.granularity,

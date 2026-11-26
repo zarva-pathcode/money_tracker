@@ -64,6 +64,8 @@ class SettingsTile extends StatelessWidget {
   final Color iconColor;
   final String title;
   final String? subtitle;
+  final String? trailingText;
+  final Color? trailingColor;
   final VoidCallback? onTap;
   final Color textColor;
 
@@ -73,6 +75,8 @@ class SettingsTile extends StatelessWidget {
     required this.iconColor,
     required this.title,
     this.subtitle,
+    this.trailingText,
+    this.trailingColor,
     this.onTap,
     this.textColor = AppTheme.deepInk,
   });
@@ -126,6 +130,18 @@ class SettingsTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (trailingText != null) ...[
+                Text(
+                  trailingText!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: trailingColor ?? AppTheme.slateText,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               const FaIcon(
                 FontAwesomeIcons.chevronRight,
                 color: AppTheme.mutedText,

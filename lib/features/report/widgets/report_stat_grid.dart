@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
 /// Grid 2x2 statistik tahunan: rata-rata pengeluaran/pemasukan,
@@ -26,11 +28,25 @@ class ReportStatGrid extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _StatCard("Rata-rata Pengeluaran", avgExpense, Icons.show_chart_rounded, Colors.orange),
+              child: _StatCard(
+                'Rata-rata Masuk',
+                avgIncome,
+                Icons.arrow_downward_rounded,
+                AppTheme.emeraldPositive,
+                AppTheme.emeraldTint,
+                suffix: '/bln',
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _StatCard("Rata-rata Pemasukan", avgIncome, Icons.trending_up_rounded, Colors.green),
+              child: _StatCard(
+                'Rata-rata Keluar',
+                avgExpense,
+                Icons.arrow_upward_rounded,
+                AppTheme.electricCobalt,
+                AppTheme.cobaltTint,
+                suffix: '/bln',
+              ),
             ),
           ],
         ),
@@ -39,21 +55,26 @@ class ReportStatGrid extends StatelessWidget {
           children: [
             Expanded(
               child: _StatCard(
-                "Paling Boros",
+                'Paling Boros',
                 highestValue,
                 Icons.warning_amber_rounded,
-                Colors.red,
-                subtitle: highestMonth != null ? Constants.months[highestMonth! - 1] : "-",
+                AppTheme.redDanger,
+                AppTheme.redTint,
+                subtitle: highestMonth != null
+                    ? Constants.months[highestMonth! - 1]
+                    : '-',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _StatCard(
-                "Surplus Rata-rata",
+                'Surplus Rata-rata',
                 surplus > 0 ? surplus : 0,
                 Icons.savings_rounded,
-                surplus > 0 ? Colors.teal : Colors.grey,
-                subtitle: surplus > 0 ? "Positif" : (surplus < 0 ? "Defisit" : "Imbang"),
+                surplus > 0 ? AppTheme.deepInk : AppTheme.mutedText,
+                AppTheme.scaffoldBg,
+                subtitle:
+                    surplus > 0 ? 'Positif' : (surplus < 0 ? 'Defisit' : 'Imbang'),
               ),
             ),
           ],
@@ -68,62 +89,69 @@ class _StatCard extends StatelessWidget {
   final double value;
   final IconData icon;
   final Color color;
+  final Color tintColor;
   final String? subtitle;
+  final String suffix;
 
   const _StatCard(
     this.title,
     this.value,
     this.icon,
-    this.color, {
+    this.color,
+    this.tintColor, {
     this.subtitle,
+    this.suffix = '',
   });
 
   @override
   Widget build(BuildContext context) {
     final currencyFormat = NumberFormat.compactCurrency(
       locale: 'id_ID',
-      symbol: 'Rp',
+      symbol: 'Rp ',
       decimalDigits: 1,
     );
 
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(9),
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: tintColor,
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(height: 12),
           Text(
             title,
-            style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.slateText,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
-          Text(
-            currencyFormat.format(value),
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              color: Colors.black87,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${currencyFormat.format(value)}$suffix',
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: AppTheme.deepInk,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
           if (subtitle != null) ...[
@@ -131,8 +159,8 @@ class _StatCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
+                color: tintColor,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 subtitle!,

@@ -9,6 +9,7 @@ import '../services/overspend_service.dart';
 import '../services/text_normalizer.dart';
 import '../utils/period_helper.dart';
 import 'plan_provider.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/overspend_bottom_sheet.dart';
 import 'recent_widget_provider.dart';
 
@@ -366,6 +367,7 @@ class ExpenseProvider with ChangeNotifier {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      barrierColor: AppGlassSheet.barrierColor,
       builder: (_) => OverspendBottomSheet(
         shortfall: shortfall,
         plans: plans,

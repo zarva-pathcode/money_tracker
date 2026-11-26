@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'animated_tap.dart';
 
@@ -108,28 +109,29 @@ class _MonthFilterSelectorState extends State<MonthFilterSelector> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? Theme.of(context).primaryColor : Colors.white,
+                color: isSelected
+                    ? AppTheme.deepInk
+                    : Colors.white.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade300,
+                  color: isSelected ? AppTheme.deepInk : AppTheme.white,
                 ),
-                boxShadow:
-                    isSelected
-                        ? [
-                          BoxShadow(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.15),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                        : [],
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppTheme.deepInk.withValues(alpha: 0.14),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : [],
               ),
               child: Text(
                 label,
                 style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey[700],
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
+                  color: isSelected ? AppTheme.white : AppTheme.slateText,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
                 ),
               ),
             ),

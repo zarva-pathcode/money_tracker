@@ -36,14 +36,18 @@ class CategoryPicker extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          alignment: WrapAlignment.start,
-          children: categories
-              .map((category) => _buildItem(category))
-              .toList(),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.05,
+          ),
+          itemCount: categories.length,
+          itemBuilder: (context, index) => _buildItem(categories[index]),
         ),
       ],
     );
@@ -57,8 +61,7 @@ class CategoryPicker extends StatelessWidget {
       onTap: () => onCategoryChanged(category),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 80,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
           color: isSelected
               ? AppTheme.cobaltTint
@@ -79,19 +82,21 @@ class CategoryPicker extends StatelessWidget {
               : null,
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             FaIcon(
               style.icon,
               color:
                   isSelected ? AppTheme.electricCobalt : AppTheme.slateText,
-              size: 18,
+              size: 16,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             Text(
               category,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
                     ? AppTheme.electricCobalt

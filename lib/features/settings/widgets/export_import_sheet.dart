@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
-/// Bottom sheet pilihan format ekspor: JSON / CSV / PDF.
-///
-/// Sheet menutup dirinya sendiri sebelum memanggil callback ekspor.
+/// Bottom sheet pilihan format ekspor (JSON / CSV / PDF) bergaya Floating Frosted Glass (Sheet 18).
 Future<void> showExportOptionsSheet({
   required BuildContext context,
   required VoidCallback onExportJson,
@@ -13,83 +13,75 @@ Future<void> showExportOptionsSheet({
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    barrierColor: AppGlassSheet.barrierColor,
     isScrollControlled: true,
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
+    builder: (ctx) => AppGlassSheet(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppGlassSheet.headerRow(
+              title: const Text(
+                'Ekspor Data',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.deepInk,
                 ),
               ),
-              const Text("Ekspor Data", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              const SizedBox(height: 6),
-              Text("Pilih format yang paling sesuai untuk kebutuhanmu",
-                  style: TextStyle(color: Colors.grey[500], fontSize: 13)),
-              const SizedBox(height: 20),
-              FormatCard(
-                icon: FontAwesomeIcons.code,
-                iconColor: Colors.orange,
-                title: "JSON",
-                subtitle: "Cadangan Lengkap — format standar Money Tracker",
-                badge: "Backup & Restore",
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onExportJson();
-                },
+              trailing: const Text(
+                'Pilih format',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.slateText,
+                ),
               ),
-              const SizedBox(height: 12),
-              FormatCard(
-                icon: FontAwesomeIcons.fileExcel,
-                iconColor: Colors.green,
-                title: "CSV",
-                subtitle: "Spreadsheet Excel — tabel rapi siap analisis",
-                badge: "Excel / Sheets",
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onExportCsv();
-                },
-              ),
-              const SizedBox(height: 12),
-              FormatCard(
-                icon: FontAwesomeIcons.filePdf,
-                iconColor: Colors.red,
-                title: "PDF",
-                subtitle: "Dokumen Laporan — siap cetak & bagikan",
-                badge: "Laporan",
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onExportPdf();
-                },
-              ),
-              const SizedBox(height: 20),
-              const FormatInfoCard(),
-              SizedBox(height: MediaQuery.of(ctx).padding.bottom + 8),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            _OpenFormatRow(
+              icon: HugeIcons.strokeRoundedCode,
+              title: 'Cadangan Penuh (JSON)',
+              subtitle: 'Bisa dipulihkan kembali',
+              tag: 'Backup',
+              accentTag: true,
+              onTap: () {
+                Navigator.pop(ctx);
+                onExportJson();
+              },
+            ),
+            AppGlassSheet.hairlineDivider(),
+            _OpenFormatRow(
+              icon: HugeIcons.strokeRoundedTable01,
+              title: 'Spreadsheet (CSV)',
+              subtitle: 'Siap dibuka di Excel & Sheets',
+              tag: 'Tabel',
+              onTap: () {
+                Navigator.pop(ctx);
+                onExportCsv();
+              },
+            ),
+            AppGlassSheet.hairlineDivider(),
+            _OpenFormatRow(
+              icon: HugeIcons.strokeRoundedFile01,
+              title: 'Laporan PDF',
+              subtitle: 'Ringkasan bulanan siap cetak',
+              tag: 'Cetak',
+              onTap: () {
+                Navigator.pop(ctx);
+                onExportPdf();
+              },
+            ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// Bottom sheet pilihan sumber impor: file JSON / file CSV.
+/// Bottom sheet pilihan sumber impor (JSON / CSV) bergaya Floating Frosted Glass.
 Future<void> showImportOptionsSheet({
   required BuildContext context,
   required VoidCallback onImportJson,
@@ -98,188 +90,144 @@ Future<void> showImportOptionsSheet({
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    barrierColor: AppGlassSheet.barrierColor,
     isScrollControlled: true,
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
+    builder: (ctx) => AppGlassSheet(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppGlassSheet.headerRow(
+              title: const Text(
+                'Impor Data',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.deepInk,
                 ),
               ),
-              const Text("Impor Data", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              const SizedBox(height: 6),
-              Text("Pulihkan data dari file cadanganmu",
-                  style: TextStyle(color: Colors.grey[500], fontSize: 13)),
-              const SizedBox(height: 20),
-              FormatCard(
-                icon: FontAwesomeIcons.fileCode,
-                iconColor: Theme.of(context).primaryColor,
-                title: "Dari File JSON",
-                subtitle: "Restore backup standar aplikasi",
-                badge: "JSON",
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onImportJson();
-                },
+              trailing: const Text(
+                'Pulihkan file',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.slateText,
+                ),
               ),
-              const SizedBox(height: 12),
-              FormatCard(
-                icon: FontAwesomeIcons.fileCsv,
-                iconColor: Colors.teal,
-                title: "Dari File CSV",
-                subtitle: "Impor data dari Excel / Sheets",
-                badge: "CSV",
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onImportCsv();
-                },
-              ),
-              const SizedBox(height: 20),
-              const FormatInfoCard(),
-              SizedBox(height: MediaQuery.of(ctx).padding.bottom + 8),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            _OpenFormatRow(
+              icon: HugeIcons.strokeRoundedCode,
+              title: 'Dari File JSON',
+              subtitle: 'Restore backup standar aplikasi',
+              tag: 'JSON',
+              accentTag: true,
+              onTap: () {
+                Navigator.pop(ctx);
+                onImportJson();
+              },
+            ),
+            AppGlassSheet.hairlineDivider(),
+            _OpenFormatRow(
+              icon: HugeIcons.strokeRoundedTable01,
+              title: 'Dari File CSV',
+              subtitle: 'Impor data dari Excel / Sheets',
+              tag: 'CSV',
+              onTap: () {
+                Navigator.pop(ctx);
+                onImportCsv();
+              },
+            ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// Kartu pilihan format: ikon tint + judul + badge + subtitle + chevron.
-class FormatCard extends StatelessWidget {
-  final FaIconData icon;
-  final Color iconColor;
+class _OpenFormatRow extends StatelessWidget {
+  final List<List<dynamic>> icon;
   final String title;
   final String subtitle;
-  final String badge;
+  final String tag;
+  final bool accentTag;
   final VoidCallback onTap;
 
-  const FormatCard({
-    super.key,
+  const _OpenFormatRow({
     required this.icon,
-    required this.iconColor,
     required this.title,
     required this.subtitle,
-    required this.badge,
+    required this.tag,
+    this.accentTag = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.grey[50],
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(child: FaIcon(icon, color: iconColor, size: 18)),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.8),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(title,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: iconColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(badge,
-                              style: TextStyle(
-                                  fontSize: 10, fontWeight: FontWeight.bold, color: iconColor)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                  ],
+              child: Center(
+                child: HugeIcon(
+                  icon: icon,
+                  color: AppTheme.deepInk,
+                  size: 18,
+                  strokeWidth: 1.8,
                 ),
               ),
-              FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: Colors.grey[300]),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu info penjelasan kapan memakai JSON vs CSV.
-class FormatInfoCard extends StatelessWidget {
-  const FormatInfoCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FaIcon(
-            FontAwesomeIcons.circleInfo,
-            size: 18,
-            color: Theme.of(context).primaryColor,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text(
-                  "JSON: Cocok untuk backup & restore di aplikasi ini.",
-                  style: TextStyle(fontSize: 12, height: 1.5),
-                ),
-                Text(
-                  "CSV: Cocok untuk dibuka di Excel atau Google Sheets.",
-                  style: TextStyle(fontSize: 12, height: 1.5),
-                ),
-              ],
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.deepInk,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.slateText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              tag,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: accentTag ? AppTheme.electricCobalt : AppTheme.slateText,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

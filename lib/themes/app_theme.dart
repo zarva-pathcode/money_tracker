@@ -150,5 +150,11 @@ class AppTheme {
       ),
       margin: EdgeInsets.all(8),
     ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.transparent,
+      modalBackgroundColor: Colors.transparent,
+      modalBarrierColor: Color(0x24141824),
+      surfaceTintColor: Colors.transparent,
+    ),
   );
 }

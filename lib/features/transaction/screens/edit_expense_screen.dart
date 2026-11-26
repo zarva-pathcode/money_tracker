@@ -8,6 +8,9 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/services/overspend_service.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import '../widgets/numeric_keyboard.dart';
@@ -104,203 +107,185 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: AppTheme.scaffoldBg,
       resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black87, size: 22),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _transactionType == 'expense' ? 'Edit Pengeluaran' : 'Edit Pemasukan',
-          style: const TextStyle(
-            color: Colors.black87,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16),
-              physics: const BouncingScrollPhysics(),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    TransactionModeSegment(
-                      currentType: _transactionType,
-                      onTypeChanged: (type) {
-                        setState(() {
-                          _transactionType = type;
-                          if (_transactionType == 'income') {
-                            if (!Constants.incomeCategories.contains(_selectedCategory)) {
-                              _selectedCategory = Constants.incomeCategories.first;
-                            }
-                          } else {
-                            if (!Constants.expenseCategories.contains(_selectedCategory)) {
-                              _selectedCategory = Constants.expenseCategories.first;
-                            }
-                          }
-                        });
-                      },
+      body: PastelMeshBackground(
+        child: Column(
+          children: [
+            AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              centerTitle: false,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 14),
+                child: Center(
+                  child: InkWell(
+                    onTap: () => Navigator.pop(context),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppTheme.white),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: AppTheme.deepInk,
+                        size: 20,
+                      ),
                     ),
-                    const SizedBox(height: 16),
-
-                    // Kartu hero nominal + pill cepat
-                    AmountHeroInput(
-                      controller: _amountController,
-                      transactionType: _transactionType,
-                      onTapAmount: () {
-                        setState(() => _showCustomKeyboard = true);
-                        FocusScope.of(context).requestFocus(_amountFocusNode);
-                      },
-                      onClear: () => _amountController.clear(),
-                      onQuickAdd: _addQuickAmount,
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Row for Date and Note
-                    Row(
-                      children: [
-                        // Date Picker (Modern Compact)
-                        InkWell(
-                          onTap: _pickDate,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.25)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.calendar_month_rounded,
-                                  size: 20,
-                                  color: Theme.of(context).primaryColor,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  DateFormat(
-                                    'dd MMM yyyy',
-                                    'id_ID',
-                                  ).format(_selectedDate),
-                                  style: TextStyle(
-                                    color: Theme.of(context).primaryColor,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        // Note Input Modern
-                        Expanded(
-                          child: ModernInputField(
-                            controller: _titleController,
-                            focusNode: _titleFocusNode,
-                            hintText: "Catatan...",
-                            icon: Icons.edit_note_rounded,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: _onTitleSubmitted,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 32),
-                    CategoryPicker(
-                      selectedCategory: _selectedCategory,
-                      transactionType: _transactionType,
-                      onCategoryChanged: (cat) => setState(() => _selectedCategory = cat),
-                    ),
-                    const SizedBox(height: 32),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-
-          // Action Button
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              _showCustomKeyboard
-                  ? 12
-                  : (12 + MediaQuery.of(context).padding.bottom),
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
+              title: const Text(
+                'Edit Transaksi',
+                style: TextStyle(
+                  color: AppTheme.deepInk,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Center(
+                    child: InkWell(
+                      onTap: _pickDate,
+                      borderRadius: BorderRadius.circular(18),
+                      child: GlassCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        borderRadius: 18,
+                        child: Text(
+                          DateFormat(
+                            'd MMM yyyy',
+                            'id_ID',
+                          ).format(_selectedDate),
+                          style: const TextStyle(
+                            color: AppTheme.deepInk,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-            child: ElevatedButton.icon(
-              onPressed: () => _saveExpense(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8),
+                physics: const BouncingScrollPhysics(),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      TransactionModeSegment(
+                        currentType: _transactionType,
+                        onTypeChanged: (type) {
+                          setState(() {
+                            _transactionType = type;
+                            if (_transactionType == 'income') {
+                              if (!Constants.incomeCategories.contains(_selectedCategory)) {
+                                _selectedCategory = Constants.incomeCategories.first;
+                              }
+                            } else {
+                              if (!Constants.expenseCategories.contains(_selectedCategory)) {
+                                _selectedCategory = Constants.expenseCategories.first;
+                              }
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Kartu hero nominal + pill cepat
+                      AmountHeroInput(
+                        controller: _amountController,
+                        transactionType: _transactionType,
+                        onTapAmount: () {
+                          setState(() => _showCustomKeyboard = true);
+                          FocusScope.of(context).requestFocus(_amountFocusNode);
+                        },
+                        onClear: () => _amountController.clear(),
+                        onQuickAdd: _addQuickAmount,
+                      ),
+
+                      const SizedBox(height: 16),
+                      CategoryPicker(
+                        selectedCategory: _selectedCategory,
+                        transactionType: _transactionType,
+                        onCategoryChanged: (cat) => setState(() => _selectedCategory = cat),
+                      ),
+
+                      const SizedBox(height: 14),
+                      ModernInputField(
+                        controller: _titleController,
+                        focusNode: _titleFocusNode,
+                        hintText: "Tambah catatan (mis. Belanja mingguan)...",
+                        icon: Icons.edit_note_rounded,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: _onTitleSubmitted,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.check_rounded, size: 20),
-              label: const Text(
-                "Update Transaksi",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
-          ),
 
-          // Custom Keyboard
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height:
-                _showCustomKeyboard
-                    ? (280 + MediaQuery.of(context).padding.bottom)
-                    : 0,
-            child:
-                _showCustomKeyboard
-                    ? Container(
-                      color: Colors.white,
-                      child: Column(
-                        children: [
-                          const Divider(height: 1, thickness: 0.5),
-                          Expanded(
-                            child: NumericKeyboard(
-                              onKeyPressed: _handleKeyPress,
-                              onBackspace: _handleBackspace,
-                              onSubmit: _handleKeyboardSubmit,
-                            ),
-                          ),
-                          SizedBox(
-                            height: MediaQuery.of(context).padding.bottom,
-                          ),
-                        ],
-                      ),
+            // Custom Keyboard (di atas CTA utama)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: _showCustomKeyboard ? 236 : 0,
+              child: _showCustomKeyboard
+                  ? NumericKeyboard(
+                      showToolbar: false,
+                      onKeyPressed: _handleKeyPress,
+                      onBackspace: _handleBackspace,
+                      onSubmit: _handleKeyboardSubmit,
                     )
-                    : const SizedBox.shrink(),
-          ),
-        ],
+                  : const SizedBox.shrink(),
+            ),
+
+            // Action Button
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                12 + MediaQuery.of(context).padding.bottom,
+              ),
+              color: Colors.transparent,
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () => _saveExpense(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.electricCobalt,
+                    foregroundColor: AppTheme.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                    elevation: 0,
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 20),
+                  label: const Text(
+                    "Update Transaksi",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

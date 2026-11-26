@@ -1,174 +1,194 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/widget_provider.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
-/// Bottom sheet kustomisasi widget: preview 3 slot favorit +
-/// daftar slot yang membuka [showCategoryPickerSheet].
+/// Bottom sheet kustomisasi widget bergaya Floating Frosted Glass.
 Future<void> showWidgetSettingsSheet(BuildContext context) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    barrierColor: AppGlassSheet.barrierColor,
     builder: (ctx) => Consumer<WidgetProvider>(
       builder: (context, provider, child) {
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  const Text(
-                    "Kustomisasi Widget",
+        return AppGlassSheet(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppGlassSheet.headerRow(
+                  title: const Text(
+                    'Kustomisasi Widget',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: AppTheme.deepInk,
                     ),
                   ),
-              const SizedBox(height: 8),
-              Text(
-                "Pilih 3 kategori favorit untuk akses cepat",
-                style: TextStyle(color: Colors.grey[500], fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-              // Mini preview
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[50],
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
+                  trailing: InkWell(
+                    onTap: () => Navigator.pop(ctx),
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Text(
+                        'Selesai',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.electricCobalt,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Row(
+                const SizedBox(height: 4),
+                const Text(
+                  'Pilih 3 kategori favorit untuk akses cepat di widget',
+                  style: TextStyle(color: AppTheme.slateText, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                Row(
                   children: List.generate(3, (i) {
                     final cat = provider.favoriteCategories[i];
                     final st = Constants.getCategoryStyle(cat);
-                    final col = st.color;
                     return Expanded(
                       child: Container(
                         margin: EdgeInsets.only(
-                            left: i == 0 ? 0 : 6, right: i == 2 ? 0 : 6),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                          left: i == 0 ? 0 : 4,
+                          right: i == 2 ? 0 : 4,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: col.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: col.withValues(alpha: 0.2)),
+                          color: Colors.white.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
                           children: [
-                            FaIcon(st.icon, color: col, size: 16),
-                            const SizedBox(height: 4),
-                            Text(cat,
-                                style: TextStyle(
-                                    fontSize: 10, fontWeight: FontWeight.bold, color: col),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            HugeIcon(
+                              icon: st.hugeIcon,
+                              color: AppTheme.deepInk,
+                              size: 18,
+                              strokeWidth: 1.8,
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              cat,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.deepInk,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),
                     );
                   }),
                 ),
-              ),
-              const SizedBox(height: 16),
-              ...List.generate(3, (index) {
-                final category = provider.favoriteCategories[index];
-                final style = Constants.getCategoryStyle(category);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: Colors.grey.shade200),
-                      ),
-                      tileColor: Colors.white,
-                      leading: CircleAvatar(
-                        backgroundColor: (style.color).withValues(alpha: 0.12),
-                        child: FaIcon(
-                          style.icon,
-                          color: style.color,
-                          size: 16,
-                        ),
-                      ),
-                      title: Text(
-                        "Slot ${index + 1}",
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      subtitle: Text(
-                        category,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      trailing: const FaIcon(
-                        FontAwesomeIcons.pen,
-                        size: 14,
-                      ),
-                      onTap: () => showCategoryPickerSheet(context: context, slotIndex: index),
+                const SizedBox(height: 14),
+                for (int index = 0; index < 3; index++) ...[
+                  _WidgetSlotRow(
+                    slotIndex: index,
+                    category: provider.favoriteCategories[index],
+                    onTap: () => showCategoryPickerSheet(
+                      context: context,
+                      slotIndex: index,
                     ),
                   ),
-                );
-              }),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    "Selesai",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                ),
-              ),
-              SizedBox(height: MediaQuery.of(ctx).padding.bottom + 8),
+                  if (index < 2) AppGlassSheet.hairlineDivider(),
                 ],
-              ),
+              ],
             ),
           ),
         );
       },
     ),
   );
+}
+
+class _WidgetSlotRow extends StatelessWidget {
+  final int slotIndex;
+  final String category;
+  final VoidCallback onTap;
+
+  const _WidgetSlotRow({
+    required this.slotIndex,
+    required this.category,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Constants.getCategoryStyle(category);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.8),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: style.hugeIcon,
+                  color: AppTheme.deepInk,
+                  size: 18,
+                  strokeWidth: 1.8,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Slot ${slotIndex + 1}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.slateText,
+                    ),
+                  ),
+                  Text(
+                    category,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.deepInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedPencilEdit02,
+              size: 16,
+              color: AppTheme.slateText,
+              strokeWidth: 1.8,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Bottom sheet grid kategori untuk mengisi slot favorit widget.
@@ -181,85 +201,92 @@ Future<void> showCategoryPickerSheet({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => Container(
-      height: MediaQuery.of(context).size.height * 0.6,
-      padding: const EdgeInsets.all(24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+    barrierColor: AppGlassSheet.barrierColor,
+    builder: (ctx) => AppGlassSheet(
+      maxHeightFraction: 0.65,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(10),
+          AppGlassSheet.headerRow(
+            title: const Text(
+              'Pilih Kategori',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: AppTheme.deepInk,
+              ),
+            ),
+            trailing: Text(
+              'Slot ${slotIndex + 1}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.slateText,
+              ),
             ),
           ),
-          const Text(
-            "Pilih Kategori",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Text("Tap kategori untuk mengisi slot ${slotIndex + 1}",
-              style: TextStyle(color: Colors.grey[500], fontSize: 13)),
-          const SizedBox(height: 20),
-          Expanded(
+          const SizedBox(height: 14),
+          Flexible(
             child: GridView.builder(
+              shrinkWrap: true,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 0.85,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.95,
               ),
               itemCount: Constants.expenseCategories.length,
               itemBuilder: (ctx, index) {
                 final cat = Constants.expenseCategories[index];
                 final style = Constants.getCategoryStyle(cat);
-                final isSelected = provider.favoriteCategories[slotIndex] == cat;
-                final col = style.color;
+                final isSelected =
+                    provider.favoriteCategories[slotIndex] == cat;
                 return InkWell(
                   onTap: () {
                     provider.updateFavorite(slotIndex, cat);
                     Navigator.pop(ctx);
                   },
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   child: Container(
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: isSelected ? col.withValues(alpha: 0.12) : Colors.grey[50],
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                          color: isSelected ? col : Colors.grey.shade200,
-                          width: isSelected ? 2 : 1),
+                      color: isSelected
+                          ? AppTheme.electricCobalt.withValues(alpha: 0.14)
+                          : Colors.white.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(18),
+                      border: isSelected
+                          ? Border.all(
+                              color: AppTheme.electricCobalt,
+                              width: 1.5,
+                            )
+                          : null,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: col.withValues(alpha: 0.12),
-                          child: FaIcon(
-                            style.icon,
-                            color: col,
-                            size: 20,
-                          ),
+                        HugeIcon(
+                          icon: style.hugeIcon,
+                          color: isSelected
+                              ? AppTheme.electricCobalt
+                              : AppTheme.deepInk,
+                          size: 22,
+                          strokeWidth: 1.8,
                         ),
                         const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            cat,
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected ? Colors.black87 : Colors.grey[700]),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                        Text(
+                          cat,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w600,
+                            color: isSelected
+                                ? AppTheme.electricCobalt
+                                : AppTheme.deepInk,
                           ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

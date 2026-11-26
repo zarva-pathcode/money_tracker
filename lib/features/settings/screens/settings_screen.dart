@@ -15,6 +15,7 @@ import 'package:money_tracker/services/backup_restore_service.dart';
 import 'package:money_tracker/services/pdf_export_service.dart';
 import 'package:money_tracker/services/export_service.dart';
 import 'package:money_tracker/services/import_service.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import '../widgets/export_import_sheet.dart';
 import '../widgets/pdf_range_dialog.dart';
 import '../widgets/period_start_picker_sheet.dart';
@@ -59,6 +60,8 @@ class SettingsScreen extends StatelessWidget {
     final planProvider = Provider.of<PlanProvider>(context);
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final analysisProvider = Provider.of<AnalysisProvider>(context);
+    final activeSubs =
+        expenseProvider.subscriptions.where((s) => s.isActive).length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -69,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
         title: const Text(
           'Pengaturan',
           style: TextStyle(
-            color: Color(0xFF141824),
+            color: AppTheme.deepInk,
             fontWeight: FontWeight.w800,
             fontSize: 22,
           ),
@@ -87,16 +90,23 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
 
           // 1. Preferensi
-          const SettingsSectionHeader(title: "Preferensi")
+          const SettingsSectionHeader(title: 'Preferensi')
               .animate()
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
               .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
           SettingsSection(children: [
             SettingsTile(
+              icon: FontAwesomeIcons.calendarDay,
+              iconColor: AppTheme.electricCobalt,
+              title: 'Periode Gajian',
+              trailingText: 'Tgl ${settingsProvider.periodStartDay}',
+              onTap: () => showPeriodStartPickerSheet(context),
+            ),
+            const SettingsDivider(),
+            SettingsTile(
               icon: FontAwesomeIcons.bell,
-              iconColor: Colors.blue,
+              iconColor: AppTheme.deepInk,
               title: 'Pengingat Harian',
-              subtitle: 'Atur jadwal notifikasi harian',
               onTap: () {
                 Navigator.push(
                   context,
@@ -107,19 +117,9 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
             const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.calendarDay,
-              iconColor: Colors.teal,
-              title: 'Tanggal Mulai Periode',
-              subtitle: settingsProvider.periodStartDay == 1
-                  ? 'Default (tanggal 1)'
-                  : 'Tanggal ${settingsProvider.periodStartDay} setiap bulan',
-              onTap: () => showPeriodStartPickerSheet(context),
-            ),
-            const SettingsDivider(),
             SettingsToggleTile(
-              icon: FontAwesomeIcons.bell,
-              iconColor: Colors.orange,
+              icon: FontAwesomeIcons.triangleExclamation,
+              iconColor: AppTheme.amberWarning,
               title: 'Peringatan Anggaran',
               subtitle: settingsProvider.budgetAlertsEnabled ? 'Aktif' : 'Nonaktif',
               value: settingsProvider.budgetAlertsEnabled,
@@ -128,19 +128,20 @@ class SettingsScreen extends StatelessWidget {
             const SettingsDivider(),
             SettingsToggleTile(
               icon: settingsProvider.hideAmount ? FontAwesomeIcons.eyeSlash : FontAwesomeIcons.eye,
-              iconColor: Colors.deepPurple,
+              iconColor: AppTheme.deepInk,
               title: 'Sembunyikan Saldo',
               subtitle:
-                  settingsProvider.hideAmount ? 'Saldo disembunyikan • privasi aktif' : 'Saldo terlihat',
+                  settingsProvider.hideAmount ? 'Privasi aktif' : 'Saldo terlihat',
               value: settingsProvider.hideAmount,
               onChanged: (val) => settingsProvider.setHideAmount(val),
             ),
             const SettingsDivider(),
             SettingsTile(
               icon: FontAwesomeIcons.repeat,
-              iconColor: Colors.indigo,
-              title: 'Kelola Langganan Rutin',
-              subtitle: 'Atur deteksi & status langganan',
+              iconColor: AppTheme.emeraldPositive,
+              title: 'Langganan Rutin',
+              trailingText: '$activeSubs aktif',
+              trailingColor: AppTheme.emeraldPositive,
               onTap: () {
                 Navigator.push(
                   context,
@@ -148,38 +149,28 @@ class SettingsScreen extends StatelessWidget {
                 );
               },
             ),
-          ]),
-
-          const SizedBox(height: 24),
-
-          // 2. Widget
-          const SettingsSectionHeader(title: "Kustomisasi Widget")
-              .animate(delay: 80.ms)
-              .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
-          SettingsSection(children: [
+            const SettingsDivider(),
             SettingsTile(
               icon: FontAwesomeIcons.shapes,
-              iconColor: Colors.indigo,
-              title: 'Widget Home Screen',
-              subtitle: 'Atur 3 kategori favorit di widget',
+              iconColor: AppTheme.deepInk,
+              title: 'Widget Android',
+              trailingText: 'Recent',
               onTap: () => showWidgetSettingsSheet(context),
             ),
           ]),
 
           const SizedBox(height: 24),
 
-          // 3. Data
-          const SettingsSectionHeader(title: "Manajemen Data")
-              .animate(delay: 160.ms)
+          // 2. Data & Laporan
+          const SettingsSectionHeader(title: 'Data & Laporan')
+              .animate(delay: 120.ms)
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
               .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
           SettingsSection(children: [
             SettingsTile(
               icon: FontAwesomeIcons.fileExport,
-              iconColor: Colors.green,
-              title: 'Ekspor Data',
-              subtitle: 'Backup ke JSON / CSV / PDF',
+              iconColor: AppTheme.emeraldPositive,
+              title: 'Ekspor Data (JSON·CSV)',
               onTap: () => showExportOptionsSheet(
                 context: context,
                 onExportJson: () => _exportToJson(context, expenseProvider, planProvider, budgetProvider),
@@ -191,53 +182,40 @@ class SettingsScreen extends StatelessWidget {
             const SettingsDivider(),
             SettingsTile(
               icon: FontAwesomeIcons.fileImport,
-              iconColor: Colors.blue,
-              title: 'Impor Data',
-              subtitle: 'Restore dari file backup',
+              iconColor: AppTheme.electricCobalt,
+              title: 'Impor Data (JSON·CSV)',
               onTap: () => showImportOptionsSheet(
                 context: context,
                 onImportJson: () => _importFromJson(context, expenseProvider, planProvider, budgetProvider),
                 onImportCsv: () => _importFromCsv(context, expenseProvider),
               ),
             ),
-          ]),
-
-          const SizedBox(height: 24),
-
-          const SettingsSectionHeader(title: "Tentang & Legalitas")
-              .animate(delay: 240.ms)
-              .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
-          SettingsSection(children: [
+            const SettingsDivider(),
+            SettingsTile(
+              icon: FontAwesomeIcons.filePdf,
+              iconColor: AppTheme.deepInk,
+              title: 'Laporan PDF',
+              onTap: () => _exportToPdf(
+                context,
+                expenseProvider,
+                planProvider,
+                analysisProvider,
+                settingsProvider,
+              ),
+            ),
+            const SettingsDivider(),
             SettingsTile(
               icon: FontAwesomeIcons.shieldHalved,
-              iconColor: Colors.blueGrey,
+              iconColor: AppTheme.slateText,
               title: 'Kebijakan Privasi',
-              subtitle: 'Ketentuan penggunaan data',
               onTap: () => _launchPrivacyPolicy(context),
             ),
-          ]),
-
-          const SizedBox(height: 24),
-
-          // Danger Zone — container merah lembut
-          const SettingsSectionHeader(title: "Zona Berbahaya")
-              .animate(delay: 320.ms)
-              .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.red.withValues(alpha: 0.15)),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: SettingsTile(
-              icon: FontAwesomeIcons.triangleExclamation,
-              iconColor: Colors.red,
+            const SettingsDivider(),
+            SettingsTile(
+              icon: FontAwesomeIcons.trashCan,
+              iconColor: AppTheme.redDanger,
               title: 'Hapus Semua Data',
-              subtitle: 'Tindakan ini permanen & tidak dapat dibatalkan',
-              textColor: Colors.red,
+              textColor: AppTheme.redDanger,
               onTap: () => _clearAllData(
                 context,
                 expenseProvider,
@@ -245,7 +223,7 @@ class SettingsScreen extends StatelessWidget {
                 budgetProvider,
               ),
             ),
-          ),
+          ]),
 
           const SizedBox(height: 40),
 
@@ -254,31 +232,43 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 const Text(
                   "Money Tracker v1.0.0",
-                  style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: AppTheme.mutedText, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                const Text(
                   "Dibuat oleh Zarvaism",
-                  style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                  style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
                 ),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.08),
+                    color: AppTheme.emeraldTint,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.green.withValues(alpha: 0.15)),
+                    border: Border.all(
+                      color: AppTheme.emeraldPositive.withValues(alpha: 0.25),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.emeraldPositive,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      const Text('Penyimpanan Lokal Aktif',
-                          style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Penyimpanan Lokal Aktif',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.emeraldPositive,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),

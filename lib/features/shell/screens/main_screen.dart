@@ -55,10 +55,13 @@ class _MainScreenState extends State<MainScreen>
 
     _screens = [
       HomeScreen(
-        onVoiceTap: _startRecording,
+        onAddExpenseTap: () => _push(
+          const AddExpenseScreen(initialTransactionType: 'expense'),
+        ),
         onScanTap: _startScanFromHome,
         onSavingsTap: () => _onNavItemSelected(2, goToGoals: true),
         onRecurringTap: () => _push(const SubscriptionScreen()),
+        onManageBudgetTap: () => _onNavItemSelected(2),
       ),
       const MonthlyReportScreen(),
       PlanScreen(key: _planKey),

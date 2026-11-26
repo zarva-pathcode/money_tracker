@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 /// Dialog loading blocking untuk proses impor/ekspor data.
 void showLoadingDialog(BuildContext context, String message) {
@@ -9,8 +10,8 @@ void showLoadingDialog(BuildContext context, String message) {
     builder: (ctx) => PopScope(
       canPop: false,
       child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        backgroundColor: AppTheme.white,
         elevation: 0,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
@@ -168,14 +169,14 @@ void showClearAllDataDialog({
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
+              decoration: const BoxDecoration(
+                color: AppTheme.redTint,
                 shape: BoxShape.circle,
               ),
               child: const FaIcon(
                 FontAwesomeIcons.triangleExclamation,
                 size: 32,
-                color: Colors.red,
+                color: AppTheme.redDanger,
               ),
             ),
             const SizedBox(height: 24),
@@ -184,17 +185,17 @@ void showClearAllDataDialog({
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.deepInk,
               ),
             ),
             const SizedBox(height: 12),
-            Text(
+            const Text(
               "Tindakan ini akan menghapus seluruh riwayat transaksi, target tabungan, anggaran, dan data langganan secara permanen. Data yang hilang tidak dapat dikembalikan.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppTheme.slateText,
                 height: 1.5,
               ),
             ),
@@ -206,16 +207,16 @@ void showClearAllDataDialog({
                     onPressed: () => Navigator.pop(ctx),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.grey.shade300),
+                      side: const BorderSide(color: AppTheme.trackNeutral),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(24),
                       ),
                     ),
                     child: const Text(
                       "Batal",
                       style: TextStyle(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.bold,
+                        color: AppTheme.deepInk,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -228,18 +229,18 @@ void showClearAllDataDialog({
                       await onConfirm();
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
+                      backgroundColor: AppTheme.redDanger,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(24),
                       ),
                     ),
                     child: const Text(
                       "Hapus",
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        color: AppTheme.white,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),

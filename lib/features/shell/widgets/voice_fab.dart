@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Center Elevated Halo Voice FAB (Varian A):
@@ -110,48 +110,30 @@ class _VoiceFabState extends State<VoiceFab> {
                 ],
               ),
               child: Center(
-                child: widget.isRecording
-                    ? const Icon(
-                        Icons.stop_rounded,
-                        color: AppTheme.white,
-                        size: 26,
-                      )
-                    : const FaIcon(
-                        FontAwesomeIcons.plus,
-                        size: 22,
-                        color: AppTheme.white,
-                      ),
-              ),
-            ),
-            // Micro Mic Affordance Badge
-            if (!widget.isRecording)
-              Positioned(
-                right: 3,
-                bottom: 3,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: AppTheme.deepInk,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.white, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.deepInk.withValues(alpha: 0.22),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
                   ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.mic_rounded,
-                      color: AppTheme.white,
-                      size: 11,
-                    ),
-                  ),
+                  child: widget.isRecording
+                      ? const HugeIcon(
+                          key: ValueKey('fab_stop'),
+                          icon: HugeIcons.strokeRoundedStop,
+                          color: AppTheme.white,
+                          size: 24,
+                          strokeWidth: 2.0,
+                        )
+                      : const HugeIcon(
+                          key: ValueKey('fab_add'),
+                          icon: HugeIcons.strokeRoundedAdd01,
+                          size: 24,
+                          color: AppTheme.white,
+                          strokeWidth: 2.2,
+                        ),
                 ),
               ),
+            ),
           ],
         ),
       ),

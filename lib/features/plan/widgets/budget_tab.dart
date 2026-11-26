@@ -138,19 +138,27 @@ class BudgetTab extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppTheme.scaffoldBg,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                'Terpakai ${compactFormat.format(totalSpent)} (${(overallProgress * 100).round()}%)',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.deepInk,
-                                  fontFeatures: AppTheme.tabularFigures,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Terpakai ${compactFormat.format(totalSpent)} (${(overallProgress * 100).round()}%)',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.deepInk,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
                                 ),
                               ),
                             ),
@@ -158,19 +166,27 @@ class BudgetTab extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppTheme.cobaltTint,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                'Batas ${compactFormat.format(totalBudget)}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.electricCobalt,
-                                  fontFeatures: AppTheme.tabularFigures,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Batas ${compactFormat.format(totalBudget)}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.electricCobalt,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
                                 ),
                               ),
                             ),
@@ -193,12 +209,20 @@ class BudgetTab extends StatelessWidget {
                     budget.category,
                     payDay: payDay,
                   );
+                  CategoryAllowanceInfo? catInfo;
+                  for (final c in smartInfo.categories) {
+                    if (c.category == budget.category) {
+                      catInfo = c;
+                      break;
+                    }
+                  }
                   return _buildBudgetCard(
                     context,
                     budget,
                     spentAmount,
                     pacingProgress,
                     compactFormat,
+                    catInfo,
                   )
                       .animate(delay: (index * 45).ms)
                       .fadeIn(duration: 320.ms)
@@ -219,6 +243,7 @@ class BudgetTab extends StatelessWidget {
     double spentAmount,
     double pacingProgress,
     NumberFormat compactFormat,
+    CategoryAllowanceInfo? catInfo,
   ) {
     final categoryData = Constants.getCategoryStyle(budget.category);
     final rawRatio =
@@ -242,116 +267,182 @@ class BudgetTab extends StatelessWidget {
 
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.zero,
       borderRadius: 22,
-      child: Column(
-        children: [
-          Row(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => _showBudgetActionsSheet(context, budget),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Center(
-                  child: FaIcon(
-                    categoryData.icon,
-                    color: accentColor,
-                    size: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      budget.category,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.deepInk,
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: FaIcon(
+                        categoryData.icon,
+                        color: accentColor,
+                        size: 16,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.slateText,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          budget.category,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.deepInk,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          catInfo != null
+                              ? (catInfo.isDailyOver
+                                  ? '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)} · Over'
+                                  : '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)} · ${compactFormat.format(catInfo.dailyPerDay)}/hr')
+                              : '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.slateText,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: accentColor,
                         fontFeatures: AppTheme.tabularFigures,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  badgeLabel,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: accentColor,
-                    fontFeatures: AppTheme.tabularFigures,
-                  ),
-                ),
-              ),
-              PopupMenuButton<String>(
-                icon: const Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: AppTheme.mutedText,
-                ),
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (ctx) => Padding(
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                        ),
-                        child: AddBudgetBottomSheet(budgetToEdit: budget),
-                      ),
-                    );
-                  } else if (value == 'delete') {
-                    _showDeleteDialog(context, budget);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text(
-                      'Hapus',
-                      style: TextStyle(color: AppTheme.redDanger),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              PacingProgressBar(
+                progress: progress,
+                pacingProgress: isOver ? null : pacingProgress,
+                color: accentColor,
+                height: 8,
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          PacingProgressBar(
-            progress: progress,
-            pacingProgress: isOver ? null : pacingProgress,
-            color: accentColor,
-            height: 8,
+        ),
+      ),
+    );
+  }
+
+  void _showBudgetActionsSheet(BuildContext context, BudgetItem budget) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: const BoxDecoration(
+          color: AppTheme.scaffoldBg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: AppTheme.mutedText.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              GlassCard(
+                padding: EdgeInsets.zero,
+                borderRadius: 20,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const FaIcon(
+                        FontAwesomeIcons.penToSquare,
+                        size: 17,
+                        color: AppTheme.deepInk,
+                      ),
+                      title: const Text(
+                        'Edit Anggaran',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.deepInk,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (sheetCtx) => Padding(
+                            padding: EdgeInsets.only(
+                              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+                            ),
+                            child: AddBudgetBottomSheet(budgetToEdit: budget),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const FaIcon(
+                        FontAwesomeIcons.trashCan,
+                        size: 17,
+                        color: AppTheme.redDanger,
+                      ),
+                      title: const Text(
+                        'Hapus Anggaran',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.redDanger,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _showDeleteDialog(context, budget);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

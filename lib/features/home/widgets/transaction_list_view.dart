@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/models/expense.dart';
@@ -30,6 +30,17 @@ class TransactionListView extends StatelessWidget {
     return grouped;
   }
 
+  static String _formatDayLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(target).inDays;
+    final shortDate = DateFormat('d MMM', 'id_ID').format(date);
+    if (diff == 0) return 'Hari Ini · $shortDate';
+    if (diff == 1) return 'Kemarin · $shortDate';
+    return DateFormat('d MMM · EEEE', 'id_ID').format(date);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (expenses.isEmpty) {
@@ -46,10 +57,11 @@ class TransactionListView extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: AppTheme.white),
                 ),
-                child: const FaIcon(
-                  FontAwesomeIcons.fileInvoiceDollar,
-                  size: 36,
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedInvoice01,
+                  size: 34,
                   color: AppTheme.mutedText,
+                  strokeWidth: 1.7,
                 ),
               ),
               const SizedBox(height: 16),
@@ -73,7 +85,7 @@ class TransactionListView extends StatelessWidget {
 
     final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     return SliverPadding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, keyboardVisible ? 20 : 116),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, keyboardVisible ? 20 : 116),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
           final dateKey = sortedKeys[index];
@@ -94,19 +106,24 @@ class TransactionListView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(2, 14, 2, 10),
+                padding: EdgeInsets.fromLTRB(2, index == 0 ? 16 : 14, 2, 10),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      DateFormat('d MMM · EEEE', 'id_ID').format(date),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.deepInk,
+                    Expanded(
+                      child: Text(
+                        _formatDayLabel(date),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.deepInk,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         if (dailyIncome > 0)
                           _DailyBadge(
@@ -213,10 +230,11 @@ class TransactionCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: FaIcon(
-                  style.icon,
+                child: HugeIcon(
+                  icon: style.hugeIcon,
                   color: isIncome ? AppTheme.emeraldPositive : AppTheme.deepInk,
-                  size: 16,
+                  size: 19,
+                  strokeWidth: 1.8,
                 ),
               ),
             ),
@@ -242,6 +260,8 @@ class TransactionCard extends StatelessWidget {
                     expense.title.isNotEmpty
                         ? '${expense.category} · ${DateFormat('HH:mm').format(expense.date)}'
                         : DateFormat('HH:mm').format(expense.date),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppTheme.mutedText,
@@ -251,38 +271,55 @@ class TransactionCard extends StatelessWidget {
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${isIncome ? '+' : '-'}${NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(expense.amount)}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color:
-                        isIncome ? AppTheme.emeraldPositive : AppTheme.deepInk,
-                    fontFeatures: AppTheme.tabularFigures,
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 136),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${isIncome ? '+' : '-'}${NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(expense.amount)}',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: isIncome
+                            ? AppTheme.emeraldPositive
+                            : AppTheme.deepInk,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  hideAmount
-                      ? 'Rp •••'
-                      : NumberFormat.compactCurrency(
-                          locale: 'id_ID',
-                          symbol: 'Saldo ',
-                          decimalDigits: 0,
-                        ).format(runningBalance),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: runningBalance >= 0
-                        ? AppTheme.mutedText
-                        : AppTheme.redDanger,
-                    fontFeatures: AppTheme.tabularFigures,
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      hideAmount
+                          ? 'Rp •••'
+                          : NumberFormat.compactCurrency(
+                              locale: 'id_ID',
+                              symbol: 'Saldo ',
+                              decimalDigits: 0,
+                            ).format(runningBalance),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: runningBalance >= 0
+                            ? AppTheme.mutedText
+                            : AppTheme.redDanger,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

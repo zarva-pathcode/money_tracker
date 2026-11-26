@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/models/chart_data.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/shared/widgets/month_picker_button.dart';
@@ -11,16 +13,14 @@ import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/providers/settings_provider.dart';
-import 'package:money_tracker/services/pdf_export_service.dart';
 import '../widgets/category_breakdown_list.dart';
+import '../widgets/category_detail_bottom_sheet.dart';
 import '../widgets/income_category_breakdown.dart';
 import '../widgets/monthly_cashflow_list.dart';
 import '../widgets/monthly_donut_card.dart';
 import '../widgets/monthly_spline_card.dart';
 import '../widgets/report_mode_segment.dart';
 import '../widgets/report_stat_grid.dart';
-import '../widgets/report_year_picker.dart';
 import '../widgets/wealth_summary_card.dart';
 import '../widgets/yearly_charts.dart';
 import '../widgets/yoy_comparison_card.dart';
@@ -32,9 +32,26 @@ class MonthlyReportScreen extends StatefulWidget {
   State<MonthlyReportScreen> createState() => _MonthlyReportScreenState();
 }
 
-class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
+class _MonthlyReportScreenState extends State<MonthlyReportScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   bool _showIncome = false;
   int _selectedYear = DateTime.now().year;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,98 +60,184 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final planProvider = Provider.of<PlanProvider>(context);
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) {
-            return [
-              SliverAppBar(
-                systemOverlayStyle: SystemUiOverlayStyle.dark,
-                backgroundColor: Colors.transparent,
-                elevation: 0,
-                pinned: true,
-                floating: true,
-                automaticallyImplyLeading: false,
-                title: const Text(
-                  'Statistik',
-                  style: TextStyle(
-                    color: AppTheme.deepInk,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                  ),
-                ),
-                actions: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.picture_as_pdf_rounded,
-                        color: AppTheme.deepInk,
-                      ),
-                      tooltip: 'Export PDF',
-                      onPressed: () => _exportPdf(context),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            SliverAppBar(
+              systemOverlayStyle: SystemUiOverlayStyle.dark,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              pinned: true,
+              floating: true,
+              automaticallyImplyLeading: false,
+              titleSpacing: 20,
+              title: Row(
+                children: [
+                  const Text(
+                    'Statistik',
+                    style: TextStyle(
+                      color: AppTheme.deepInk,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
                     ),
                   ),
-                ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(60),
-                  child: Container(
-                    height: 44,
-                    margin: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.60),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    child: TabBar(
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      indicator: BoxDecoration(
-                        color: AppTheme.white,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.62),
                         borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.deepInk.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                      child: TabBar(
+                        controller: _tabController,
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        dividerColor: Colors.transparent,
+                        indicator: BoxDecoration(
+                          color: AppTheme.white,
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.deepInk.withValues(alpha: 0.06),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        labelColor: AppTheme.deepInk,
+                        unselectedLabelColor: AppTheme.slateText,
+                        labelPadding: EdgeInsets.zero,
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                        ),
+                        tabs: const [
+                          Tab(text: 'Bulanan'),
+                          Tab(text: 'Tahunan'),
                         ],
                       ),
-                      labelColor: AppTheme.deepInk,
-                      unselectedLabelColor: AppTheme.slateText,
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                      tabs: const [
-                        Tab(text: 'Bulanan'),
-                        Tab(text: 'Tahunan'),
-                      ],
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_tabController.index == 0)
+                    MonthPickerButton(
+                      selectedMonth: expenseProvider.selectedMonthFilter,
+                      onMonthChanged: (month) =>
+                          expenseProvider.setMonthFilter(month),
+                    )
+                  else
+                    _YearPillButton(
+                      year: _selectedYear,
+                      onTap: () => _showYearPickerSheet(context),
+                    ),
+                ],
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildMonthlyTab(
+              context,
+              expenseProvider,
+              analysisProvider,
+              budgetProvider,
+              planProvider,
+            ),
+            _buildYearlyTab(
+              context,
+              expenseProvider,
+              analysisProvider,
+              planProvider,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showYearPickerSheet(BuildContext context) {
+    final nowYear = DateTime.now().year;
+    final years = List.generate(nowYear - 2020 + 1, (i) => nowYear - i);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: const BoxDecoration(
+          color: AppTheme.scaffoldBg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.mutedText.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ),
-            ];
-          },
-          body: TabBarView(
-            children: [
-              _buildMonthlyTab(
-                context,
-                expenseProvider,
-                analysisProvider,
-                budgetProvider,
-                planProvider,
+              const Text(
+                'Pilih Tahun Laporan',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.deepInk,
+                ),
               ),
-              _buildYearlyTab(
-                context,
-                expenseProvider,
-                analysisProvider,
-                planProvider,
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: years.map((y) {
+                  final selected = y == _selectedYear;
+                  return InkWell(
+                    onTap: () {
+                      setState(() => _selectedYear = y);
+                      Navigator.pop(ctx);
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? AppTheme.deepInk : AppTheme.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? AppTheme.deepInk
+                              : AppTheme.trackNeutral,
+                        ),
+                      ),
+                      child: Text(
+                        '$y',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: selected ? AppTheme.white : AppTheme.deepInk,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
             ],
           ),
@@ -191,44 +294,11 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Analisis Bulanan',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.deepInk,
-                      ),
-                    ),
-                    Text(
-                      periodLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.mutedText,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              MonthPickerButton(
-                selectedMonth: expenseProvider.selectedMonthFilter,
-                onMonthChanged: (month) =>
-                    expenseProvider.setMonthFilter(month),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
           ReportModeSegment(
             isIncome: isIncome,
             onChanged: (value) => setState(() => _showIncome = value),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           MonthlySplineCard(
             netFlow: netFlow,
             expenseTotal: expenseTotal,
@@ -249,6 +319,33 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
             topCategoryAmount: topCategoryAmount,
             topPercent: topPercent,
             currency: currency,
+            onTopCategoryTap: topCategory == null
+                ? null
+                : () {
+                    final cat = topCategory!;
+                    final typeStr = isIncome ? 'income' : 'expense';
+                    final catTxs = expenseProvider.expenses
+                        .where((e) => e.category == cat && e.type == typeStr)
+                        .toList()
+                      ..sort((a, b) => b.date.compareTo(a.date));
+                    BudgetItem? matchedBudget;
+                    for (final b in budgetProvider.budgets) {
+                      if (b.category == cat) {
+                        matchedBudget = b;
+                        break;
+                      }
+                    }
+                    CategoryDetailBottomSheet.show(
+                      context,
+                      categoryName: cat,
+                      transactions: catTxs,
+                      type: typeStr,
+                      periodLabel: periodLabel,
+                      categoryTotal: topCategoryAmount,
+                      grandTotal: totalAmount,
+                      budgetLimit: isIncome ? null : matchedBudget?.limitAmount,
+                    );
+                  },
           )
               .animate()
               .fadeIn(delay: 80.ms, duration: 360.ms, curve: Curves.easeOut)
@@ -303,38 +400,6 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _exportPdf(BuildContext context) async {
-    try {
-      final expenseProvider = context.read<ExpenseProvider>();
-      final planProvider = context.read<PlanProvider>();
-      final settingsProvider = context.read<SettingsProvider>();
-      final monthFilter = expenseProvider.selectedMonthFilter;
-      final isAll = monthFilter == MonthFilter.all;
-      final monthIndex = isAll ? 0 : monthFilter.index + 1;
-      final monthExpenses = !isAll
-          ? expenseProvider.expenses
-              .where(
-                (e) => e.date.month == monthIndex && e.date.year == _selectedYear,
-              )
-              .toList()
-          : expenseProvider.expenses
-              .where((e) => e.date.year == _selectedYear)
-              .toList();
-      await PdfExportService.shareReport(
-        allExpenses: expenseProvider.allExpenses,
-        filteredExpenses: monthExpenses,
-        plans: planProvider.plans,
-        periodStartDay: settingsProvider.periodStartDay,
-      );
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal mengekspor laporan PDF.')),
-        );
-      }
-    }
   }
 
   Widget _buildYearlyTab(
@@ -412,11 +477,6 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          ReportYearPicker(
-            selectedYear: year,
-            onChanged: (value) => setState(() => _selectedYear = value),
-          ),
-          const SizedBox(height: 16),
           if (year < DateTime.now().year) ...[
             YoyComparisonCard(
               expenseChange: expenseChange,
@@ -497,5 +557,44 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
       chartData.add(ChartData('Tidak ada data', 1.0, AppTheme.trackNeutral));
     }
     return chartData;
+  }
+}
+
+class _YearPillButton extends StatelessWidget {
+  final int year;
+  final VoidCallback onTap;
+
+  const _YearPillButton({required this.year, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: GlassCard(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        borderRadius: 18,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$year',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.deepInk,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: AppTheme.slateText,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

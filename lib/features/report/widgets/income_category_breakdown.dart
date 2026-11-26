@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import '../widgets/category_breakdown_list.dart';
 import '../widgets/category_detail_bottom_sheet.dart';
@@ -50,7 +52,6 @@ class IncomeCategoryBreakdown extends StatelessWidget {
           final percent = grandTotal > 0 ? amount / grandTotal : 0.0;
 
           final style = Constants.getCategoryStyle(categoryName);
-          final color = style.color;
           final icon = style.icon;
 
           final catTransactions = transactions
@@ -73,34 +74,27 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                 grandTotal: grandTotal,
               );
             },
-            child: Container(
+            child: GlassCard(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade100),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+              borderRadius: 22,
               child: Column(
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(15),
+                          color: AppTheme.emeraldTint,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Center(
-                          child: FaIcon(icon, color: color, size: 19),
+                          child: FaIcon(
+                            icon,
+                            color: AppTheme.emeraldPositive,
+                            size: 17,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -112,25 +106,27 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                               categoryName,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15,
+                                fontSize: 14,
+                                color: AppTheme.deepInk,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               currencyFormatter.format(amount),
-                              style: TextStyle(
-                                fontSize: 13,
+                              style: const TextStyle(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.grey[600],
+                                color: AppTheme.slateText,
+                                fontFeatures: AppTheme.tabularFigures,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(
+                      const Icon(
                         Icons.chevron_right_rounded,
-                        color: Colors.grey[400],
-                        size: 22,
+                        color: AppTheme.mutedText,
+                        size: 20,
                       ),
                     ],
                   ),
@@ -139,8 +135,8 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     child: LinearProgressIndicator(
                       value: percent,
-                      backgroundColor: Colors.grey[100],
-                      color: color,
+                      backgroundColor: AppTheme.trackNeutral,
+                      color: AppTheme.emeraldPositive,
                       minHeight: 7,
                     ),
                   ),
@@ -149,7 +145,11 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       '${(percent * 100).toStringAsFixed(1)}% dari total pemasukan',
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.mutedText,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ),
                 ],

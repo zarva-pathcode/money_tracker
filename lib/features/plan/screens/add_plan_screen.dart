@@ -8,6 +8,9 @@ import 'package:provider/provider.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 import 'package:money_tracker/features/transaction/widgets/modern_input_field.dart';
@@ -35,18 +38,18 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   bool _showCustomKeyboard = false;
   NumericInputController? _activeNumeric;
 
-  Color _selectedColor = Colors.blue;
+  Color _selectedColor = AppTheme.electricCobalt;
   FaIconData _selectedIcon = FontAwesomeIcons.house;
 
   final List<Color> _colorOptions = [
-    Colors.blue,
-    Colors.red,
-    Colors.green,
-    Colors.orange,
-    Colors.purple,
-    Colors.teal,
-    Colors.pink,
-    Colors.indigo,
+    AppTheme.electricCobalt,
+    AppTheme.redDanger,
+    AppTheme.emeraldPositive,
+    AppTheme.amberWarning,
+    const Color(0xFF7C3AED),
+    AppTheme.skyAccent,
+    const Color(0xFFEC4899),
+    AppTheme.deepInk,
   ];
 
   final List<FaIconData> _iconOptions = Constants.planIcons;
@@ -244,212 +247,225 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          widget.planToEdit != null ? 'Edit Target' : 'Target Baru',
-          style: const TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        actions: [
-          TextButton(
-            onPressed: _savePlan,
-            child: const Text(
-              "Simpan",
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Icon Selector
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _selectedColor.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
+      backgroundColor: AppTheme.scaffoldBg,
+      body: PastelMeshBackground(
+        child: Column(
+          children: [
+            AppBar(
+              title: Text(
+                widget.planToEdit != null ? 'Edit Target' : 'Target Baru',
+                style: const TextStyle(
+                  color: AppTheme.deepInk,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              iconTheme: const IconThemeData(color: AppTheme.deepInk),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: TextButton(
+                    onPressed: _savePlan,
+                    child: const Text(
+                      'Simpan',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.electricCobalt,
                       ),
-                      child: Center(
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Icon Selector
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: _selectedColor.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
                         child: FaIcon(
                           _selectedIcon,
-                          size: 48,
+                          size: 44,
                           color: _selectedColor,
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 24),
 
-                  // Form Fields
-                  ModernInputField(
-                    controller: _titleController,
-                    focusNode: _titleFocusNode,
-                    hintText: 'Untuk apa tabungan ini?',
-                    icon: Icons.edit,
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) {
-                      FocusScope.of(
-                        context,
-                      ).requestFocus(_targetAmountFocusNode);
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  ModernInputField(
-                    controller: _targetAmountController,
-                    focusNode: _targetAmountFocusNode,
-                    hintText: 'Berapa target nominalnya?',
-                    icon: Icons.flag,
-                    prefixText: "Rp ",
-                    readOnly: true,
-                    onTap: () {
-                      setState(() {
-                        _showCustomKeyboard = true;
-                        _activeNumeric = _targetNumeric;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  if (widget.planToEdit == null) ...[
+                    // Form Fields
                     ModernInputField(
-                      controller: _initialAmountController,
-                      focusNode: _initialAmountFocusNode,
-                      hintText: 'Uang terkumpul (Opsional)',
-                      icon: Icons.account_balance_wallet,
-                      prefixText: "Rp ",
+                      controller: _titleController,
+                      focusNode: _titleFocusNode,
+                      hintText: 'Untuk apa tabungan ini?',
+                      icon: Icons.edit,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) {
+                        FocusScope.of(
+                          context,
+                        ).requestFocus(_targetAmountFocusNode);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+
+                    ModernInputField(
+                      controller: _targetAmountController,
+                      focusNode: _targetAmountFocusNode,
+                      hintText: 'Berapa target nominalnya?',
+                      icon: Icons.flag,
+                      prefixText: 'Rp ',
                       readOnly: true,
                       onTap: () {
                         setState(() {
                           _showCustomKeyboard = true;
-                          _activeNumeric = _initialNumeric;
+                          _activeNumeric = _targetNumeric;
                         });
                       },
                     ),
-                    const SizedBox(height: 32),
-                  ],
+                    const SizedBox(height: 14),
 
-                  // Color Picker
-                  const Text(
-                    'Pilih Warna',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children:
-                        _colorOptions.map((color) {
+                    if (widget.planToEdit == null) ...[
+                      ModernInputField(
+                        controller: _initialAmountController,
+                        focusNode: _initialAmountFocusNode,
+                        hintText: 'Uang terkumpul (Opsional)',
+                        icon: Icons.account_balance_wallet,
+                        prefixText: 'Rp ',
+                        readOnly: true,
+                        onTap: () {
+                          setState(() {
+                            _showCustomKeyboard = true;
+                            _activeNumeric = _initialNumeric;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
+                    // Color Picker
+                    const Text(
+                      'Pilih Warna',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: AppTheme.deepInk,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GlassCard(
+                      padding: const EdgeInsets.all(16),
+                      borderRadius: 20,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: _colorOptions.map((color) {
                           final isSelected = _selectedColor == color;
                           return GestureDetector(
                             onTap: () => setState(() => _selectedColor = color),
                             child: Container(
-                              width: 40,
-                              height: 40,
+                              width: 38,
+                              height: 38,
                               decoration: BoxDecoration(
                                 color: color,
                                 shape: BoxShape.circle,
-                                border:
-                                    isSelected
-                                        ? Border.all(
-                                          color: Colors.black87,
-                                          width: 3,
-                                        )
-                                        : null,
+                                border: isSelected
+                                    ? Border.all(
+                                        color: AppTheme.deepInk,
+                                        width: 3,
+                                      )
+                                    : null,
                               ),
                             ),
                           );
                         }).toList(),
-                  ),
-                  const SizedBox(height: 32),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
 
-                  // Icon Picker
-                  const Text(
-                    'Pilih Ikon',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 16,
-                    children:
-                        _iconOptions.map((icon) {
+                    // Icon Picker
+                    const Text(
+                      'Pilih Ikon',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: AppTheme.deepInk,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GlassCard(
+                      padding: const EdgeInsets.all(14),
+                      borderRadius: 20,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: _iconOptions.map((icon) {
                           final isSelected = _selectedIcon == icon;
                           return GestureDetector(
                             onTap: () => setState(() => _selectedIcon = icon),
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color:
-                                    isSelected
-                                        ? _selectedColor.withValues(alpha: 0.2)
-                                        : Colors.grey[100],
-                                borderRadius: BorderRadius.circular(12),
-                                border:
-                                    isSelected
-                                        ? Border.all(
-                                          color: _selectedColor,
-                                          width: 2,
-                                        )
-                                        : Border.all(
-                                          color: Colors.transparent,
-                                          width: 2,
-                                        ),
+                                color: isSelected
+                                    ? _selectedColor.withValues(alpha: 0.16)
+                                    : AppTheme.scaffoldBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? _selectedColor
+                                      : AppTheme.trackNeutral,
+                                  width: isSelected ? 2 : 1,
+                                ),
                               ),
                               child: FaIcon(
                                 icon,
-                                color:
-                                    isSelected
-                                        ? _selectedColor
-                                        : Colors.grey[600],
-                                size: 28,
+                                color: isSelected
+                                    ? _selectedColor
+                                    : AppTheme.slateText,
+                                size: 24,
                               ),
                             ),
                           );
                         }).toList(),
-                  ),
+                      ),
+                    ),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            ),
+
+            // Numeric Keyboard Area
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+              height: _showCustomKeyboard ? 300 : 0,
+              child: Wrap(
+                children: [
+                  if (_showCustomKeyboard)
+                    SizedBox(
+                      height: 300,
+                      child: NumericKeyboard(
+                        onKeyPressed: _onKeyPressed,
+                        onBackspace: _onBackspace,
+                        onSubmit: _handleKeyboardSubmit,
+                        onCursorLeft: _cursorLeft,
+                        onCursorRight: _cursorRight,
+                      ),
+                    ),
                 ],
               ),
             ),
-          ),
-
-          // Numeric Keyboard Area
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            height: _showCustomKeyboard ? 300 : 0,
-            child: Wrap(
-              children: [
-                if (_showCustomKeyboard)
-                  SizedBox(
-                    height: 300,
-                    child: NumericKeyboard(
-                      onKeyPressed: _onKeyPressed,
-                      onBackspace: _onBackspace,
-                      onSubmit: _handleKeyboardSubmit,
-                      onCursorLeft: _cursorLeft,
-                      onCursorRight: _cursorRight,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

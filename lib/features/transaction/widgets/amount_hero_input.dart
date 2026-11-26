@@ -35,15 +35,43 @@ class AmountHeroInput extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text(
+            'Nominal',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.mutedText,
+            ),
+          ),
+          const SizedBox(height: 4),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                isExpense ? 'Nominal Pengeluaran' : 'Nominal Pemasukan',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.mutedText,
+              Expanded(
+                child: GestureDetector(
+                  onTap: onTapAmount,
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: controller,
+                    builder: (context, value, _) {
+                      final text = value.text.isEmpty ? '0' : value.text;
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Rp $text',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            color: amountColor,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               ValueListenableBuilder<TextEditingValue>(
@@ -52,45 +80,29 @@ class AmountHeroInput extends StatelessWidget {
                   final hasValue =
                       Formatters.parseFormattedNumber(value.text) > 0;
                   if (!hasValue) return const SizedBox.shrink();
-                  return InkWell(
-                    onTap: onClear,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: const BoxDecoration(
-                        color: AppTheme.scaffoldBg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 14,
-                        color: AppTheme.slateText,
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: InkWell(
+                      onTap: onClear,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.scaffoldBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: AppTheme.slateText,
+                        ),
                       ),
                     ),
                   );
                 },
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: onTapAmount,
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) {
-                final text = value.text.isEmpty ? '0' : value.text;
-                return Text(
-                  'Rp $text',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                    color: amountColor,
-                    fontFeatures: AppTheme.tabularFigures,
-                  ),
-                );
-              },
-            ),
           ),
           const SizedBox(height: 14),
           Row(

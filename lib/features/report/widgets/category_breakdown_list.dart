@@ -3,6 +3,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import '../widgets/category_detail_bottom_sheet.dart';
 
@@ -19,31 +21,29 @@ class EmptyCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    return GlassCard(
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              shape: BoxShape.circle,
+      borderRadius: 22,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: AppTheme.scaffoldBg,
+                shape: BoxShape.circle,
+              ),
+              child: FaIcon(icon, size: 24, color: AppTheme.mutedText),
             ),
-            child: FaIcon(icon, size: 24, color: Colors.grey[400]),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: TextStyle(fontSize: 13, color: Colors.grey[500]),
-            textAlign: TextAlign.center,
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: const TextStyle(fontSize: 13, color: AppTheme.mutedText),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -114,16 +114,16 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
 
             if (progress >= 1.0) {
               progress = 1.0;
-              progressColor = Colors.red;
+              progressColor = AppTheme.redDanger;
             } else if (progress >= 0.8) {
-              progressColor = Colors.orange;
+              progressColor = AppTheme.amberWarning;
             } else {
-              progressColor = Colors.green;
+              progressColor = AppTheme.emeraldPositive;
             }
           } else {
             progress = grandTotal == 0 ? 0 : spentAmount / grandTotal;
             label = currencyFormatter.format(spentAmount);
-            progressColor = Theme.of(context).primaryColor;
+            progressColor = AppTheme.electricCobalt;
           }
 
           final style = Constants.getCategoryStyle(categoryName);
@@ -157,34 +157,23 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                 budgetLimit: budget?.limitAmount,
               );
             },
-            child: Container(
+            child: GlassCard(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade100),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+              borderRadius: 22,
               child: Column(
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(15),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Center(
-                          child: FaIcon(icon, color: color, size: 19),
+                          child: FaIcon(icon, color: color, size: 17),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -196,25 +185,27 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                               categoryName,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15,
+                                fontSize: 14,
+                                color: AppTheme.deepInk,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               label,
-                              style: TextStyle(
-                                fontSize: 13,
+                              style: const TextStyle(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.grey[600],
+                                color: AppTheme.slateText,
+                                fontFeatures: AppTheme.tabularFigures,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(
+                      const Icon(
                         Icons.chevron_right_rounded,
-                        color: Colors.grey[400],
-                        size: 22,
+                        color: AppTheme.mutedText,
+                        size: 20,
                       ),
                     ],
                   ),
@@ -223,8 +214,8 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: Colors.grey[100],
-                      color: budget != null ? progressColor : color,
+                      backgroundColor: AppTheme.trackNeutral,
+                      color: budget != null ? progressColor : AppTheme.electricCobalt,
                       minHeight: 7,
                     ),
                   ),
@@ -233,7 +224,11 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       percentCaption,
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.mutedText,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ),
                 ],

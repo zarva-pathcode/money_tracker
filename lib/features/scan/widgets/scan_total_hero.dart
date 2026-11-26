@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import '../widgets/scan_confidence_badge.dart';
 
 /// Kartu hero total belanja: nominal besar (editable inline) +
@@ -58,34 +60,21 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
-    final primary = Theme.of(context).primaryColor;
 
-    return Container(
-      width: double.infinity,
+    return GlassCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.07),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+      borderRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "Total Belanja",
+              const Text(
+                'Total Belanja',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[500],
+                  color: AppTheme.slateText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -105,11 +94,12 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                   child: TextField(
                     controller: _amountController,
                     autofocus: true,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 30,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
-                      color: primary,
+                      color: AppTheme.electricCobalt,
+                      fontFeatures: AppTheme.tabularFigures,
                     ),
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
@@ -124,30 +114,37 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: Colors.green[50],
+                    decoration: const BoxDecoration(
+                      color: AppTheme.emeraldTint,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
+                    child: const Icon(
                       Icons.check_rounded,
-                      color: Colors.green[700],
+                      color: AppTheme.emeraldPositive,
                       size: 20,
                     ),
                   ),
                 ),
               ] else ...[
                 Expanded(
-                  child: Text(
-                    widget.detectedTotal != null
-                        ? currency.format(widget.detectedTotal)
-                        : "Rp 0",
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                      color: widget.detectedTotal != null
-                          ? Colors.black87
-                          : Colors.red[600],
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      widget.detectedTotal != null
+                          ? currency.format(widget.detectedTotal)
+                          : 'Rp 0',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: widget.detectedTotal != null
+                            ? AppTheme.deepInk
+                            : AppTheme.redDanger,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ),
                 ),
@@ -157,13 +154,13 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
                       padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
+                      decoration: const BoxDecoration(
+                        color: AppTheme.scaffoldBg,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.edit_rounded,
-                        color: Colors.grey[600],
+                        color: AppTheme.slateText,
                         size: 16,
                       ),
                     ),
@@ -180,27 +177,27 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                 vertical: 9,
               ),
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: AppTheme.scaffoldBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: AppTheme.trackNeutral),
               ),
               child: Row(
                 children: [
-                  FaIcon(
+                  const FaIcon(
                     FontAwesomeIcons.store,
                     size: 14,
-                    color: Colors.grey[600],
+                    color: AppTheme.slateText,
                   ),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Toko terdeteksi',
                           style: TextStyle(
                             fontSize: 10,
-                            color: Colors.grey[500],
+                            color: AppTheme.mutedText,
                           ),
                         ),
                         Text(
@@ -208,7 +205,7 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Colors.black87,
+                            color: AppTheme.deepInk,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -222,15 +219,15 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.green[50],
+                      color: AppTheme.emeraldTint,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
+                    child: const Text(
                       'Jadi catatan',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: Colors.green[700],
+                        color: AppTheme.emeraldPositive,
                       ),
                     ),
                   ),

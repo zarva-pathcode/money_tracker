@@ -44,42 +44,48 @@ class ExpenseChart extends StatelessWidget {
               pointColorMapper: (ChartData data, int idx) =>
                   AppTheme.chartPalette[idx % AppTheme.chartPalette.length],
               radius: '100%',
-              innerRadius: '62%',
+              innerRadius: '60%',
               startAngle: 0,
               endAngle: 360,
               strokeColor: AppTheme.white,
-              strokeWidth: 2.5,
-              cornerStyle: CornerStyle.bothCurve,
-              explode: true,
-              explodeIndex: 0,
-              explodeOffset: '4%',
+              strokeWidth: 3.5,
+              cornerStyle: CornerStyle.bothFlat,
+              explode: false,
               dataLabelSettings: const DataLabelSettings(isVisible: false),
             ),
           ],
         ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Total',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppTheme.mutedText,
-                fontWeight: FontWeight.w600,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Total',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppTheme.mutedText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _formatCompactCurrency(totalAmount),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.deepInk,
-                letterSpacing: -0.4,
-                fontFeatures: AppTheme.tabularFigures,
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _formatCompactCurrency(totalAmount),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.deepInk,
+                    letterSpacing: -0.4,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -109,11 +115,10 @@ class ExpenseChart extends StatelessWidget {
   }
 
   String _formatCompactCurrency(double amount) {
-    final formatter = NumberFormat.compactCurrency(
+    return NumberFormat.compactCurrency(
       locale: 'id_ID',
       symbol: '',
-      decimalDigits: 1,
-    );
-    return 'Rp ${formatter.format(amount)}';
+      decimalDigits: 2,
+    ).format(amount);
   }
 }

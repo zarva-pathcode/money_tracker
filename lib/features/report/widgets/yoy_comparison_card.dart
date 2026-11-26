@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 
 /// Kartu pertumbuhan tahunan (YoY): badge tren pengeluaran vs pemasukan.
 ///
@@ -17,20 +19,9 @@ class YoyComparisonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -42,7 +33,7 @@ class YoyComparisonCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: Colors.black87,
+                  color: AppTheme.deepInk,
                 ),
               ),
               Container(
@@ -51,15 +42,16 @@ class YoyComparisonCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
+                  color: AppTheme.scaffoldBg,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   'vs $compareYear',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Colors.grey[600],
+                    color: AppTheme.slateText,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ),
@@ -76,7 +68,7 @@ class YoyComparisonCard extends StatelessWidget {
                   invertMeaning: true,
                 ),
               ),
-              Container(width: 1, height: 52, color: Colors.grey[200]),
+              Container(width: 1, height: 52, color: AppTheme.trackNeutral),
               Expanded(
                 child: _ChangeBadge(
                   'Pemasukan',
@@ -112,19 +104,17 @@ class _ChangeBadge extends StatelessWidget {
     // Untuk pengeluaran: naik = merah (buruk). Untuk pemasukan sebaliknya.
     final isGood = invertMeaning ? isDown : isUp;
     final isBad = invertMeaning ? isUp : isDown;
-    final trendColor =
-        isGood
-            ? Colors.green.shade700
-            : (isBad ? Colors.red.shade700 : Colors.grey.shade500);
-    final trendBg =
-        isGood
-            ? Colors.green.shade50
-            : (isBad ? Colors.red.shade50 : Colors.grey.shade100);
+    final trendColor = isGood
+        ? AppTheme.emeraldPositive
+        : (isBad ? AppTheme.redDanger : AppTheme.mutedText);
+    final trendBg = isGood
+        ? AppTheme.emeraldTint
+        : (isBad ? AppTheme.redTint : AppTheme.scaffoldBg);
     return Column(
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+          style: const TextStyle(fontSize: 11, color: AppTheme.slateText),
         ),
         const SizedBox(height: 6),
         Container(

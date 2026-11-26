@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import '../screens/monthly_report_detail_screen.dart';
 import 'package:money_tracker/utils/constants.dart';
 
@@ -33,8 +35,12 @@ class MonthlyCashflowList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "Riwayat Bulanan",
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+          'Riwayat Bulanan',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.deepInk,
+          ),
         ),
         const SizedBox(height: 12),
         ListView.builder(
@@ -58,26 +64,17 @@ class MonthlyCashflowList extends StatelessWidget {
             }
 
             final isSurplusMonth = saving >= 0;
-            final statusColor =
-                isSurplusMonth ? Colors.teal.shade700 : Colors.orange.shade800;
+            final statusColor = isSurplusMonth
+                ? AppTheme.emeraldPositive
+                : AppTheme.redDanger;
             final statusBg =
-                isSurplusMonth ? Colors.teal.shade50 : Colors.orange.shade50;
-            return Container(
+                isSurplusMonth ? AppTheme.emeraldTint : AppTheme.redTint;
+            return GlassCard(
               margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade100),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+              padding: EdgeInsets.zero,
+              borderRadius: 22,
               child: InkWell(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
                 onTap: () {
                   final monthExpenses = allExpenses
                       .where((e) =>
@@ -101,17 +98,15 @@ class MonthlyCashflowList extends StatelessWidget {
                             width: 52,
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .primaryColor
-                                  .withValues(alpha: 0.1),
+                              color: AppTheme.cobaltTint,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               Constants.months[month - 1].substring(0, 3).toUpperCase(),
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: Theme.of(context).primaryColor,
+                                color: AppTheme.electricCobalt,
                                 fontSize: 13,
                               ),
                             ),
@@ -123,21 +118,31 @@ class MonthlyCashflowList extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      'Out: ${compactFormat.format(expense)}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
-                                        color: Colors.red[700],
+                                    Flexible(
+                                      child: Text(
+                                        'Out: ${compactFormat.format(expense)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          color: AppTheme.deepInk,
+                                          fontFeatures: AppTheme.tabularFigures,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      'In: ${compactFormat.format(income)}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
-                                        color: Colors.green[700],
+                                    Flexible(
+                                      child: Text(
+                                        'In: ${compactFormat.format(income)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          color: AppTheme.emeraldPositive,
+                                          fontFeatures: AppTheme.tabularFigures,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ],
@@ -173,6 +178,7 @@ class MonthlyCashflowList extends StatelessWidget {
                                               fontSize: 11,
                                               color: statusColor,
                                               fontWeight: FontWeight.w700,
+                                              fontFeatures: AppTheme.tabularFigures,
                                             ),
                                           ),
                                         ],
@@ -188,10 +194,10 @@ class MonthlyCashflowList extends StatelessWidget {
                                                 : Icons.remove_rounded),
                                         size: 14,
                                         color: isHigher
-                                            ? Colors.red[400]
+                                            ? AppTheme.redDanger
                                             : (isSaving
-                                                ? Colors.green[600]
-                                                : Colors.grey[400]),
+                                                ? AppTheme.emeraldPositive
+                                                : AppTheme.mutedText),
                                       ),
                                     ],
                                   ],
@@ -199,10 +205,10 @@ class MonthlyCashflowList extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Icon(
+                          const Icon(
                             Icons.chevron_right_rounded,
-                            color: Colors.grey[400],
-                            size: 22,
+                            color: AppTheme.mutedText,
+                            size: 20,
                           ),
                         ],
                       ),
