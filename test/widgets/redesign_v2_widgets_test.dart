@@ -836,5 +836,116 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            const SizedBox(
+              width: 200,
+              child: PacingProgressBar(
+                progress: 0.5,
+                pacingProgress: 0.4,
+                color: AppTheme.electricCobalt,
+                height: 8,
+              ),
+            ),
+          ),
+        );
+
+        final fillFinder = find.byKey(const ValueKey('pacing_progress_fill'));
+        expect(fillFinder, findsOneWidget);
+        expect(tester.getSize(fillFinder), const Size(100.0, 8.0));
+
+        // Progres sangat kecil (1%): lebar minimal sama dengan height (8px) agar tetap tampak
+        await tester.pumpWidget(
+          _wrap(
+            const SizedBox(
+              width: 200,
+              child: PacingProgressBar(
+                progress: 0.01,
+                pacingProgress: 0.4,
+                color: AppTheme.electricCobalt,
+                height: 8,
+              ),
+            ),
+          ),
+        );
+        expect(fillFinder, findsOneWidget);
+        expect(tester.getSize(fillFinder), const Size(8.0, 8.0));
+
+        // Progres 0 dan NaN: tidak merender fill bar
+        for (final invalid in [0.0, double.nan]) {
+          await tester.pumpWidget(
+            _wrap(
+              SizedBox(
+                width: 200,
+                child: PacingProgressBar(
+                  progress: invalid,
+                  pacingProgress: 0.4,
+                  color: AppTheme.electricCobalt,
+                  height: 8,
+                ),
+              ),
+            ),
+          );
+          expect(fillFinder, findsNothing);
+        }
+      },
+    );
+
+    testWidgets(
+      'Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0',
+      (tester) async {
+        final hive = FakeHiveService();
+        final now = DateTime.now();
+        await hive.addBudget(
+          BudgetItem(
+            id: 'b1',
+            category: 'Makanan',
+            limitAmount: 1000000,
+          ),
+        );
+        await hive.addExpense(
+          Expense(
+            id: 'e1',
+            title: 'Makan Siang',
+            amount: 25000,
+            date: now,
+            category: 'Makanan',
+            type: 'expense',
+          ),
+        );
+
+        final expenseProvider = ExpenseProvider(hiveService: hive);
+        final settingsProvider = SettingsProvider(hiveService: hive);
+        final budgetProvider = BudgetProvider(
+          hiveService: hive,
+          expenseProvider: expenseProvider,
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: expenseProvider),
+              ChangeNotifierProvider.value(value: settingsProvider),
+              ChangeNotifierProvider.value(value: budgetProvider),
+            ],
+            child: _wrap(const TodayBudgetCard()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(TodayBudgetCard));
+        await tester.pumpAndSettle();
+
+        final fillFinder = find.byKey(const ValueKey('pacing_progress_fill'));
+        // 1 di TodayBudgetCard (belakang sheet) + 1 di _BreakdownBottomSheet
+        expect(fillFinder, findsNWidgets(2));
+        expect(tester.getSize(fillFinder.last).width, greaterThan(0));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

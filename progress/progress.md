@@ -18,6 +18,51 @@
 
 - (none)
 
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
+
 ## Recently Completed (2026-11-26)
 
 - **Implementasi Sistem Floating Frosted Glass Bottom Sheet (Selaras FigCraft `03 · Key Flows & Sheets`)**:
@@ -273,6 +318,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Wiring main.dart**: `PlanProvider` menerima `SavingsService(hiveService: hs)`.
 - Verifikasi: `flutter test` 141 pass, `dart analyze` 0 error/0 warning (30 info pre-existing).
 
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
+
 ## Recently Completed (2026-11-26) — Fase 0 & Fase 1B (Integritas Uang, Tabungan & Overspend)
 
 - **Fase 0 — Sinkronisasi Aturan & Kebersihan Baseline**:
@@ -308,6 +398,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (22 info pre-existing); `flutter test` → **166 passed, 0 failed**.
 - **Next**: Fase 2 (Backup/Restore JSON/CSV & Reset Data Atomik).
 
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
+
 ## Recently Completed (2026-11-26) — Fase 2 (Backup/Restore JSON & CSV + Reset Data Atomik)
 
 - **Model & Storage Atomik**:
@@ -334,6 +469,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
      Bukti: `test/services/import_export_service_test.dart` (8 test termasuk 10.000 baris & `BudgetItem` clamp).
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (20 info pre-existing); `flutter test` → **179 passed, 0 failed**.
 - **Next**: Fase 3 (Anggaran, Periode & Konsistensi Laporan).
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Fase 3 (Anggaran, Periode & Konsistensi Laporan)
 
@@ -362,6 +542,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
      Bukti: `test/providers/analysis_and_pdf_consistency_test.dart` (4 test) & `test/utils/period_helper_test.dart` (+4 test baru).
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (18 info pre-existing); `flutter test` → **194 passed, 0 failed**.
 - **Next**: Fase 4 (Platform Android Widget, Performa `SubscriptionService`, `OcrService`, `SpeechService`, `NotificationService`, & Cleanup).
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Fase 4 (Platform, Performa & Cleanup)
 
@@ -393,6 +618,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Status Roadmap**: Seluruh fase audit & chaos engineering (Fase 0, 1B, 2, 3, 4) selesai 100%.
 
 
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
+
 ## Recently Completed (2026-11-26) — Redesain UI di FigCraft (`money-tracker.figcraft`)
 
 - **File Desain Baru**: `D:\Zarva\design\figcraft\projects\money-tracker.figcraft` (`Adulaga.figcraft` tidak disentuh).
@@ -411,6 +681,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
   - Memperkaya visualisasi grafik & memangkas teks: `03 Statistik Bulanan` (Spline Area + tooltip, Thick Donut + mini-bars, Wealth Split Bar), layar baru `03B Statistik Tahunan` (Dual Rounded Bar 6 bulan + Dark Ink Savings Sparkline), `04 Rencana Anggaran` (Semi-Circular Arc Gauge 180° + pacing markers), `05 Target Impian` (Dark Hero Composition Bar + Radial Progress Rings), `06 Pengaturan` (ikon squircle di setiap baris), plus penyelarasan `01 Design System` & `03 Key Flows`.
   - Seluruh PNG `scale: 2` di `D:\Zarva\design\figcraft\exports\` telah diinspeksi visual dan diperbaiki alignment micro-icon FAB.
 
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Implementasi Redesain UI v2 Flutter (`60 · 30 · 10` Electric Cobalt)
 
@@ -438,6 +753,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (16 info pre-existing); `flutter test` → **206 passed, 0 failed** (201 eksisting + 5 test baru di `test/widgets/redesign_v2_widgets_test.dart`).
 - **Next**: Review hasil visual di emulator/device; jika siap, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Penyelarasan Parity FigCraft v2 & Responsivitas Nominal Beranda
 
@@ -467,6 +827,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (14 info pre-existing); `flutter test --reporter=compact` → **209 passed, 0 failed**.
 - **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Audit Desain Menyeluruh & Penyelarasan Penuh FigCraft v2
 
@@ -500,6 +905,51 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (13 info pre-existing); `flutter test --reporter=compact` → **211 passed, 0 failed**.
 - **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-27)
+
+- **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
+  - `lib/shared/widgets/data_viz_widgets.dart`: Ganti `FractionallySizedBox` (yang menyusut menjadi `width: 0.0` di dalam *loose constraints* `Stack` karena `Container` tidak memiliki ukuran/child eksplisit) menjadi `Container` dengan `width` eksplisit proporsional `math.min(width, math.max(height, width * safeProgress))`, serta tambah parameter opsional `trackColor`.
+  - `lib/features/home/widgets/today_budget_card.dart`: Gunakan `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)` pada `PacingProgressBar` di `_BreakdownBottomSheet` agar track kontras di atas latar *frosted glass*.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 2 regression/chaos tests untuk lebar fill bar presisi (`0.5`, `0.01`, `0.0`, `NaN`) dan tampilan bar berwarna di `_BreakdownBottomSheet` saat `spentToday > 0`.
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **221/221 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan `PacingProgressBar`**:
+    1. Skenario: `PacingProgressBar` dirender pada `progress: 0.5` & `progress: 0.01` di dalam `Stack` (`LayoutBuilder`).
+       Titik gagal: `lib/shared/widgets/data_viz_widgets.dart:318-327` (`FractionallySizedBox` + `Container` kosong).
+       Perilaku lama: `Container` menyusut ke `width = 0.0` di bawah *loose constraints* `Stack`, sehingga warna bar progres tidak terlihat sama sekali.
+       Perbaikan: Hitung lebar eksplisit `math.min(width, math.max(height, width * safeProgress))` ketika `safeProgress > 0 && width > 0`, dan tetap skip render untuk `0.0`/`NaN`.
+       Bukti: `PacingProgressBar merender lebar fill berwarna secara presisi (bukan 0px) dan aman di nilai ekstrem` (lulus).
+    2. Skenario: Membuka Bottom Sheet Rincian Jatah Hari Ini saat ada pengeluaran hari ini (`spentToday > 0`).
+       Titik gagal: `lib/features/home/widgets/today_budget_card.dart:338` (`_BreakdownBottomSheet`).
+       Perilaku lama: Track pucat dan fill bar tidak tampak (`width = 0`).
+       Perbaikan: `PacingProgressBar` fill bar tampil proporsional + `trackColor: AppTheme.deepInk.withValues(alpha: 0.12)`.
+       Bukti: `Bottom sheet Rincian Jatah Hari Ini merender bar progres berwarna dengan lebar > 0 saat spentToday > 0` (lulus).
+
+- **Redesain Catat & Edit Transaksi (Selaras FigCraft `02 · Tambah Transaksi` + HugeIcons Tahap 2)**:
+  - **FigCraft**: Perbarui `02 · Tambah Transaksi` (`id: 1143`) — hapus segmented tab bar, tambah tombol switch 1-tap ringkas (`Pengeluaran ⇄`) di pojok kanan atas kartu `Nominal`, serta kartu toggle terpadu (`Bayar dari Tabungan` + `Langganan Rutin`) dengan micro-badge `28×28` dan *inset divider* (`D:\Zarva\design\figcraft\exports\money-tracker-02-add.png`).
+  - `lib/features/transaction/widgets/amount_hero_input.dart`: Tambah tombol switch 1-tap opsional `onToggleType` (kapsul `Pengeluaran`/`Pemasukan` + `strokeRoundedArrowDataTransferHorizontal`), padatkan padding & pill cepat, ganti ikon clear ke `strokeRoundedCancel01`, serta tambah `Flexible` pada label `Nominal` & `FittedBox` pada pill cepat agar tahan `320px`.
+  - `lib/features/transaction/widgets/category_picker.dart`: Ubah dari grid 2 baris menjadi 1 baris *horizontal scroll* (`h=62`) dengan `HugeIcon(style.hugeIcon)` sehingga menghemat ruang vertikal ±`113px`.
+  - `lib/features/transaction/widgets/modern_input_field.dart`: Tambah dukungan `hugeIcon` & mode `compact` untuk input catatan ramping (`42px`).
+  - `lib/features/transaction/widgets/transaction_options_card.dart` [NEW]: Satukan `Bayar dari Tabungan` (lengkap dengan dropdown `Pilih Tabungan` saat aktif) dan `Langganan Rutin` ke 1 kartu kaca dengan micro-badge `28×28`, *inset hairline divider*, dan `_SlimToggleSwitch` (`38×22`).
+  - `lib/features/transaction/widgets/numeric_keyboard.dart`: Tambah `transparentContainer` + `padding` opsional serta migrasi ikon ke `HugeIcons` (`strokeRoundedDeletePutBack`, `strokeRoundedArrowLeft01/Right01`, `strokeRoundedKeyboard`).
+  - `lib/features/transaction/screens/add_expense_screen.dart` & `edit_expense_screen.dart`: Hapus `TransactionModeSegment` (`transaction_mode_segment.dart` dihapus), terapkan layout padat + `HugeIcons` (`strokeRoundedArrowLeft02`, `strokeRoundedPencilEdit01`, `strokeRoundedTick02`), tambah `_toggleTransactionType()`, dan perbaiki `addPostFrameCallback` di `AddExpenseScreen` agar memanggil `setState()` saat memuat `_plans`.
+  - `test/widgets/transaction_screen_test.dart` [NEW]: Tambah 3 chaos & widget tests (switch 1-tap + reset `Bayar dari Tabungan`, layar sempit `320×640` dengan nominal/goal panjang, serta simulasi kegagalan `FakeHiveService`).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **219/219 lulus (0 failed)**.
+  - **Chaos Note — Redesain Catat Transaksi**:
+    1. Skenario: `Bayar dari Tabungan` aktif lalu mode dibalik via tombol 1-tap `Pengeluaran ⇄` → `Pemasukan` → `Pengeluaran`.
+       Titik gagal: `add_expense_screen.dart:107-118` (`_plans` di-assign tanpa `setState()` di `addPostFrameCallback`) & `_toggleTransactionType()`.
+       Perilaku lama: `_plans` telat tampil di frame awal sebelum ada interaksi; risiko state `_payFromSavings` terbawa ke mode pemasukan.
+       Perbaikan: `setState()` eksplisit di `addPostFrameCallback` dan reset `_payFromSavings = false`, `_selectedGoal = null` saat flip mode.
+       Bukti: `Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan` (merah sebelum perbaikan `setState`, hijau sesudah).
+    2. Skenario: Layar sempit `320×640` dengan nominal `Rp 999.999.999.999` dan nama goal panjang `'Tabungan Dana Darurat Keluarga Jangka Panjang 2026'`.
+       Titik gagal: `amount_hero_input.dart` baris header (`Nominal` + pill `Pengeluaran ⇄`).
+       Perilaku lama: `RenderFlex overflowed by 13 pixels on the right` pada font metrik lebar/skala teks besar.
+       Perbaikan: Bungkus label `Nominal` dengan `Flexible(..., overflow: TextOverflow.ellipsis)` + `SizedBox(width: 8)`, `FittedBox` pada judul `AppBar` dan pill nominal cepat.
+       Bukti: `Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow` (merah 13px sebelum, hijau sesudah).
+    3. Skenario: Kegagalan penulisan Hive (`FakeHiveService.failAfterWrites = 0`) saat menekan `'Simpan Pengeluaran'`.
+       Titik gagal: `add_expense_screen.dart` `_saveExpense()`.
+       Perilaku aman: Exception tertangkap, tidak crash, muncul SnackBar `'Gagal menyimpan transaksi. Silakan coba lagi.'`.
+       Bukti: `Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash` (hijau).
 
 ## Recently Completed (2026-11-26) — Penyempurnaan Halaman Beranda (`Home`) & Jatah Hari Ini
 

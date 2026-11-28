@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/utils/formatters.dart';
@@ -15,7 +16,6 @@ import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import '../widgets/numeric_keyboard.dart';
 import '../widgets/modern_input_field.dart';
-import '../widgets/transaction_mode_segment.dart';
 import '../widgets/amount_hero_input.dart';
 import '../widgets/category_picker.dart';
 
@@ -104,6 +104,23 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     _saveExpense();
   }
 
+  /// Membalik mode transaksi antara Pengeluaran dan Pemasukan dengan 1 ketukan.
+  void _toggleTransactionType() {
+    setState(() {
+      _transactionType =
+          _transactionType == 'expense' ? 'income' : 'expense';
+      if (_transactionType == 'income') {
+        if (!Constants.incomeCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.incomeCategories.first;
+        }
+      } else {
+        if (!Constants.expenseCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.expenseCategories.first;
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -113,6 +130,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         child: Column(
           children: [
             AppBar(
+              toolbarHeight: 50,
               backgroundColor: Colors.transparent,
               elevation: 0,
               centerTitle: false,
@@ -130,21 +148,28 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: AppTheme.white),
                       ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: AppTheme.deepInk,
-                        size: 20,
+                      child: const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowLeft02,
+                          color: AppTheme.deepInk,
+                          size: 19,
+                          strokeWidth: 1.9,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              title: const Text(
-                'Edit Transaksi',
-                style: TextStyle(
-                  color: AppTheme.deepInk,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Edit Transaksi',
+                  style: TextStyle(
+                    color: AppTheme.deepInk,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               actions: [
@@ -180,60 +205,50 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8),
+                padding: const EdgeInsets.only(top: 6, bottom: 10),
                 physics: const BouncingScrollPhysics(),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      TransactionModeSegment(
-                        currentType: _transactionType,
-                        onTypeChanged: (type) {
-                          setState(() {
-                            _transactionType = type;
-                            if (_transactionType == 'income') {
-                              if (!Constants.incomeCategories.contains(_selectedCategory)) {
-                                _selectedCategory = Constants.incomeCategories.first;
-                              }
-                            } else {
-                              if (!Constants.expenseCategories.contains(_selectedCategory)) {
-                                _selectedCategory = Constants.expenseCategories.first;
-                              }
-                            }
-                          });
-                        },
+                      // Kartu hero nominal + switch mode 1-tap + pill cepat
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: AmountHeroInput(
+                          controller: _amountController,
+                          transactionType: _transactionType,
+                          onTapAmount: () {
+                            setState(() => _showCustomKeyboard = true);
+                            FocusScope.of(context).requestFocus(_amountFocusNode);
+                          },
+                          onClear: () => _amountController.clear(),
+                          onQuickAdd: _addQuickAmount,
+                          onToggleType: _toggleTransactionType,
+                        ),
                       ),
+
                       const SizedBox(height: 14),
-
-                      // Kartu hero nominal + pill cepat
-                      AmountHeroInput(
-                        controller: _amountController,
-                        transactionType: _transactionType,
-                        onTapAmount: () {
-                          setState(() => _showCustomKeyboard = true);
-                          FocusScope.of(context).requestFocus(_amountFocusNode);
-                        },
-                        onClear: () => _amountController.clear(),
-                        onQuickAdd: _addQuickAmount,
-                      ),
-
-                      const SizedBox(height: 16),
                       CategoryPicker(
                         selectedCategory: _selectedCategory,
                         transactionType: _transactionType,
-                        onCategoryChanged: (cat) => setState(() => _selectedCategory = cat),
+                        horizontalPadding: 20,
+                        onCategoryChanged: (cat) =>
+                            setState(() => _selectedCategory = cat),
                       ),
 
                       const SizedBox(height: 14),
-                      ModernInputField(
-                        controller: _titleController,
-                        focusNode: _titleFocusNode,
-                        hintText: "Tambah catatan (mis. Belanja mingguan)...",
-                        icon: Icons.edit_note_rounded,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: _onTitleSubmitted,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: ModernInputField(
+                          controller: _titleController,
+                          focusNode: _titleFocusNode,
+                          hintText: 'Tambah catatan...',
+                          hugeIcon: HugeIcons.strokeRoundedPencilEdit01,
+                          compact: true,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: _onTitleSubmitted,
+                        ),
                       ),
-                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
@@ -243,10 +258,12 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             // Custom Keyboard (di atas CTA utama)
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              height: _showCustomKeyboard ? 236 : 0,
+              height: _showCustomKeyboard ? 224 : 0,
               child: _showCustomKeyboard
                   ? NumericKeyboard(
                       showToolbar: false,
+                      transparentContainer: true,
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
                       onKeyPressed: _handleKeyPress,
                       onBackspace: _handleBackspace,
                       onSubmit: _handleKeyboardSubmit,
@@ -259,27 +276,44 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
                 20,
-                8,
+                12,
                 20,
                 12 + MediaQuery.of(context).padding.bottom,
               ),
               color: Colors.transparent,
               child: SizedBox(
                 height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () => _saveExpense(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.electricCobalt,
-                    foregroundColor: AppTheme.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26),
-                    ),
-                    elevation: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.electricCobalt.withValues(alpha: 0.25),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  icon: const Icon(Icons.check_rounded, size: 20),
-                  label: const Text(
-                    "Update Transaksi",
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  child: ElevatedButton.icon(
+                    onPressed: () => _saveExpense(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.electricCobalt,
+                      foregroundColor: AppTheme.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      elevation: 0,
+                    ),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedTick02,
+                      color: AppTheme.white,
+                      size: 18,
+                      strokeWidth: 2.2,
+                    ),
+                    label: const Text(
+                      'Update Transaksi',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
               ),

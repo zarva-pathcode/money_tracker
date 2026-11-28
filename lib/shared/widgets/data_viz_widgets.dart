@@ -276,6 +276,7 @@ class PacingProgressBar extends StatelessWidget {
   final double progress;
   final double? pacingProgress;
   final Color color;
+  final Color trackColor;
   final double height;
 
   const PacingProgressBar({
@@ -283,6 +284,7 @@ class PacingProgressBar extends StatelessWidget {
     required this.progress,
     this.pacingProgress,
     required this.color,
+    this.trackColor = AppTheme.trackNeutral,
     this.height = 8,
   });
 
@@ -311,20 +313,20 @@ class PacingProgressBar extends StatelessWidget {
                 height: height,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: AppTheme.trackNeutral,
+                  color: trackColor,
                   borderRadius: BorderRadius.circular(height / 2),
                 ),
               ),
-              FractionallySizedBox(
-                widthFactor: safeProgress,
-                child: Container(
+              if (safeProgress > 0 && width > 0)
+                Container(
+                  key: const ValueKey('pacing_progress_fill'),
+                  width: math.min(width, math.max(height, width * safeProgress)),
                   height: height,
                   decoration: BoxDecoration(
                     color: color,
                     borderRadius: BorderRadius.circular(height / 2),
                   ),
                 ),
-              ),
               if (markerLeft != null && width > 8)
                 Positioned(
                   left: markerLeft,

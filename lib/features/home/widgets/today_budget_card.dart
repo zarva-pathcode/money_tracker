@@ -339,6 +339,7 @@ class _BreakdownBottomSheet extends StatelessWidget {
                     progress: progress,
                     pacingProgress: dayFraction,
                     color: statusColor,
+                    trackColor: AppTheme.deepInk.withValues(alpha: 0.12),
                     height: 8,
                   ),
                 ),

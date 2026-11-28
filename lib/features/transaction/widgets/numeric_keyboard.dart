@@ -1,5 +1,5 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Custom Glass Numpad (3x4 + bar kontrol) bergaya Soft Glassmorphism.
@@ -11,6 +11,8 @@ class NumericKeyboard extends StatelessWidget {
   final VoidCallback? onCursorRight;
   final bool showToolbar;
   final bool transparentBackground;
+  final bool transparentContainer;
+  final EdgeInsetsGeometry? padding;
 
   const NumericKeyboard({
     super.key,
@@ -21,13 +23,17 @@ class NumericKeyboard extends StatelessWidget {
     this.onCursorRight,
     this.showToolbar = true,
     this.transparentBackground = false,
+    this.transparentContainer = false,
+    this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: transparentBackground ? Colors.transparent : AppTheme.scaffoldBg,
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      color: (transparentBackground || transparentContainer)
+          ? Colors.transparent
+          : AppTheme.scaffoldBg,
+      padding: padding ?? const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: Column(
         children: [
           if (showToolbar) ...[
@@ -41,22 +47,23 @@ class NumericKeyboard extends StatelessWidget {
                     children: [
                       if (onCursorLeft != null)
                         _buildControlBtn(
-                          FontAwesomeIcons.chevronLeft,
+                          HugeIcons.strokeRoundedArrowLeft01,
                           onCursorLeft!,
                         ),
                       if (onCursorRight != null)
                         _buildControlBtn(
-                          FontAwesomeIcons.chevronRight,
+                          HugeIcons.strokeRoundedArrowRight01,
                           onCursorRight!,
                         ),
                     ],
                   ),
                   TextButton.icon(
                     onPressed: onSubmit,
-                    icon: const FaIcon(
-                      FontAwesomeIcons.keyboard,
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedKeyboard,
                       color: AppTheme.electricCobalt,
-                      size: 14,
+                      size: 15,
+                      strokeWidth: 1.8,
                     ),
                     label: const Text(
                       'Selesai',
@@ -135,23 +142,23 @@ class NumericKeyboard extends StatelessWidget {
       child: Material(
         color: transparentBackground
             ? Colors.transparent
-            : Colors.white.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(14),
+            : Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => onKeyPressed(label),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration: transparentBackground
                 ? null
                 : BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppTheme.white),
                   ),
             child: Center(
               child: Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.deepInk,
                   fontFeatures: AppTheme.tabularFigures,
@@ -167,21 +174,31 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildCustomBtn(String value, String displayLabel) {
     return Expanded(
       child: Material(
-        color: transparentBackground ? Colors.transparent : AppTheme.cobaltTint,
-        borderRadius: BorderRadius.circular(14),
+        color: transparentBackground
+            ? Colors.transparent
+            : Colors.white.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => onKeyPressed(value),
-          borderRadius: BorderRadius.circular(14),
-          child: Center(
-            child: Text(
-              displayLabel,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: transparentBackground
-                    ? AppTheme.slateText
-                    : AppTheme.electricCobalt,
-                fontFeatures: AppTheme.tabularFigures,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            decoration: transparentBackground
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.white),
+                  ),
+            child: Center(
+              child: Text(
+                displayLabel,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: transparentBackground
+                      ? AppTheme.slateText
+                      : AppTheme.slateText,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
               ),
             ),
           ),
@@ -195,17 +212,26 @@ class NumericKeyboard extends StatelessWidget {
       child: Material(
         color: transparentBackground
             ? Colors.transparent
-            : Colors.white.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(14),
+            : Colors.white.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onBackspace,
           onLongPress: onBackspace,
-          borderRadius: BorderRadius.circular(14),
-          child: const Center(
-            child: FaIcon(
-              FontAwesomeIcons.deleteLeft,
-              color: AppTheme.slateText,
-              size: 18,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            decoration: transparentBackground
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.white),
+                  ),
+            child: const Center(
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedDeletePutBack,
+                color: AppTheme.slateText,
+                size: 20,
+                strokeWidth: 1.8,
+              ),
             ),
           ),
         ),
@@ -213,10 +239,15 @@ class NumericKeyboard extends StatelessWidget {
     );
   }
 
-  Widget _buildControlBtn(FaIconData icon, VoidCallback onTap) {
+  Widget _buildControlBtn(List<List<dynamic>> icon, VoidCallback onTap) {
     return IconButton(
       onPressed: onTap,
-      icon: FaIcon(icon, size: 13, color: AppTheme.slateText),
+      icon: HugeIcon(
+        icon: icon,
+        size: 16,
+        strokeWidth: 1.8,
+        color: AppTheme.slateText,
+      ),
       splashRadius: 18,
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
     );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -18,9 +18,9 @@ import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/services/subscription_service.dart';
 import '../widgets/numeric_keyboard.dart';
 import '../widgets/modern_input_field.dart';
-import '../widgets/transaction_mode_segment.dart';
 import '../widgets/amount_hero_input.dart';
 import '../widgets/category_picker.dart';
+import '../widgets/transaction_options_card.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final String? preSelectedCategory;
@@ -105,14 +105,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _titleController.addListener(_onTitleChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       FocusScope.of(context).requestFocus(_amountFocusNode);
       final plans = Provider.of<PlanProvider>(context, listen: false).plans;
-      _plans = plans.where((p) => p.currentAmount > 0).toList();
-      // Cek subscription
-      final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
-      _isSubscription = SubscriptionService.isKnownSubscription(
-        _titleController.text, expenseProvider.subscriptions,
-      );
+      final expenseProvider =
+          Provider.of<ExpenseProvider>(context, listen: false);
+      setState(() {
+        _plans = plans.where((p) => p.currentAmount > 0).toList();
+        _isSubscription = SubscriptionService.isKnownSubscription(
+          _titleController.text,
+          expenseProvider.subscriptions,
+        );
+      });
     });
   }
 
@@ -154,6 +158,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _saveExpense();
   }
 
+  /// Membalik mode transaksi antara Pengeluaran dan Pemasukan dengan 1 ketukan.
+  void _toggleTransactionType() {
+    setState(() {
+      _transactionType =
+          _transactionType == 'expense' ? 'income' : 'expense';
+      _payFromSavings = false;
+      _selectedGoal = null;
+      if (_transactionType == 'income') {
+        if (!Constants.incomeCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.incomeCategories.first;
+        }
+      } else {
+        if (!Constants.expenseCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.expenseCategories.first;
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -163,6 +186,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         child: Column(
           children: [
             AppBar(
+              toolbarHeight: 50,
               backgroundColor: Colors.transparent,
               elevation: 0,
               centerTitle: false,
@@ -180,21 +204,28 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: AppTheme.white),
                       ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: AppTheme.deepInk,
-                        size: 20,
+                      child: const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowLeft02,
+                          color: AppTheme.deepInk,
+                          size: 19,
+                          strokeWidth: 1.9,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              title: const Text(
-                'Catat Transaksi',
-                style: TextStyle(
-                  color: AppTheme.deepInk,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Catat Transaksi',
+                  style: TextStyle(
+                    color: AppTheme.deepInk,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               actions: [
@@ -230,156 +261,77 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.only(top: 6, bottom: 10),
                 physics: const BouncingScrollPhysics(),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      TransactionModeSegment(
-                        currentType: _transactionType,
-                        onTypeChanged: (type) {
-                          setState(() {
-                            _transactionType = type;
-                            _payFromSavings = false;
-                            _selectedGoal = null;
-                            if (type == 'income') {
-                              if (!Constants.incomeCategories.contains(_selectedCategory)) {
-                                _selectedCategory = Constants.incomeCategories.first;
-                              }
-                            } else {
-                              if (!Constants.expenseCategories.contains(_selectedCategory)) {
-                                _selectedCategory = Constants.expenseCategories.first;
-                              }
-                            }
-                          });
-                        },
+                      // Kartu hero nominal + switch mode 1-tap + pill cepat
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: AmountHeroInput(
+                          controller: _amountController,
+                          transactionType: _transactionType,
+                          onTapAmount: () {
+                            setState(() => _showCustomKeyboard = true);
+                            FocusScope.of(context).requestFocus(_amountFocusNode);
+                          },
+                          onClear: () => _amountController.clear(),
+                          onQuickAdd: _addQuickAmount,
+                          onToggleType: _toggleTransactionType,
+                        ),
                       ),
+
                       const SizedBox(height: 14),
-
-                      // Kartu hero nominal + pill cepat
-                      AmountHeroInput(
-                        controller: _amountController,
-                        transactionType: _transactionType,
-                        onTapAmount: () {
-                          setState(() => _showCustomKeyboard = true);
-                          FocusScope.of(context).requestFocus(_amountFocusNode);
-                        },
-                        onClear: () => _amountController.clear(),
-                        onQuickAdd: _addQuickAmount,
-                      ),
-
-                      const SizedBox(height: 16),
                       CategoryPicker(
                         selectedCategory: _selectedCategory,
                         transactionType: _transactionType,
-                        onCategoryChanged: (cat) => setState(() => _selectedCategory = cat),
+                        horizontalPadding: 20,
+                        onCategoryChanged: (cat) =>
+                            setState(() => _selectedCategory = cat),
                       ),
 
                       const SizedBox(height: 14),
-                      // Note Input Modern
-                      ModernInputField(
-                        controller: _titleController,
-                        focusNode: _titleFocusNode,
-                        hintText: "Tambah catatan (mis. Belanja mingguan)...",
-                        icon: Icons.edit_note_rounded,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: _onTitleSubmitted,
-                      ),
-                      const SizedBox(height: 12),
-                      if (_transactionType == 'expense' && _plans.isNotEmpty)
-                        GlassCard(
-                          padding: EdgeInsets.zero,
-                          borderRadius: 20,
-                          child: Column(
-                            children: [
-                              Material(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(20),
-                                clipBehavior: Clip.antiAlias,
-                                child: SwitchListTile(
-                                  title: const Text(
-                                    'Bayar dari Tabungan',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      color: AppTheme.deepInk,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    'Kurangi saldo ${_selectedGoal != null ? _selectedGoal!.title : 'goal'}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.mutedText,
-                                    ),
-                                  ),
-                                  value: _payFromSavings,
-                                  onChanged: (val) => setState(() {
-                                    _payFromSavings = val;
-                                    if (val && _plans.isNotEmpty && _selectedGoal == null) {
-                                      _selectedGoal = _plans.first;
-                                    }
-                                  }),
-                                  activeThumbColor: AppTheme.white,
-                                  activeTrackColor: AppTheme.electricCobalt,
-                                  secondary: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.cobaltTint,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const FaIcon(
-                                      FontAwesomeIcons.piggyBank,
-                                      size: 16,
-                                      color: AppTheme.electricCobalt,
-                                    ),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                                  dense: true,
-                                ),
-                              ),
-                              if (_payFromSavings) ...[
-                                const Divider(height: 1, indent: 16, endIndent: 16),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                                  child: DropdownButtonFormField<PlanItem>(
-                                    value: _selectedGoal,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Pilih Tabungan',
-                                      border: OutlineInputBorder(),
-                                      contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 12,
-                                      ),
-                                    ),
-                                    isExpanded: true,
-                                    items: _plans.map((plan) {
-                                      return DropdownMenuItem(
-                                        value: plan,
-                                        child: Text(
-                                          '${plan.title} — ${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(plan.currentAmount)}',
-                                          style: const TextStyle(fontSize: 13),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      );
-                                    }).toList(),
-                                    onChanged: (plan) => setState(() {
-                                      _selectedGoal = plan;
-                                    }),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                      // Input catatan ringkas
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: ModernInputField(
+                          controller: _titleController,
+                          focusNode: _titleFocusNode,
+                          hintText: 'Tambah catatan...',
+                          hugeIcon: HugeIcons.strokeRoundedPencilEdit01,
+                          compact: true,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: _onTitleSubmitted,
                         ),
+                      ),
+
                       if (_transactionType == 'expense') ...[
                         const SizedBox(height: 10),
-                        _buildSubscriptionToggle(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: TransactionOptionsCard(
+                            plans: _plans,
+                            payFromSavings: _payFromSavings,
+                            selectedGoal: _selectedGoal,
+                            onPayFromSavingsChanged: (val) => setState(() {
+                              _payFromSavings = val;
+                              if (val &&
+                                  _plans.isNotEmpty &&
+                                  _selectedGoal == null) {
+                                _selectedGoal = _plans.first;
+                              }
+                            }),
+                            onGoalChanged: (plan) => setState(() {
+                              _selectedGoal = plan;
+                            }),
+                            isSubscription: _isSubscription,
+                            onSubscriptionChanged: (v) =>
+                                setState(() => _isSubscription = v),
+                          ),
+                        ),
                       ],
-                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
@@ -389,10 +341,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             // Custom Keyboard (di atas CTA utama)
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              height: _showCustomKeyboard ? 236 : 0,
+              height: _showCustomKeyboard ? 224 : 0,
               child: _showCustomKeyboard
                   ? NumericKeyboard(
                       showToolbar: false,
+                      transparentContainer: true,
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
                       onKeyPressed: _handleKeyPress,
                       onBackspace: _handleBackspace,
                       onSubmit: _handleKeyboardSubmit,
@@ -405,31 +359,48 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
                 20,
-                8,
+                12,
                 20,
                 12 + MediaQuery.of(context).padding.bottom,
               ),
               color: Colors.transparent,
               child: SizedBox(
                 height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () => _saveExpense(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.electricCobalt,
-                    foregroundColor: AppTheme.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26),
-                    ),
-                    elevation: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.electricCobalt.withValues(alpha: 0.25),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  icon: const Icon(Icons.check_rounded, size: 20),
-                  label: Text(
-                    _transactionType == 'expense'
-                        ? 'Simpan Pengeluaran'
-                        : 'Simpan Pemasukan',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _saveExpense(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.electricCobalt,
+                      foregroundColor: AppTheme.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      elevation: 0,
+                    ),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedTick02,
+                      color: AppTheme.white,
+                      size: 18,
+                      strokeWidth: 2.2,
+                    ),
+                    label: Text(
+                      _transactionType == 'expense'
+                          ? 'Simpan Pengeluaran'
+                          : 'Simpan Pemasukan',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -557,45 +528,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         );
       }
     }
-  }
-
-  Widget _buildSubscriptionToggle() {
-    return GlassCard(
-      padding: EdgeInsets.zero,
-      borderRadius: 20,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          title: const Text(
-            'Langganan Rutin',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: AppTheme.deepInk,
-            ),
-          ),
-          subtitle: const Text(
-            'Transaksi berulang setiap bulan',
-            style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
-          ),
-          value: _isSubscription,
-          onChanged: (v) => setState(() => _isSubscription = v),
-          activeThumbColor: AppTheme.white,
-          activeTrackColor: AppTheme.electricCobalt,
-          secondary: FaIcon(
-            FontAwesomeIcons.repeat,
-            size: 16,
-            color: _isSubscription
-                ? AppTheme.electricCobalt
-                : AppTheme.mutedText,
-          ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-          dense: true,
-        ),
-      ),
-    );
   }
 
   @override

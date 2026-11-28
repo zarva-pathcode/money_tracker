@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
+import 'package:money_tracker/features/transaction/widgets/transaction_options_card.dart';
+import 'package:money_tracker/models/plan_item.dart';
+import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../helpers/fake_hive_service.dart';
+
+Widget _buildTestApp({
+  required FakeHiveService hive,
+  required Widget home,
+}) {
+  final expenseProvider = ExpenseProvider(hiveService: hive);
+  final planProvider = PlanProvider(hiveService: hive);
+  final settingsProvider = SettingsProvider(hiveService: hive);
+
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: expenseProvider),
+      ChangeNotifierProvider.value(value: planProvider),
+      ChangeNotifierProvider.value(value: settingsProvider),
+    ],
+    child: MaterialApp(
+      theme: ThemeData(useMaterial3: true),
+      home: home,
+    ),
+  );
+}
+
+void _setViewport(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID', null);
+  });
+
+  group('Chaos Test — Catat Transaksi (1-Tap Switch, Options Card & Hive)', () {
+    testWidgets(
+      'Switch 1-tap membalik Pengeluaran <-> Pemasukan, sinkron kategori, dan mereset Bayar dari Tabungan',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final hive = FakeHiveService();
+        await hive.addPlan(
+          PlanItem(
+            id: 'goal-1',
+            title: 'Dana Darurat',
+            targetAmount: 1000000,
+            currentAmount: 500000,
+            colorValue: 0xFF2563FF,
+            iconCodePoint: 0xe3b2,
+            targetDate: DateTime(2027, 1, 1),
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            hive: hive,
+            home: const AddExpenseScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Aktifkan Bayar dari Tabungan
+        await tester.ensureVisible(find.text('Bayar dari Tabungan'));
+        await tester.tap(find.text('Bayar dari Tabungan'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DropdownButtonFormField<PlanItem>), findsOneWidget);
+
+        // Ketuk tombol switch 1-tap Pengeluaran -> Pemasukan
+        await tester.ensureVisible(find.text('Pengeluaran'));
+        await tester.tap(find.text('Pengeluaran'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pemasukan'), findsOneWidget);
+        expect(find.text('Simpan Pemasukan'), findsOneWidget);
+        expect(find.text('Gaji'), findsOneWidget);
+        expect(find.byType(TransactionOptionsCard), findsNothing);
+
+        // Ketuk kembali ke Pengeluaran: opsi Bayar dari Tabungan harus ter-reset
+        await tester.tap(find.text('Pemasukan'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pengeluaran'), findsOneWidget);
+        expect(find.byType(TransactionOptionsCard), findsOneWidget);
+        expect(find.byType(DropdownButtonFormField<PlanItem>), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Layar sempit 320x640 dengan nominal besar & nama goal panjang tidak overflow',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final hive = FakeHiveService();
+        await hive.addPlan(
+          PlanItem(
+            id: 'goal-long',
+            title: 'Tabungan Dana Darurat Keluarga Jangka Panjang 2026',
+            targetAmount: 50000000,
+            currentAmount: 12500000,
+            colorValue: 0xFF2563FF,
+            iconCodePoint: 0xe3b2,
+            targetDate: DateTime(2027, 12, 31),
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            hive: hive,
+            home: const AddExpenseScreen(
+              preFilledAmount: 999999999999,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Bayar dari Tabungan'));
+        await tester.tap(find.text('Bayar dari Tabungan'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Langganan Rutin'));
+        await tester.tap(find.text('Langganan Rutin'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('Rp 999.999.999.999', skipOffstage: false),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final hive = FakeHiveService();
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            hive: hive,
+            home: const AddExpenseScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Isi nominal via pill cepat +50rb
+        await tester.tap(find.text('+50rb'));
+        await tester.pump();
+
+        // Paksa kegagalan Hive tepat sebelum simpan
+        hive.failAfterWrites = 0;
+
+        await tester.tap(find.text('Simpan Pengeluaran'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('Gagal menyimpan transaksi. Silakan coba lagi.'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+}
