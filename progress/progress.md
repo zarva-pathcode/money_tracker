@@ -18,6 +18,48 @@
 
 - (none)
 
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
+
 ## Recently Completed (2026-11-27)
 
 - **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
@@ -318,6 +360,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Wiring main.dart**: `PlanProvider` menerima `SavingsService(hiveService: hs)`.
 - Verifikasi: `flutter test` 141 pass, `dart analyze` 0 error/0 warning (30 info pre-existing).
 
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
+
 ## Recently Completed (2026-11-27)
 
 - **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
@@ -398,6 +482,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (22 info pre-existing); `flutter test` → **166 passed, 0 failed**.
 - **Next**: Fase 2 (Backup/Restore JSON/CSV & Reset Data Atomik).
 
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
+
 ## Recently Completed (2026-11-27)
 
 - **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
@@ -469,6 +595,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
      Bukti: `test/services/import_export_service_test.dart` (8 test termasuk 10.000 baris & `BudgetItem` clamp).
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (20 info pre-existing); `flutter test` → **179 passed, 0 failed**.
 - **Next**: Fase 3 (Anggaran, Periode & Konsistensi Laporan).
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 
@@ -542,6 +710,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
      Bukti: `test/providers/analysis_and_pdf_consistency_test.dart` (4 test) & `test/utils/period_helper_test.dart` (+4 test baru).
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (18 info pre-existing); `flutter test` → **194 passed, 0 failed**.
 - **Next**: Fase 4 (Platform Android Widget, Performa `SubscriptionService`, `OcrService`, `SpeechService`, `NotificationService`, & Cleanup).
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 
@@ -618,6 +828,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Status Roadmap**: Seluruh fase audit & chaos engineering (Fase 0, 1B, 2, 3, 4) selesai 100%.
 
 
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
+
 ## Recently Completed (2026-11-27)
 
 - **Perbaikan Warna Bar Progres `PacingProgressBar` (Bottom Sheet Jatah Hari Ini & Kartu Jatah)**:
@@ -681,6 +933,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
   - Memperkaya visualisasi grafik & memangkas teks: `03 Statistik Bulanan` (Spline Area + tooltip, Thick Donut + mini-bars, Wealth Split Bar), layar baru `03B Statistik Tahunan` (Dual Rounded Bar 6 bulan + Dark Ink Savings Sparkline), `04 Rencana Anggaran` (Semi-Circular Arc Gauge 180° + pacing markers), `05 Target Impian` (Dark Hero Composition Bar + Radial Progress Rings), `06 Pengaturan` (ikon squircle di setiap baris), plus penyelarasan `01 Design System` & `03 Key Flows`.
   - Seluruh PNG `scale: 2` di `D:\Zarva\design\figcraft\exports\` telah diinspeksi visual dan diperbaiki alignment micro-icon FAB.
 
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 
@@ -753,6 +1047,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (16 info pre-existing); `flutter test` → **206 passed, 0 failed** (201 eksisting + 5 test baru di `test/widgets/redesign_v2_widgets_test.dart`).
 - **Next**: Review hasil visual di emulator/device; jika siap, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 
@@ -827,6 +1163,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (14 info pre-existing); `flutter test --reporter=compact` → **209 passed, 0 failed**.
 - **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 
@@ -905,6 +1283,48 @@ Chaos Note: rollback deposit (updatePlan gagal), rollback delete (deletePlan gag
 - **Verifikasi**: `dart analyze` → 0 error, 0 warning (13 info pre-existing); `flutter test --reporter=compact` → **211 passed, 0 failed**.
 - **Next**: Review hasil di emulator/device; jika sesuai, lakukan `git commit` dan `git push`.
 
+
+## Recently Completed (2026-11-28)
+
+- **Redesain Rincian Kategori Laporan Bulanan (Varian C — Subtle Depth Bar, Monokrom 60-30-10)**:
+  - **FigCraft**: Redesain `Rincian Kategori Card` (`id: 2162`) di `03 · Statistik — Bulanan` (`D:\Zarva\design\figcraft\projects\money-tracker.figcraft`) dengan 1 kartu kaca terpadu, ikon lingkaran putih monokrom (`#141824`), hierarki tipografi 3-tingkat (`15px Bold` nominal, `14px SemiBold` kategori, `11.5px` sub-label & persen), dan Subtle Depth Bar (`D:\Zarva\design\figcraft\exports\money-tracker-03-statistik-rincian.png`).
+  - `lib/features/report/widgets/category_breakdown_list.dart`: Tambah `formatCompactRupiah()` dan widget reusable `CategoryDepthRow` (`LayoutBuilder` + `Stack` depth bar proporsional, lingkaran ikon `HugeIcon` monokrom `#141824`, `FittedBox` nominal kanan, tap drill-down `CategoryDetailBottomSheet`). Ubah `ExpenseCategoryBreakdown` menjadi 1 `GlassCard` terpadu dengan aksen Cobalt (#1), Deep Ink (lainnya), dan Merah hanya saat `Over`; migrasi `EmptyCategoryCard` ke `HugeIcon` dan tambah guard `budget.limitAmount > 0` / `NaN`.
+  - `lib/features/report/widgets/income_category_breakdown.dart`: Selaraskan `IncomeCategoryBreakdown` ke 1 `GlassCard` terpadu menggunakan `CategoryDepthRow` dengan aksen emerald terkontrol dan `EmptyCategoryCard` `HugeIcon`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`ExpenseCategoryBreakdown` Varian C + state Over + drill-down di `320px`, nilai ekstrem `limitAmount = 0`/`grandTotal = 0`/`NaN` + empty state, dan `IncomeCategoryBreakdown` di `320px` + empty state).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **227/227 lulus (0 failed)**.
+  - **Chaos Note — Redesain Rincian Kategori (Varian C)**:
+    1. Skenario: `ExpenseCategoryBreakdown` menerima `budget.limitAmount = 0`, `grandTotal = 0`, nominal `double.nan`, dan nominal besar `999.999.999` pada layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (pembagian anggaran & perhitungan lebar `category_depth_fill`).
+       Perilaku lama: `spentAmount / budget.limitAmount` saat `limitAmount == 0` menghasilkan `Infinity%`/`NaN%` dan berpotensi error pada `LinearProgressIndicator` / teks.
+       Perbaikan: Guard `b.limitAmount.isFinite && b.limitAmount > 0` sebelum mencocokkan budget, sanitasi `NaN`/`Infinite`/`< 0` ke `0.0`, serta clamp lebar depth bar di `CategoryDepthRow`.
+       Bukti: `ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state` (lulus).
+    2. Skenario: Menampilkan 4 kategori lengkap (Aman, Waspada, `Over +Rp 15rb` `105%`, Tanpa Anggaran `4 transaksi`) dan mengetuk baris untuk drill-down di viewport sempit `320×844`.
+       Titik gagal: `lib/features/report/widgets/category_breakdown_list.dart` (`CategoryDepthRow`) & `income_category_breakdown.dart`.
+       Perilaku aman: Seluruh teks (`Batas Rp 1jt`, `Over +Rp 15rb`, `105%`, `4 transaksi`) tampil tanpa overflow, 4 depth bar terender dengan lebar `> 0`, dan tap baris membuka `CategoryDetailBottomSheet`.
+       Bukti: `ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px` & `IncomeCategoryBreakdown Varian C aman di 320px + empty state` (lulus).
+
+- **Perbaikan Tab Bulanan Statistik (`MonthlySplineCard` Presisi FigCraft + Hapus Double Tab Bar)**:
+  - `lib/providers/analysis_provider.dart`: Tambah `getPreviousPeriodOperationalExpenses()` (non-Tabungan) untuk perbandingan penghematan bulan lalu.
+  - `lib/features/report/widgets/monthly_spline_card.dart`: Rombak dari Syncfusion default menjadi grafik **Fritsch–Carlson Monotonic Cubic Hermite Spline** via `CustomPaint` + `GestureDetector` (membentang penuh kiri–kanan dengan padding kartu `14px` & `padX = 8px`, 3 garis grid horizontal tipis & samar `alpha 0.35`, garis panduan vertikal dari titik aktif ke sumbu X, pill gelap `Mg X · Rp ...` mengambang di atas titik aktif via `AnimatedAlign`, badge `↓ X% Hemat` / `↑ X% Naik`, tanpa subtitle tambahan di bawah nominal, serta tap interaktif pada `Mg 1..Mg 4`).
+  - `lib/features/report/widgets/monthly_donut_card.dart`: Tambah tombol switch 1-tap `onToggleMode` (`[Pengeluaran ⇄]` / `[Pemasukan ⇄]` dengan `strokeRoundedArrowDataTransferHorizontal`) di pojok kanan atas kartu; ganti em dash `—` ke `·`.
+  - `lib/features/report/screens/monthly_report_screen.dart` & hapus `report_mode_segment.dart`: Hapus double tab bar `ReportModeSegment` di bagian atas tab Bulanan, teruskan `incomeTotal`, `previousExpenseTotal`, dan `onToggleMode`, serta migrasikan `_showYearPickerSheet` ke `AppGlassSheet`.
+  - `test/widgets/redesign_v2_widgets_test.dart`: Tambah 3 chaos & widget tests (`MonthlySplineCard` data ekstrem 320px + Hemat/Naik, interaktif tap `Mg 1..Mg 4`, dan switch 1-tap `MonthlyDonutCard` 320px).
+  - **Verifikasi**: `dart analyze` 0 error & 0 warning (9 info pre-existing); `flutter test --reporter=compact` **224/224 lulus (0 failed)**.
+  - **Chaos Note — Perbaikan Tab Bulanan Statistik**:
+    1. Skenario: `MonthlySplineCard` menerima data ekstrem hanya di tepi (`Mg 1` saja atau `Mg 4` saja) dengan nominal ratusan juta di layar sempit `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (posisi callout pill & kurva spline).
+       Perilaku lama: Kurva `SplineAreaSeries` default overshoot & terpotong tepi; pill berada di kanan nominal sehingga mendesak angka utama.
+       Perbaikan: Monotonic Cubic Hermite `CustomPaint` tanpa overshoot + `AnimatedAlign` untuk pill gelap di atas titik aktif sehingga tidak pernah terpotong di `Mg 1`/`Mg 4`.
+       Bukti: `MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow` (lulus).
+    2. Skenario: Pengguna mengetuk minggu lain (`Mg 1`) saat puncak awal di `Mg 3`.
+       Titik gagal: `lib/features/report/widgets/monthly_spline_card.dart` (`_selectIndex` & `_selectNearest`).
+       Perilaku baru: Callout pill, garis vertikal, titik cobalt, dan highlight label X berpindah mulus ke `Mg 1`.
+       Bukti: `MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih` (lulus).
+    3. Skenario: Switch 1-tap `Pengeluaran ↔ Pemasukan` di `MonthlyDonutCard` pada layar `320px`.
+       Titik gagal: `lib/features/report/widgets/monthly_donut_card.dart` (header `Row` + `onToggleMode`).
+       Perilaku lama: Memakai double tab bar `ReportModeSegment` terpisah di atas layar.
+       Perbaikan: Switch 1-tap langsung di pojok kanan kartu kategori tanpa memakan ruang vertikal dan nol overflow di `320px`.
+       Bukti: `MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow` (lulus).
 
 ## Recently Completed (2026-11-27)
 

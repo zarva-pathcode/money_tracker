@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
@@ -16,6 +18,7 @@ class MonthlyDonutCard extends StatelessWidget {
   final double topPercent;
   final NumberFormat currency;
   final VoidCallback? onTopCategoryTap;
+  final VoidCallback? onToggleMode;
 
   const MonthlyDonutCard({
     super.key,
@@ -28,6 +31,7 @@ class MonthlyDonutCard extends StatelessWidget {
     required this.topPercent,
     required this.currency,
     this.onTopCategoryTap,
+    this.onToggleMode,
   });
 
   @override
@@ -54,6 +58,8 @@ class MonthlyDonutCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   isIncome ? 'Kategori Pemasukan' : 'Kategori Pengeluaran',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -61,24 +67,81 @@ class MonthlyDonutCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.scaffoldBg,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text(
-                  '${validItems.length} kategori',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.slateText,
+              const SizedBox(width: 8),
+              if (onToggleMode != null)
+                Semantics(
+                  button: true,
+                  label: 'Ganti mode kategori',
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onToggleMode!();
+                    },
+                    borderRadius: BorderRadius.circular(13),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isIncome
+                            ? AppTheme.emeraldPositive.withValues(alpha: 0.12)
+                            : AppTheme.scaffoldBg,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: isIncome
+                              ? AppTheme.emeraldPositive.withValues(alpha: 0.25)
+                              : AppTheme.trackNeutral.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isIncome ? 'Pemasukan' : 'Pengeluaran',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isIncome
+                                  ? AppTheme.emeraldPositive
+                                  : AppTheme.deepInk,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          HugeIcon(
+                            icon: HugeIcons
+                                .strokeRoundedArrowDataTransferHorizontal,
+                            size: 12.5,
+                            strokeWidth: 1.9,
+                            color: isIncome
+                                ? AppTheme.emeraldPositive
+                                : AppTheme.slateText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.scaffoldBg,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text(
+                    '${validItems.length} kategori',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.slateText,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -182,7 +245,7 @@ class MonthlyDonutCard extends StatelessWidget {
                   ),
                   child: Text(
                     onTopCategoryTap != null
-                        ? 'Terbesar: $tc (${(topPercent * 100).round()}%) — Ketuk untuk rincian ›'
+                        ? 'Terbesar: $tc (${(topPercent * 100).round()}%) · Ketuk untuk rincian ›'
                         : 'Terbesar: $tc (${(topPercent * 100).round()}%) · ${currency.format(topCategoryAmount)}',
                     style: const TextStyle(
                       fontSize: 11,

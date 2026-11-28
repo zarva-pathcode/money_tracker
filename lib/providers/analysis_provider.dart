@@ -135,6 +135,28 @@ class AnalysisProvider with ChangeNotifier {
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 
+  /// Total pengeluaran operasional (non-Tabungan) pada bulan sebelum bulan
+  /// yang sedang dipilih di [ExpenseProvider.selectedMonthFilter].
+  /// Mengembalikan `null` jika filter custom/semua bulan aktif atau data bulan lalu 0.
+  double? getPreviousPeriodOperationalExpenses() {
+    final hasCustom =
+        _expenseProvider.startDate != null && _expenseProvider.endDate != null;
+    if (hasCustom || _expenseProvider.selectedMonthFilter == MonthFilter.all) {
+      return null;
+    }
+    final now = DateTime.now();
+    final selectedMonth = _expenseProvider.selectedMonthFilter.index + 1;
+    final prevDate = DateTime(now.year, selectedMonth - 1, 1);
+    final total = _all
+        .where((e) =>
+            e.type == 'expense' &&
+            e.category != 'Tabungan' &&
+            e.date.year == prevDate.year &&
+            e.date.month == prevDate.month)
+        .fold<double>(0.0, (sum, e) => sum + e.amount);
+    return total > 0 ? total : null;
+  }
+
   // --- Chart helpers ---
 
   Map<String, double> getWeeklyDataForMonth() {

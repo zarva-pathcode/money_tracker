@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
 import 'package:money_tracker/features/home/widgets/home_hero_card.dart';
 import 'package:money_tracker/features/home/widgets/today_budget_card.dart';
 import 'package:money_tracker/features/plan/widgets/add_budget_bottom_sheet.dart';
+import 'package:money_tracker/features/report/widgets/category_breakdown_list.dart';
+import 'package:money_tracker/features/report/widgets/income_category_breakdown.dart';
+import 'package:money_tracker/features/report/widgets/monthly_donut_card.dart';
 import 'package:money_tracker/features/report/widgets/monthly_spline_card.dart';
 import 'package:money_tracker/features/report/widgets/report_stat_grid.dart';
 import 'package:money_tracker/features/shell/widgets/add_transaction_sheet.dart';
@@ -14,6 +18,7 @@ import 'package:money_tracker/features/transaction/widgets/amount_hero_input.dar
 import 'package:money_tracker/features/transaction/widgets/category_picker.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 import 'package:money_tracker/models/budget_item.dart';
+import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
@@ -944,6 +949,383 @@ void main() {
         // 1 di TodayBudgetCard (belakang sheet) + 1 di _BreakdownBottomSheet
         expect(fillFinder, findsNWidgets(2));
         expect(tester.getSize(fillFinder.last).width, greaterThan(0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'MonthlySplineCard tahan data ekstrem di 320px (hanya Mg 1 atau Mg 4, nominal besar, Hemat/Naik) tanpa overflow',
+      (tester) async {
+        final mg1Only = [
+          Expense(
+            id: 'm1',
+            title: 'Proyek',
+            amount: 125000000,
+            date: DateTime(2026, 11, 2),
+            category: 'Belanja',
+            type: 'expense',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          _wrap(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: MonthlySplineCard(
+                netFlow: 125000000,
+                expenseTotal: 125000000,
+                previousExpenseTotal: 150000000,
+                expenses: mg1Only,
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Mg 1 · Rp 125jt'), findsOneWidget);
+        expect(find.text('↓ 17% Hemat'), findsOneWidget);
+        expect(find.textContaining('Masuk '), findsNothing);
+
+        final mg4Only = [
+          Expense(
+            id: 'm4',
+            title: 'Tagihan',
+            amount: 9000000,
+            date: DateTime(2026, 11, 27),
+            category: 'Tagihan',
+            type: 'expense',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          _wrap(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: MonthlySplineCard(
+                netFlow: -1000000,
+                expenseTotal: 9000000,
+                previousExpenseTotal: 6000000,
+                expenses: mg4Only,
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Mg 4 · Rp 9jt'), findsOneWidget);
+        expect(find.text('↑ 50% Naik'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MonthlySplineCard interaktif: tap label Mg 1..Mg 4 memindahkan callout pill ke minggu terpilih',
+      (tester) async {
+        final txs = [
+          Expense(
+            id: 'w1',
+            title: 'Makan',
+            amount: 100000,
+            date: DateTime(2026, 11, 2),
+            category: 'Makanan',
+            type: 'expense',
+          ),
+          Expense(
+            id: 'w3',
+            title: 'Belanja',
+            amount: 520000,
+            date: DateTime(2026, 11, 17),
+            category: 'Belanja',
+            type: 'expense',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          _wrap(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: MonthlySplineCard(
+                netFlow: 4000000,
+                expenseTotal: 620000,
+                expenses: txs,
+              ),
+            ),
+            size: const Size(390, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mg 3 · Rp 520rb'), findsOneWidget);
+
+        await tester.tap(find.text('Mg 1'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mg 1 · Rp 100rb'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'MonthlyDonutCard tombol switch 1-tap memicu perpindahan Pengeluaran <-> Pemasukan di 320px tanpa overflow',
+      (tester) async {
+        var isIncome = false;
+        final currency = NumberFormat.currency(
+          locale: 'id_ID',
+          symbol: 'Rp ',
+          decimalDigits: 0,
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            StatefulBuilder(
+              builder: (context, setState) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: MonthlyDonutCard(
+                    isIncome: isIncome,
+                    totalAmount: isIncome ? 8500000 : 1200000,
+                    chartData: [
+                      ChartData(
+                        isIncome ? 'Gaji' : 'Makanan',
+                        isIncome ? 8500000 : 1200000,
+                        AppTheme.electricCobalt,
+                      ),
+                    ],
+                    periodLabel: 'November 2026',
+                    topCategory: isIncome ? 'Gaji' : 'Makanan',
+                    topCategoryAmount: isIncome ? 8500000 : 1200000,
+                    topPercent: 1.0,
+                    currency: currency,
+                    onToggleMode: () => setState(() => isIncome = !isIncome),
+                  ),
+                );
+              },
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kategori Pengeluaran'), findsOneWidget);
+        expect(find.text('Pengeluaran'), findsOneWidget);
+
+        await tester.tap(find.text('Pengeluaran'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kategori Pemasukan'), findsOneWidget);
+        expect(find.text('Pemasukan'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ExpenseCategoryBreakdown Varian C: 1 GlassCard, depth bar proporsional, state Over & drill-down aman di 320px',
+      (tester) async {
+        final txs = [
+          for (int i = 0; i < 4; i++)
+            Expense(
+              id: 'l$i',
+              title: 'Lainnya $i',
+              amount: 53750,
+              date: DateTime(2026, 11, 10 + i),
+              category: 'Lainnya',
+              type: 'expense',
+            ),
+          Expense(
+            id: 'm1',
+            title: 'Makan Siang',
+            amount: 690000,
+            date: DateTime(2026, 11, 15),
+            category: 'Makanan',
+            type: 'expense',
+          ),
+          Expense(
+            id: 't1',
+            title: 'Listrik',
+            amount: 430000,
+            date: DateTime(2026, 11, 16),
+            category: 'Tagihan',
+            type: 'expense',
+          ),
+          Expense(
+            id: 'tr1',
+            title: 'Bensin',
+            amount: 315000,
+            date: DateTime(2026, 11, 17),
+            category: 'Transportasi',
+            type: 'expense',
+          ),
+        ];
+
+        final budgets = [
+          BudgetItem(id: 'bm', category: 'Makanan', limitAmount: 1000000),
+          BudgetItem(id: 'bt', category: 'Tagihan', limitAmount: 500000),
+          BudgetItem(id: 'btr', category: 'Transportasi', limitAmount: 300000),
+        ];
+
+        await tester.pumpWidget(
+          _wrap(
+            SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ExpenseCategoryBreakdown(
+                totals: const {
+                  'Makanan': 690000,
+                  'Tagihan': 430000,
+                  'Transportasi': 315000,
+                  'Lainnya': 215000,
+                },
+                transactions: txs,
+                grandTotal: 1650000,
+                budgets: budgets,
+                periodLabel: 'November 2026',
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Batas Rp 1jt'), findsOneWidget);
+        expect(find.text('Batas Rp 500rb'), findsOneWidget);
+        expect(find.text('Over +Rp 15rb'), findsOneWidget);
+        expect(find.text('105%'), findsOneWidget);
+        expect(find.text('4 transaksi'), findsOneWidget);
+
+        final fills = tester.widgetList<DecoratedBox>(
+          find.byKey(const ValueKey('category_depth_fill')),
+        );
+        expect(fills.length, 4);
+        for (final box in find.byKey(const ValueKey('category_depth_fill')).evaluate()) {
+          expect(box.size?.width, greaterThan(0));
+        }
+
+        // Tap baris untuk memastikan drill-down bottom sheet terbuka
+        await tester.tap(find.byKey(const ValueKey('Makanan')));
+        await tester.pumpAndSettle();
+        expect(find.text('Makan Siang'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ExpenseCategoryBreakdown tahan nilai ekstrem (limitAmount 0, grandTotal 0, NaN) dan empty state',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ExpenseCategoryBreakdown(
+                totals: const {
+                  'Makanan': double.nan,
+                  'Belanja': 999999999,
+                },
+                transactions: const [],
+                grandTotal: 0,
+                budgets: [
+                  BudgetItem(id: 'bm0', category: 'Makanan', limitAmount: 0),
+                ],
+                periodLabel: 'November 2026',
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Infinity'), findsNothing);
+        expect(find.textContaining('NaN'), findsNothing);
+
+        await tester.pumpWidget(
+          _wrap(
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: ExpenseCategoryBreakdown(
+                totals: {},
+                transactions: [],
+                grandTotal: 0,
+                budgets: [],
+                periodLabel: 'November 2026',
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada pengeluaran bulan ini'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'IncomeCategoryBreakdown Varian C aman di 320px + empty state',
+      (tester) async {
+        final txs = [
+          Expense(
+            id: 'g1',
+            title: 'Gaji Bulanan',
+            amount: 8500000,
+            date: DateTime(2026, 11, 25),
+            category: 'Gaji',
+            type: 'income',
+          ),
+          Expense(
+            id: 'b1',
+            title: 'Bonus Proyek',
+            amount: 1500000,
+            date: DateTime(2026, 11, 26),
+            category: 'Bonus',
+            type: 'income',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          _wrap(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: IncomeCategoryBreakdown(
+                totals: const {'Gaji': 8500000, 'Bonus': 1500000},
+                transactions: txs,
+                grandTotal: 10000000,
+                periodLabel: 'November 2026',
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Gaji'), findsOneWidget);
+        expect(find.text('85%'), findsOneWidget);
+        expect(find.text('1 transaksi'), findsNWidgets(2));
+        expect(
+          find.byKey(const ValueKey('category_depth_fill')),
+          findsNWidgets(2),
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: IncomeCategoryBreakdown(
+                totals: {},
+                transactions: [],
+                grandTotal: 0,
+                periodLabel: 'November 2026',
+              ),
+            ),
+            size: const Size(320, 844),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada pemasukan bulan ini'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

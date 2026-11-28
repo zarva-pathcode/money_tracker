@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/models/chart_data.dart';
+import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
@@ -19,7 +20,6 @@ import '../widgets/income_category_breakdown.dart';
 import '../widgets/monthly_cashflow_list.dart';
 import '../widgets/monthly_donut_card.dart';
 import '../widgets/monthly_spline_card.dart';
-import '../widgets/report_mode_segment.dart';
 import '../widgets/report_stat_grid.dart';
 import '../widgets/wealth_summary_card.dart';
 import '../widgets/yearly_charts.dart';
@@ -168,31 +168,16 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     final years = List.generate(nowYear - 2020 + 1, (i) => nowYear - i);
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        decoration: const BoxDecoration(
-          color: AppTheme.scaffoldBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.mutedText.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const Text(
+      barrierColor: AppGlassSheet.barrierColor,
+      builder: (ctx) => AppGlassSheet(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppGlassSheet.headerRow(
+              title: const Text(
                 'Pilih Tahun Laporan',
                 style: TextStyle(
                   fontSize: 17,
@@ -200,47 +185,49 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
                   color: AppTheme.deepInk,
                 ),
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: years.map((y) {
-                  final selected = y == _selectedYear;
-                  return InkWell(
-                    onTap: () {
-                      setState(() => _selectedYear = y);
-                      Navigator.pop(ctx);
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? AppTheme.deepInk : AppTheme.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected
-                              ? AppTheme.deepInk
-                              : AppTheme.trackNeutral,
-                        ),
-                      ),
-                      child: Text(
-                        '$y',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? AppTheme.white : AppTheme.deepInk,
-                          fontFeatures: AppTheme.tabularFigures,
-                        ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: years.map((y) {
+                final selected = y == _selectedYear;
+                return InkWell(
+                  onTap: () {
+                    setState(() => _selectedYear = y);
+                    Navigator.pop(ctx);
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppTheme.deepInk
+                          : Colors.white.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? AppTheme.deepInk
+                            : AppTheme.white,
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
+                    child: Text(
+                      '$y',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? AppTheme.white : AppTheme.deepInk,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ),
       ),
     );
@@ -288,20 +275,18 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
       (sum, p) => sum + p.currentAmount,
     );
 
+    final prevExpense = analysisProvider.getPreviousPeriodOperationalExpenses();
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
       physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ReportModeSegment(
-            isIncome: isIncome,
-            onChanged: (value) => setState(() => _showIncome = value),
-          ),
-          const SizedBox(height: 14),
           MonthlySplineCard(
             netFlow: netFlow,
             expenseTotal: expenseTotal,
+            previousExpenseTotal: prevExpense,
             expenses: expenseProvider.expenses,
           ).animate().fadeIn(duration: 360.ms, curve: Curves.easeOut).slideY(
                 begin: 0.08,
@@ -319,6 +304,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
             topCategoryAmount: topCategoryAmount,
             topPercent: topPercent,
             currency: currency,
+            onToggleMode: () => setState(() => _showIncome = !_showIncome),
             onTopCategoryTap: topCategory == null
                 ? null
                 : () {
