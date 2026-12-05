@@ -54,25 +54,4 @@ void main() {
       expect(sim, lessThan(0.7));
     });
   });
-
-  group('findClosestMatch', () {
-    test('cocok dengan threshold default', () {
-      final result = findClosestMatch('gojek', ['gojek indonesia', 'grab', 'shopee']);
-      expect(result, 'gojek indonesia');
-    });
-
-    test('tidak cocok — return null', () {
-      final result = findClosestMatch('abcdefgh', ['gojek', 'grab']);
-      expect(result, isNull);
-    });
-
-    test('threshold lebih ketat', () {
-      final result = findClosestMatch('abc', ['abcdef'], threshold: 0.95);
-      expect(result, isNull);
-    });
-
-    test('input kosong — return null', () {
-      expect(findClosestMatch('', ['a', 'b']), isNull);
-    });
-  });
 }

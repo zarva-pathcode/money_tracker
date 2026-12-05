@@ -3,7 +3,10 @@ import 'dart:math';
 String normalizeTitle(String title) {
   String result = title.toLowerCase().trim();
   result = result.replaceAll(RegExp(r'\s+'), ' ');
-  result = result.replaceAllMapped(RegExp(r'([a-z])\1{2,}'), (m) => m.group(1)!);
+  result = result.replaceAllMapped(
+    RegExp(r'([a-z])\1{2,}'),
+    (m) => m.group(1)!,
+  );
   result = result.replaceAll(RegExp(r'^[^a-z0-9]+|[^a-z0-9]+$'), '');
   result = result.replaceAll('-', '');
   return result;
@@ -39,23 +42,4 @@ double similarity(String a, String b) {
   final distance = levenshteinDistance(a, b).toDouble();
   final maxLen = max(a.length, b.length).toDouble();
   return 1.0 - (distance / maxLen);
-}
-
-String? findClosestMatch(String input, List<String> existingTitles,
-    {double threshold = 0.7}) {
-  if (input.isEmpty) return null;
-  final normalizedInput = normalizeTitle(input);
-  final inputWords = normalizedInput.split(' ').toSet();
-
-  for (final title in existingTitles) {
-    final normalizedExisting = normalizeTitle(title);
-    final existingWords = normalizedExisting.split(' ').toSet();
-    if (inputWords.isNotEmpty &&
-        inputWords.every((w) => existingWords.contains(w))) {
-      return title;
-    }
-    final sim = similarity(normalizedInput, normalizedExisting);
-    if (sim >= threshold) return title;
-  }
-  return null;
 }

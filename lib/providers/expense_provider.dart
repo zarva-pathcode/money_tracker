@@ -8,7 +8,6 @@ import '../services/savings_service.dart';
 import '../utils/constants.dart';
 import '../services/dictionary_service.dart';
 import '../services/subscription_service.dart';
-import '../services/text_normalizer.dart';
 import 'recent_widget_provider.dart';
 
 class ExpenseProvider with ChangeNotifier {
@@ -337,13 +336,6 @@ class ExpenseProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  String _resolveTitle(String title) {
-    if (title.isEmpty) return title;
-    final existingTitles = _expenses.map((e) => e.title).toSet().toList();
-    final match = findClosestMatch(title, existingTitles, threshold: 0.7);
-    return match ?? title;
-  }
-
   Future<void> addExpense(
     Expense expense, {
     String? sttCategory,
@@ -382,12 +374,9 @@ class ExpenseProvider with ChangeNotifier {
     String? idempotencyKey,
   }) async {
     if (expenses.isEmpty && allocations.isEmpty) return;
-    final resolved = expenses
-        .map((e) => e.copyWith(title: _resolveTitle(e.title)))
-        .toList(growable: false);
 
     await _savingsService.saveExpensesWithAllocations(
-      mainExpenses: resolved,
+      mainExpenses: expenses,
       allocations: allocations,
       timestamp: timestamp ?? DateTime.now(),
       subscriptionKey: subscriptionKey,
@@ -395,11 +384,11 @@ class ExpenseProvider with ChangeNotifier {
       idempotencyKey: idempotencyKey,
     );
 
-    if (sttCategory != null && resolved.isNotEmpty) {
+    if (sttCategory != null && expenses.isNotEmpty) {
       await _saveCorrectionIfNeeded(
         sttCategory,
-        resolved.first.category,
-        resolved.first.title,
+        expenses.first.category,
+        expenses.first.title,
       );
     }
     loadExpenses();
@@ -532,8 +521,6 @@ class ExpenseProvider with ChangeNotifier {
     bool allowNegativeCash = false,
     String? idempotencyKey,
   }) async {
-    final resolvedTitle = _resolveTitle(updated.title);
-    final resolved = updated.copyWith(title: resolvedTitle);
     final currentOriginal = _findKnownExpense(original.id) ?? original;
 
     if (_isSavingsTransaction(currentOriginal)) {
@@ -542,25 +529,25 @@ class ExpenseProvider with ChangeNotifier {
           'Transaksi tabungan tidak menerima alokasi tambahan',
         );
       }
-      if (resolved.type != currentOriginal.type ||
-          resolved.category != currentOriginal.category ||
-          resolved.planId != currentOriginal.planId) {
+      if (updated.type != currentOriginal.type ||
+          updated.category != currentOriginal.category ||
+          updated.planId != currentOriginal.planId) {
         throw const InvalidSavingsTransactionException(
           'Tipe, kategori, dan target transaksi tabungan tidak boleh diubah',
         );
       }
       await _savingsService.updateSavingsTransactionAmount(
         original: currentOriginal,
-        newAmount: resolved.amount,
-        newTitle: resolved.title,
-        newDate: resolved.date,
+        newAmount: updated.amount,
+        newTitle: updated.title,
+        newDate: updated.date,
         allowNegativeCash: allowNegativeCash,
         idempotencyKey: idempotencyKey,
       );
       await _saveCorrectionIfNeeded(
         sttCategory,
-        resolved.category,
-        resolved.title,
+        updated.category,
+        updated.title,
       );
       loadExpenses();
       _onPlanDataChanged?.call();
@@ -569,16 +556,12 @@ class ExpenseProvider with ChangeNotifier {
 
     await _savingsService.updateExpenseWithAllocations(
       originalExpense: currentOriginal,
-      updatedExpense: resolved,
+      updatedExpense: updated,
       allocations: allocations,
-      timestamp: resolved.date,
+      timestamp: updated.date,
       idempotencyKey: idempotencyKey,
     );
-    await _saveCorrectionIfNeeded(
-      sttCategory,
-      resolved.category,
-      resolved.title,
-    );
+    await _saveCorrectionIfNeeded(sttCategory, updated.category, updated.title);
     loadExpenses();
     if (allocations.isNotEmpty) _onPlanDataChanged?.call();
   }

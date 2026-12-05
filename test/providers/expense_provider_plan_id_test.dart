@@ -35,22 +35,25 @@ void main() {
       expect(saved.planId, 'plan-1');
     });
 
-    test('addExpense merapikan judul tanpa menghapus planId', () async {
-      await provider.addExpense(
-        Expense(
-          id: 'e2',
-          title: 'kopi',
-          amount: 20000,
-          date: DateTime(2026, 10, 1),
-          category: 'Makanan',
-          planId: 'plan-x',
-        ),
-      );
+    test(
+      'addExpense mempertahankan judul apa adanya tanpa menghapus planId',
+      () async {
+        await provider.addExpense(
+          Expense(
+            id: 'e2',
+            title: 'kopi',
+            amount: 20000,
+            date: DateTime(2026, 10, 1),
+            category: 'Makanan',
+            planId: 'plan-x',
+          ),
+        );
 
-      final saved = hive.getAllExpenses().single;
-      expect(saved.title, equals(saved.title.trim()));
-      expect(saved.planId, 'plan-x');
-    });
+        final saved = hive.getAllExpenses().single;
+        expect(saved.title, 'kopi');
+        expect(saved.planId, 'plan-x');
+      },
+    );
 
     test('addExpense tanpa planId tetap null', () async {
       await provider.addExpense(savingsExpense(id: 'e3', planId: null));
@@ -61,9 +64,7 @@ void main() {
     test('editExpense mempertahankan planId', () async {
       await provider.addExpense(savingsExpense());
 
-      await provider.editExpense(
-        savingsExpense().copyWith(amount: 150000),
-      );
+      await provider.editExpense(savingsExpense().copyWith(amount: 150000));
 
       final saved = hive.getAllExpenses().single;
       expect(saved.amount, 150000);
