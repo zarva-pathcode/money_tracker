@@ -42,6 +42,7 @@ class TransactionParserService {
   static final _sepStart = RegExp(r'^(dan\s|,\s*)+');
   static final _sepEnd = RegExp(r'(dan\s|,\s*)+$');
   static final _trailingPunct = RegExp(r'[.,;]+$');
+  static final _leadingPunct = RegExp(r'^[.,;:!?]+');
   static final _rpPattern = RegExp(r'\brp\b', caseSensitive: false);
 
   /// Parse teks STT menjadi list transaksi.
@@ -68,7 +69,9 @@ class TransactionParserService {
 
       // Amount
       final amount = AmountParserService.tryParseRaw(
-          span.rawText, span.monetarySuffix);
+        span.rawText,
+        span.monetarySuffix,
+      );
       if (amount == null || amount <= 0) continue;
       if (!AmountParserService.isMonetary(span, text, amount)) continue;
 
@@ -91,25 +94,33 @@ class TransactionParserService {
       // Kategori
       final category = _inferCategory(description, type, intent: intent);
 
-      results.add(ParsedTransaction(
-        type: type,
-        description: description,
-        amount: amount,
-        category: category,
-        intent: intent,
-      ));
+      results.add(
+        ParsedTransaction(
+          type: type,
+          description: description,
+          amount: amount,
+          category: category,
+          intent: intent,
+        ),
+      );
 
       prevEnd = span.end;
     }
 
     final merged = _mergeSameCategory(results);
-    debugPrint('[STT Result] ${merged.map((r) => "${r.description}=Rp${r.amount} (${r.category})")}');
+    debugPrint(
+      '[STT Result] ${merged.map((r) => "${r.description}=Rp${r.amount} (${r.category})")}',
+    );
 
     return merged;
   }
 
   /// Ambil teks mentah dari clause tanpa fullMatch amount.
-  static String _buildRawDescription(String text, int prevEnd, MonetarySpan span) {
+  static String _buildRawDescription(
+    String text,
+    int prevEnd,
+    MonetarySpan span,
+  ) {
     return text.substring(prevEnd, span.start).trim();
   }
 
@@ -132,6 +143,7 @@ class TransactionParserService {
     desc = desc.replaceAll(_whitespace, ' ').trim();
     desc = desc.replaceAll(_sepStart, '');
     desc = desc.replaceAll(_sepEnd, '');
+    desc = desc.replaceAll(_leadingPunct, '');
     desc = desc.replaceAll(_trailingPunct, '');
     desc = desc.replaceAll(_rpPattern, '');
     desc = desc.replaceAll(_whitespace, ' ').trim();
@@ -148,12 +160,17 @@ class TransactionParserService {
   }
 
   static bool _isIncomeText(String text) {
-    return RegExp(r'^(?:gaji|bonus|honor|upah|cair|dikasih|diberi|thr)\b')
-        .hasMatch(text.toLowerCase());
+    return RegExp(
+      r'^(?:gaji|bonus|honor|upah|cair|dikasih|diberi|thr)\b',
+    ).hasMatch(text.toLowerCase());
   }
 
   /// Infer kategori berdasarkan deskripsi.
-  static String _inferCategory(String description, String type, {String? intent}) {
+  static String _inferCategory(
+    String description,
+    String type, {
+    String? intent,
+  }) {
     if (type == 'income' && intent != null) {
       if (intent == 'gajian' || intent == 'tf masuk') return 'Gaji';
       if (intent == 'bonus' || intent == 'thr') return 'Bonus';
@@ -175,7 +192,9 @@ class TransactionParserService {
   }
 
   /// Merge klausa dengan kategori dan type yang sama.
-  static List<ParsedTransaction> _mergeSameCategory(List<ParsedTransaction> list) {
+  static List<ParsedTransaction> _mergeSameCategory(
+    List<ParsedTransaction> list,
+  ) {
     if (list.length <= 1) return list;
 
     final merged = <ParsedTransaction>[];
@@ -186,7 +205,8 @@ class TransactionParserService {
         current = item;
       } else if (current.type == item.type &&
           current.category == item.category &&
-          current.amount > 0 && item.amount > 0) {
+          current.amount > 0 &&
+          item.amount > 0) {
         current = ParsedTransaction(
           type: current.type,
           description: '${current.description}, ${item.description}',

@@ -92,7 +92,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
     if (widget.preFilledAmount != null && widget.preFilledAmount! > 0) {
       _amountController.text = Formatters.formatNumberInput(
-        widget.preFilledAmount!.toInt().toString(),
+        widget.preFilledAmount!.round().toString(),
       );
     }
 

@@ -4,6 +4,9 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/rupiah_input_formatter.dart';
+import 'package:money_tracker/utils/rupiah_input_parser.dart';
 import '../widgets/scan_confidence_badge.dart';
 
 /// Kartu hero total belanja: nominal besar (editable inline) +
@@ -41,12 +44,14 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
   }
 
   void _startEditing() {
-    _amountController.text = widget.detectedTotal!.toInt().toString();
+    _amountController.text = Formatters.formatNumberInput(
+      widget.detectedTotal!.round().toString(),
+    );
     setState(() => _editingAmount = true);
   }
 
   void _confirmEditing() {
-    final val = double.tryParse(_amountController.text);
+    final val = RupiahInputParser.parse(_amountController.text);
     if (val != null && val > 0) {
       widget.onAmountEdited(val);
       setState(() => _editingAmount = false);
@@ -62,182 +67,184 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
     );
 
     return GlassCard(
-      padding: const EdgeInsets.all(20),
-      borderRadius: 24,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: const EdgeInsets.all(20),
+          borderRadius: 24,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Total Belanja',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.slateText,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              ScanConfidenceBadge(
-                hasError: widget.hasError,
-                hasTotal: widget.detectedTotal != null,
-                hasText: widget.hasText,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (_editingAmount) ...[
-                Expanded(
-                  child: TextField(
-                    controller: _amountController,
-                    autofocus: true,
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      color: AppTheme.electricCobalt,
-                      fontFeatures: AppTheme.tabularFigures,
-                    ),
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: _confirmEditing,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.emeraldTint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      color: AppTheme.emeraldPositive,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ] else ...[
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      widget.detectedTotal != null
-                          ? currency.format(widget.detectedTotal)
-                          : 'Rp 0',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: widget.detectedTotal != null
-                            ? AppTheme.deepInk
-                            : AppTheme.redDanger,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.detectedTotal != null)
-                  InkWell(
-                    onTap: _startEditing,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: const BoxDecoration(
-                        color: AppTheme.scaffoldBg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.edit_rounded,
-                        color: AppTheme.slateText,
-                        size: 16,
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-          ),
-          // Nama toko terdeteksi (jadi catatan otomatis)
-          if (widget.merchant != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 9,
-              ),
-              decoration: BoxDecoration(
-                color: AppTheme.scaffoldBg,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.trackNeutral),
-              ),
-              child: Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const FaIcon(
-                    FontAwesomeIcons.store,
-                    size: 14,
-                    color: AppTheme.slateText,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Toko terdeteksi',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppTheme.mutedText,
-                          ),
-                        ),
-                        Text(
-                          widget.merchant!,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.deepInk,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                  const Text(
+                    'Total Belanja',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateText,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.emeraldTint,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Jadi catatan',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.emeraldPositive,
-                      ),
-                    ),
+                  ScanConfidenceBadge(
+                    hasError: widget.hasError,
+                    hasTotal: widget.detectedTotal != null,
+                    hasText: widget.hasText,
                   ),
                 ],
               ),
-            ),
-          ],
-        ],
-      ),
-    )
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (_editingAmount) ...[
+                    Expanded(
+                      child: TextField(
+                        controller: _amountController,
+                        autofocus: true,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: AppTheme.electricCobalt,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: const [RupiahInputFormatter()],
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: _confirmEditing,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: const BoxDecoration(
+                          color: AppTheme.emeraldTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.check_rounded,
+                          color: AppTheme.emeraldPositive,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          widget.detectedTotal != null
+                              ? currency.format(widget.detectedTotal)
+                              : 'Rp 0',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color:
+                                widget.detectedTotal != null
+                                    ? AppTheme.deepInk
+                                    : AppTheme.redDanger,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (widget.detectedTotal != null)
+                      InkWell(
+                        onTap: _startEditing,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: const BoxDecoration(
+                            color: AppTheme.scaffoldBg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.edit_rounded,
+                            color: AppTheme.slateText,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+              // Nama toko terdeteksi (jadi catatan otomatis)
+              if (widget.merchant != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.scaffoldBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.trackNeutral),
+                  ),
+                  child: Row(
+                    children: [
+                      const FaIcon(
+                        FontAwesomeIcons.store,
+                        size: 14,
+                        color: AppTheme.slateText,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Toko terdeteksi',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppTheme.mutedText,
+                              ),
+                            ),
+                            Text(
+                              widget.merchant!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.deepInk,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.emeraldTint,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'Jadi catatan',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.emeraldPositive,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        )
         .animate()
         .fadeIn(delay: 80.ms, duration: 350.ms, curve: Curves.easeOut)
         .slideY(

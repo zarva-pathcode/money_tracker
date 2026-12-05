@@ -1,9 +1,44 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
+
+/// Status hasil pemindaian struk.
+enum ScanReceiptStatus {
+  success,
+  cancelled,
+  permissionDenied,
+  ocrFailed,
+  noTextDetected,
+}
+
+/// Hasil pemindaian yang membedakan batal, izin, dan kegagalan nyata.
+class ScanReceiptResult {
+  final ScanReceiptStatus status;
+  final String? imagePath;
+  final String? message;
+
+  const ScanReceiptResult._(this.status, {this.imagePath, this.message});
+
+  const ScanReceiptResult.success(String path)
+    : this._(ScanReceiptStatus.success, imagePath: path);
+
+  const ScanReceiptResult.cancelled() : this._(ScanReceiptStatus.cancelled);
+
+  const ScanReceiptResult.permissionDenied(String message)
+    : this._(ScanReceiptStatus.permissionDenied, message: message);
+
+  const ScanReceiptResult.failure(String message)
+    : this._(ScanReceiptStatus.ocrFailed, message: message);
+
+  const ScanReceiptResult.noText(String message)
+    : this._(ScanReceiptStatus.noTextDetected, message: message);
+
+  bool get isSuccess => status == ScanReceiptStatus.success;
+}
 
 /// Fungsi top-level untuk preprocessing di isolate latar belakang via [compute].
 Uint8List? _contrastIsolate(Uint8List bytes) {
@@ -11,14 +46,17 @@ Uint8List? _contrastIsolate(Uint8List bytes) {
   if (original == null || original.width <= 0 || original.height <= 0) {
     return null;
   }
-  final prepared = OcrService._addWhiteBorder(OcrService.ensureMinWidth(original));
+  final prepared = OcrService._addWhiteBorder(
+    OcrService.ensureMinWidth(original),
+  );
   final gray = img.grayscale(prepared);
   final enhanced = img.adjustColor(gray, contrast: 1.8, brightness: 0.05);
-  final sharp = img.convolution(enhanced, filter: [
-    -1, -1, -1,
-    -1,  9, -1,
-    -1, -1, -1,
-  ], div: 1, offset: 0);
+  final sharp = img.convolution(
+    enhanced,
+    filter: [-1, -1, -1, -1, 9, -1, -1, -1, -1],
+    div: 1,
+    offset: 0,
+  );
   return Uint8List.fromList(img.encodeJpg(sharp, quality: 90));
 }
 
@@ -27,15 +65,18 @@ Uint8List? _binarizeIsolate(Uint8List bytes) {
   if (original == null || original.width <= 0 || original.height <= 0) {
     return null;
   }
-  final prepared = OcrService._addWhiteBorder(OcrService.ensureMinWidth(original));
+  final prepared = OcrService._addWhiteBorder(
+    OcrService.ensureMinWidth(original),
+  );
   final gray = img.grayscale(prepared);
   final blurred = img.gaussianBlur(gray, radius: 1);
   final bw = OcrService.adaptiveThreshold(blurred);
-  final sharp = img.convolution(bw, filter: [
-    -1, -1, -1,
-    -1,  9, -1,
-    -1, -1, -1,
-  ], div: 1, offset: 0);
+  final sharp = img.convolution(
+    bw,
+    filter: [-1, -1, -1, -1, 9, -1, -1, -1, -1],
+    div: 1,
+    offset: 0,
+  );
   return Uint8List.fromList(img.encodeJpg(sharp, quality: 90));
 }
 
@@ -44,16 +85,19 @@ Uint8List? _combinedIsolate(Uint8List bytes) {
   if (original == null || original.width <= 0 || original.height <= 0) {
     return null;
   }
-  final prepared = OcrService._addWhiteBorder(OcrService.ensureMinWidth(original));
+  final prepared = OcrService._addWhiteBorder(
+    OcrService.ensureMinWidth(original),
+  );
   final gray = img.grayscale(prepared);
   final blurred = img.gaussianBlur(gray, radius: 1);
   final bw = OcrService.adaptiveThreshold(blurred);
   final enhanced = img.adjustColor(bw, contrast: 1.5, brightness: 0.0);
-  final sharp = img.convolution(enhanced, filter: [
-    -1, -1, -1,
-    -1,  9, -1,
-    -1, -1, -1,
-  ], div: 1, offset: 0);
+  final sharp = img.convolution(
+    enhanced,
+    filter: [-1, -1, -1, -1, 9, -1, -1, -1, -1],
+    div: 1,
+    offset: 0,
+  );
   return Uint8List.fromList(img.encodeJpg(sharp, quality: 90));
 }
 
@@ -66,27 +110,88 @@ class OcrService {
   static const _minImageWidth = 1000;
   static const _borderWidth = 10;
 
-  /// Membuka kamera (mode filter untuk teks lebih jelas)
-  static Future<String?> scanDocument() async {
-    final scanner = DocumentScanner(
-      options: DocumentScannerOptions(
-        documentFormats: {DocumentFormat.jpeg},
-        mode: ScannerMode.filter,
-        pageLimit: 1,
-        isGalleryImport: true,
-      ),
-    );
-    try {
-      final result = await scanner.scanDocument();
-      if (result.images != null && result.images!.isNotEmpty) {
-        return result.images!.first;
+  /// Membuka kamera (mode filter untuk teks lebih jelas).
+  ///
+  /// Hasil membedakan user membatalkan, izin ditolak, dan kegagalan scanner.
+  static Future<ScanReceiptResult> scanDocument() {
+    return scanDocumentWithRunner(() async {
+      final scanner = DocumentScanner(
+        options: DocumentScannerOptions(
+          documentFormats: {DocumentFormat.jpeg},
+          mode: ScannerMode.filter,
+          pageLimit: 1,
+          isGalleryImport: true,
+        ),
+      );
+      String? imagePath;
+      try {
+        final result = await scanner.scanDocument();
+        if (result.images != null && result.images!.isNotEmpty) {
+          imagePath = result.images!.first;
+        }
+      } finally {
+        try {
+          await scanner.close();
+        } catch (error) {
+          debugPrint('OcrService.close error type=${error.runtimeType}');
+        }
       }
-    } catch (e) {
-      debugPrint("OcrService.scanDocument error: $e");
-    } finally {
-      await scanner.close();
+      return imagePath;
+    });
+  }
+
+  /// Titik uji untuk scanner tanpa memanggil plugin platform.
+  static Future<ScanReceiptResult> scanDocumentWithRunner(
+    Future<String?> Function() runner,
+  ) async {
+    try {
+      final path = await runner();
+      if (path == null || path.trim().isEmpty) {
+        return const ScanReceiptResult.cancelled();
+      }
+      return ScanReceiptResult.success(path);
+    } on PlatformException catch (error) {
+      debugPrint('OcrService.scanDocument code=${error.code}');
+      if (_isPermissionCode(error.code)) {
+        return const ScanReceiptResult.permissionDenied(
+          'Izin kamera diperlukan untuk memindai struk. '
+          'Aktifkan izin kamera di Pengaturan lalu coba lagi.',
+        );
+      }
+      return ScanReceiptResult.failure(mapError(error));
+    } on MissingPluginException {
+      return ScanReceiptResult.failure(
+        mapError(MissingPluginException('scanner')),
+      );
+    } catch (error) {
+      debugPrint('OcrService.scanDocument error type=${error.runtimeType}');
+      return ScanReceiptResult.failure(mapError(error));
     }
-    return null;
+  }
+
+  /// Pesan aman untuk UI; tidak pernah membocorkan teks exception.
+  static String mapError(Object error) {
+    if (error is PlatformException) {
+      if (_isPermissionCode(error.code)) {
+        return 'Izin kamera diperlukan untuk memindai struk. '
+            'Aktifkan izin kamera di Pengaturan lalu coba lagi.';
+      }
+      return 'Gagal memindai struk. Pastikan kamera berfungsi lalu coba lagi.';
+    }
+    if (error is MissingPluginException) {
+      return 'Fitur pemindai struk tidak tersedia di perangkat ini.';
+    }
+    if (error is FileSystemException) {
+      return 'Gagal membaca gambar struk. Coba pilih atau ambil foto ulang.';
+    }
+    return 'Gagal memindai struk. Coba lagi dengan pencahayaan yang cukup.';
+  }
+
+  static bool _isPermissionCode(String code) {
+    final normalized = code.toLowerCase();
+    return normalized.contains('permission') ||
+        normalized.contains('denied') ||
+        normalized.contains('camera_access');
   }
 
   /// Ekstrak teks dengan 4 pass: original → contrast → binarize → combined
@@ -127,7 +232,9 @@ class OcrService {
           debugPrint("[OCR] Pass $attempt: ACCEPTED (${text.length} chars)");
           return text;
         }
-        debugPrint("[OCR] Pass $attempt: REJECTED (${text.length} chars, no digits)");
+        debugPrint(
+          "[OCR] Pass $attempt: REJECTED (${text.length} chars, no digits)",
+        );
       } catch (e) {
         debugPrint("OcrService.extractText attempt $attempt error: $e");
       } finally {

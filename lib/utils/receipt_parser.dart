@@ -29,17 +29,23 @@ class ReceiptParser {
     'OVO': ['OVO', '0V0', 'OVO'],
     'SHOPEEPAY': ['SHOPEEPAY', 'SHOPEEP4Y', 'SPAY'],
     'DANA': ['DANA', 'DAN4', 'DANA'],
-    'PEMBAYARAN SEBENARNYA': ['PEMBAYARAN SEBENARNYA', 'PEMBAYARAN', 'PEMB4YARAN SEBENARNYA'],
+    'PEMBAYARAN SEBENARNYA': [
+      'PEMBAYARAN SEBENARNYA',
+      'PEMBAYARAN',
+      'PEMB4YARAN SEBENARNYA',
+    ],
     'SUBTOTAL': ['SUBTOTAL', 'SUBT0TAL', 'SUB T0TAL'],
   };
 
   /// Ekstrak total belanja dari teks OCR mentah
   static double? parseFromRawText(String text) {
     if (text.isEmpty) return null;
-    final lines = text.split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
+    final lines =
+        text
+            .split('\n')
+            .map((l) => l.trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
     if (lines.isEmpty) return null;
 
     return _extractTotal(lines);
@@ -53,10 +59,31 @@ class ReceiptParser {
     // Level 2: Pembayaran digital / total umum
     // Level 3: Tunai fisik (CASH/TUNAI) — hanya digunakan sebagai fallback terakhir
     final priorities = [
-      ['GRAND TOTAL', 'TOTAL BAYAR', 'PEMBAYARAN SEBENARNYA', 'TOTAL TAGIHAN',
-       'TOTAL BELANJA', 'NET TOTAL', 'NETTO', 'TOTAL AKHIR'],
-      ['TOTAL HARGA', 'TOTAL', 'JUMLAH', 'AMOUNT', 'QRIS', 'DEBIT', 'KREDIT',
-       'GOPAY', 'OVO', 'SHOPEEPAY', 'DANA', 'VISA', 'CHARGE'],
+      [
+        'GRAND TOTAL',
+        'TOTAL BAYAR',
+        'PEMBAYARAN SEBENARNYA',
+        'TOTAL TAGIHAN',
+        'TOTAL BELANJA',
+        'NET TOTAL',
+        'NETTO',
+        'TOTAL AKHIR',
+      ],
+      [
+        'TOTAL HARGA',
+        'TOTAL',
+        'JUMLAH',
+        'AMOUNT',
+        'QRIS',
+        'DEBIT',
+        'KREDIT',
+        'GOPAY',
+        'OVO',
+        'SHOPEEPAY',
+        'DANA',
+        'VISA',
+        'CHARGE',
+      ],
       ['CASH', 'TUNAI', 'BAYAR'],
     ];
 
@@ -86,13 +113,15 @@ class ReceiptParser {
                 debugPrint("ReceiptParser: smart CASH resolved -> $smartTotal");
                 return smartTotal;
               }
-              // Jika gagal menemukan relasi matematika di sekitar kata CASH, 
+              // Jika gagal menemukan relasi matematika di sekitar kata CASH,
               // DILARANG mengambil angka pertama (karena sering jebol ke harga barang).
               // Lanjutkan loop agar jatuh ke metode Fallback Bottom-40%.
               continue;
             }
             prices.sort((a, b) => b.compareTo(a));
-            debugPrint("ReceiptParser: matched '${target.trim()}' -> ${prices.first}");
+            debugPrint(
+              "ReceiptParser: matched '${target.trim()}' -> ${prices.first}",
+            );
             return prices.first;
           }
         }
@@ -106,37 +135,42 @@ class ReceiptParser {
     for (final line in bottom) {
       allPrices.addAll(_extractPrices(line));
     }
-    
+
     // Filter angka negatif (diskon/pembulatan dibuang dari kandidat utama)
     final positiveBottomPrices = allPrices.where((p) => p > 0).toSet().toList();
-    
+
     // Coba temukan hubungan Cash - Kembali = Total
     if (positiveBottomPrices.isNotEmpty) {
       positiveBottomPrices.sort((a, b) => b.compareTo(a));
       // Hanya lihat 5-10 angka terbesar yang potensial
       final topPrices = positiveBottomPrices.take(10).toList();
-      
+
       for (int i = 0; i < topPrices.length; i++) {
         for (int j = i + 1; j < topPrices.length; j++) {
-           double maxVal = topPrices[i]; // Diduga Uang Tunai (e.g. 150.000)
-           double midVal = topPrices[j]; // Diduga Total Belanja (e.g. 120.800)
-           
-           if (maxVal <= midVal) continue;
-           double diff = maxVal - midVal;
-           
-           // Cari kembalian yang merupakan angka ketiga yang beda
-           bool hasChangeMatch = topPrices.any((val) => 
-              val != maxVal && val != midVal && (val - diff).abs() <= 1000
-           );
-           
-           if (hasChangeMatch && midVal > _minPrice) {
-               debugPrint("ReceiptParser: math relation found! Cash: $maxVal, Total: $midVal");
-               return midVal;
-           }
+          double maxVal = topPrices[i]; // Diduga Uang Tunai (e.g. 150.000)
+          double midVal = topPrices[j]; // Diduga Total Belanja (e.g. 120.800)
+
+          if (maxVal <= midVal) continue;
+          double diff = maxVal - midVal;
+
+          // Cari kembalian yang merupakan angka ketiga yang beda
+          bool hasChangeMatch = topPrices.any(
+            (val) =>
+                val != maxVal && val != midVal && (val - diff).abs() <= 1000,
+          );
+
+          if (hasChangeMatch && midVal > _minPrice) {
+            debugPrint(
+              "ReceiptParser: math relation found! Cash: $maxVal, Total: $midVal",
+            );
+            return midVal;
+          }
         }
       }
 
-      debugPrint("ReceiptParser: fallback bottom -> ${positiveBottomPrices.first}");
+      debugPrint(
+        "ReceiptParser: fallback bottom -> ${positiveBottomPrices.first}",
+      );
       return positiveBottomPrices.first;
     }
 
@@ -156,38 +190,42 @@ class ReceiptParser {
   }
 
   /// Cerdas membedakan Uang Tunai vs Total Belanja
-  static double? _resolveCashChange(List<String> normalized, int startLine, int currentJ) {
+  static double? _resolveCashChange(
+    List<String> normalized,
+    int startLine,
+    int currentJ,
+  ) {
     // Kumpulkan seluruh angka di 5-7 baris ke bawah setelah keyword CASH ditemukan
     final prices = <double>[];
     for (int k = 0; k <= 7 && startLine + k < normalized.length; k++) {
-       prices.addAll(_extractPrices(normalized[startLine + k]));
+      prices.addAll(_extractPrices(normalized[startLine + k]));
     }
-    
+
     // Filter angka negatif (diskon/pembulatan tidak dihitung sebagai kandidat pembayaran utama)
     final positivePrices = prices.where((p) => p > 0).toSet().toList();
-    
+
     if (positivePrices.length >= 2) {
       positivePrices.sort((a, b) => b.compareTo(a));
       // Cari hubungan Tunai - Kembali = Total Belanja
       // Membutuhkan 3 angka berbeda: Tunai (cash), Total (total), dan Kembalian (change)
       for (int m = 0; m < positivePrices.length; m++) {
         for (int n = m + 1; n < positivePrices.length; n++) {
-           double cash = positivePrices[m];
-           double total = positivePrices[n];
-           
-           // Tunai harus lebih besar dari Total Belanja
-           if (cash <= total) continue;
-           
-           double diff = cash - total;
-           
-           // Periksa apakah angka selisih ini benar-benar muncul sebagai angka *berbeda* di list (bukan dirinya sendiri)
-           bool hasChangeMatch = positivePrices.any((val) => 
-               val != cash && val != total && (val - diff).abs() <= 1000
-           );
-           
-           if (hasChangeMatch && total > _minPrice) {
-               return total;
-           }
+          double cash = positivePrices[m];
+          double total = positivePrices[n];
+
+          // Tunai harus lebih besar dari Total Belanja
+          if (cash <= total) continue;
+
+          double diff = cash - total;
+
+          // Periksa apakah angka selisih ini benar-benar muncul sebagai angka *berbeda* di list (bukan dirinya sendiri)
+          bool hasChangeMatch = positivePrices.any(
+            (val) => val != cash && val != total && (val - diff).abs() <= 1000,
+          );
+
+          if (hasChangeMatch && total > _minPrice) {
+            return total;
+          }
         }
       }
     }
@@ -207,15 +245,9 @@ class ReceiptParser {
 
     // Koreksi OCR typo context-aware: O→0, I→1, B→8 HANYA jika diapit digit
     // (mis. "0R15.000" → "0R15.000" ok, "INDOMARET" → tetap "INDOMARET")
-    s = s.replaceAllMapped(
-      RegExp(r'(?<=\d)[OQ](?=\d)'), (m) => '0',
-    );
-    s = s.replaceAllMapped(
-      RegExp(r'(?<=\d)[Il](?=\d)'), (m) => '1',
-    );
-    s = s.replaceAllMapped(
-      RegExp(r'(?<=\d)[B](?=\d)'), (m) => '8',
-    );
+    s = s.replaceAllMapped(RegExp(r'(?<=\d)[OQ](?=\d)'), (m) => '0');
+    s = s.replaceAllMapped(RegExp(r'(?<=\d)[Il](?=\d)'), (m) => '1');
+    s = s.replaceAllMapped(RegExp(r'(?<=\d)[B](?=\d)'), (m) => '8');
 
     // Bersihkan prefix RP/IDR
     s = s.replaceAll(RegExp(r'\b(?:RP|IDR)\.?\s*'), '');
@@ -228,7 +260,7 @@ class ReceiptParser {
   // ==========================================
   static List<double> _extractPrices(String line) {
     final result = <double>[];
-    
+
     // Jangan proses baris yang kelihatannya berisi kuantitas barang
     if (RegExp(r'\d+\s*[xX]\s*\d+').hasMatch(line)) return result;
     if (line.toUpperCase().contains('PCS')) return result;
@@ -250,7 +282,7 @@ class ReceiptParser {
       if (raw.length < 3) continue;
 
       final parsed = _parsePrice(raw);
-      if (parsed != null && _isValidPrice(parsed)) {
+      if (parsed != null && _isValidPrice(parsed, line, raw)) {
         result.add(parsed);
       }
     }
@@ -271,7 +303,7 @@ class ReceiptParser {
 
     final lastDot = s.lastIndexOf('.');
     final lastComma = s.lastIndexOf(',');
-    
+
     int lastSepIndex = lastDot > lastComma ? lastDot : lastComma;
 
     if (lastSepIndex != -1) {
@@ -281,7 +313,9 @@ class ReceiptParser {
       if (charsAfterSep == 1 || charsAfterSep == 2) {
         // Ini adalah desimal (mis. ,50 atau .00)
         // Hapus semua pemisah ribuan di depan, jadikan pemisah akhir sebagai '.'
-        String intPart = s.substring(0, lastSepIndex).replaceAll(RegExp(r'[.,]'), '');
+        String intPart = s
+            .substring(0, lastSepIndex)
+            .replaceAll(RegExp(r'[.,]'), '');
         String decPart = s.substring(lastSepIndex + 1);
         s = '$intPart.$decPart';
       } else {
@@ -297,9 +331,32 @@ class ReceiptParser {
     return double.tryParse(s);
   }
 
-  static bool _isValidPrice(double value) {
-    // Exclude tahun yang terbaca OCR dari tanggal (e.g. 2027, 2026)
-    if (value >= 1900 && value <= 2099) return false;
+  static final _dateLabel = RegExp(r'\b(?:TGL|TANGGAL|DATE|JAM|WAKTU|TIME)\b');
+  static final _datePattern = RegExp(
+    r'\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b|'
+    r'\b\d{4}[/\-.]\d{1,2}[/\-.]\d{1,2}\b',
+  );
+  static final _monthName = RegExp(
+    r'\b(?:JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGU|AUG|SEP|OKT|OCT|NOV|DES|DEC)\b',
+  );
+  static final _totalContext = RegExp(
+    r'\b(?:TOTAL|GRAND|SUBTOTAL|SUB TOTAL|TUNAI|BAYAR|CASH|AMOUNT|JUMLAH|NETTO)\b',
+  );
+
+  static bool _isDateContext(String line) {
+    return _dateLabel.hasMatch(line) ||
+        _datePattern.hasMatch(line) ||
+        _monthName.hasMatch(line);
+  }
+
+  static bool _isValidPrice(double value, String line, String raw) {
+    if (value >= 1900 && value <= 2099) {
+      final hasGrouping = raw.contains('.') || raw.contains(',');
+      final isTotalLine = _totalContext.hasMatch(line);
+      if (!hasGrouping && !isTotalLine && _isDateContext(line)) {
+        return false;
+      }
+    }
     if (value < _minPrice || value > _maxPrice) {
       return false;
     }

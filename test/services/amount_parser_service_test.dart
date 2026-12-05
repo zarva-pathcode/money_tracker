@@ -50,6 +50,11 @@ void main() {
       expect(AmountParserService.tryParseRaw('0', null), isNull);
       expect(AmountParserService.tryParseRaw('-100', null), isNull);
     });
+
+    test('tanda baca penutup token tidak merusak nominal', () {
+      expect(AmountParserService.tryParseRaw('25.000.', null), 25000);
+      expect(AmountParserService.tryParseRaw('2.000,', null), 2000);
+    });
   });
 
   group('_resolveAmount', () {

@@ -5,6 +5,7 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
+import 'package:money_tracker/utils/deep_link_router.dart';
 import 'package:money_tracker/utils/single_flight_guard.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
 import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
@@ -17,6 +18,7 @@ import 'package:money_tracker/services/speech_service.dart';
 import 'package:money_tracker/services/ocr_service.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/main.dart';
 import 'package:money_tracker/services/voice_transaction_service.dart';
@@ -77,23 +79,25 @@ class _MainScreenState extends State<MainScreen>
       if (pendingWidgetUri != null) {
         final uri = pendingWidgetUri!;
         pendingWidgetUri = null;
+        final action = DeepLinkRouter.parse(uri);
 
-        final voice = uri.queryParameters['voice'];
-        if (voice == 'true') {
-          _startRecording();
-          return;
+        switch (action.type) {
+          case DeepLinkActionType.home:
+            return;
+          case DeepLinkActionType.startVoice:
+            _startRecording();
+            return;
+          case DeepLinkActionType.addTransaction:
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder:
+                    (context) =>
+                        AddExpenseScreen(preSelectedCategory: action.category),
+              ),
+            );
+            return;
         }
-
-        final category = uri.queryParameters['category'];
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder:
-                (context) => AddExpenseScreen(
-                  preSelectedCategory: category == 'empty' ? null : category,
-                ),
-          ),
-        );
       }
     });
 
@@ -182,16 +186,21 @@ class _MainScreenState extends State<MainScreen>
 
   Future<void> _startRecording() async {
     if (_voiceExecution.isInFlight('voice-stop-save') || _isProcessing) return;
-    final available = await _speechService.initialize();
-    if (!available) {
+    final init = await _speechService.initializeWithStatus();
+    if (!init.isReady) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Speech-to-text tidak tersedia. Izin mikrofon belum diberikan.',
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                init.message,
+                style: const TextStyle(color: AppTheme.white),
+              ),
+              backgroundColor: AppTheme.deepInk,
+              behavior: SnackBarBehavior.floating,
             ),
-          ),
-        );
+          );
       }
       return;
     }
@@ -373,14 +382,34 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Future<void> _startScanFromHome() async {
-    final scannedPath = await OcrService.scanDocument();
-    if (scannedPath == null || !mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ScanReceiptScreen(initialImagePath: scannedPath),
-      ),
-    );
+    final result = await OcrService.scanDocument();
+    if (!mounted) return;
+
+    if (result.status == ScanReceiptStatus.success &&
+        result.imagePath != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ScanReceiptScreen(initialImagePath: result.imagePath),
+        ),
+      );
+      return;
+    }
+    if (result.status == ScanReceiptStatus.cancelled) return;
+
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message ??
+                'Gagal memindai struk. Coba lagi dengan pencahayaan yang cukup.',
+            style: const TextStyle(color: AppTheme.white),
+          ),
+          backgroundColor: AppTheme.deepInk,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   void _showAddTransactionBottomSheet(BuildContext context) {

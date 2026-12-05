@@ -19,6 +19,7 @@ import 'providers/widget_provider.dart';
 import 'package:home_widget/home_widget.dart';
 import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
+import 'utils/deep_link_router.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Uri? pendingWidgetUri;
@@ -69,16 +70,15 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _handleWidgetClick(Uri? uri) {
-    if (uri == null || uri.scheme != 'expensetracker') return;
-
-    if (uri.host == 'add') {
-      if (navigatorKey.currentState == null) {
-        pendingWidgetUri = uri;
+    final action = DeepLinkRouter.parse(uri);
+    switch (action.type) {
+      case DeepLinkActionType.home:
         return;
-      }
-
-      final voice = uri.queryParameters['voice'];
-      if (voice == 'true') {
+      case DeepLinkActionType.startVoice:
+        if (navigatorKey.currentState == null) {
+          pendingWidgetUri = uri;
+          return;
+        }
         final trigger = onWidgetVoiceTrigger;
         if (trigger != null) {
           trigger();
@@ -86,17 +86,19 @@ class _MyAppState extends State<MyApp> {
           pendingWidgetUri = uri;
         }
         return;
-      }
-
-      final category = uri.queryParameters['category'];
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          builder:
-              (context) => AddExpenseScreen(
-                preSelectedCategory: category == 'empty' ? null : category,
-              ),
-        ),
-      );
+      case DeepLinkActionType.addTransaction:
+        if (navigatorKey.currentState == null) {
+          pendingWidgetUri = uri;
+          return;
+        }
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder:
+                (context) =>
+                    AddExpenseScreen(preSelectedCategory: action.category),
+          ),
+        );
+        return;
     }
   }
 
