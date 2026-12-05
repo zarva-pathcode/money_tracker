@@ -1,10 +1,15 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
+import 'package:money_tracker/models/receipt_ocr_result.dart';
 import 'package:money_tracker/services/ocr_service.dart';
+import 'package:money_tracker/services/receipt_ocr_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
-import 'package:money_tracker/utils/receipt_parser.dart';
+import 'package:money_tracker/utils/app_logger.dart';
+import 'package:provider/provider.dart';
+
 import '../widgets/scan_initial_view.dart';
 import '../widgets/scan_processing_view.dart';
 import '../widgets/scan_result_view.dart';
@@ -23,9 +28,11 @@ class ScanReceiptScreen extends StatefulWidget {
 class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   File? _image;
   bool _isProcessing = false;
-  String _rawOcrText = "";
+  ReceiptOcrResult? _result;
   double? _detectedTotal;
   String? _errorMessage;
+
+  ReceiptOcrService? _ocrService;
 
   @override
   void initState() {
@@ -39,6 +46,20 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
         _processImage(widget.initialImagePath!);
       });
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ocrService = context.read<ReceiptOcrService>();
+  }
+
+  @override
+  void dispose() {
+    _ocrService?.cancel();
+    // Recognizer MLKit dipakai bersama; tutup agar resource platform bersih.
+    OcrService.dispose();
+    super.dispose();
   }
 
   /// Alur manual (fallback): buka kamera dulu, lalu proses hasilnya.
@@ -72,42 +93,47 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
       );
   }
 
-  /// Proses AI: ekstraksi teks + parsing total dari path gambar.
+  /// Proses hybrid: gateway dulu, fallback MLKit lokal bila perlu.
   Future<void> _processImage(String imagePath) async {
+    final service = _ocrService;
+    if (service == null) {
+      _showScanError('Layanan scan belum siap. Coba lagi.');
+      return;
+    }
+
     try {
       setState(() {
         _image = File(imagePath);
         _isProcessing = true;
         _errorMessage = null;
         _detectedTotal = null;
-        _rawOcrText = "";
+        _result = null;
       });
 
-      // Ekstraksi Teks (multi-pass otomatis)
-      final rawText = await OcrService.extractText(imagePath);
-
-      // Parsing total
-      final total = ReceiptParser.parseFromRawText(rawText);
-
+      final result = await service.extractReceipt(imagePath);
       if (!mounted) return;
+
       setState(() {
-        _rawOcrText = rawText;
-        _detectedTotal = total;
+        _result = result;
+        _detectedTotal = result.total;
         _isProcessing = false;
-        if (rawText.isEmpty) {
+        if (result.total == null) {
+          final raw = result.rawOcrText?.trim() ?? '';
           _errorMessage =
-              "Tidak ada teks terbaca. Coba scan ulang dengan pencahayaan lebih baik.";
-        } else if (total == null) {
-          _errorMessage =
-              "Teks terbaca tapi tidak dapat mendeteksi total. Lihat teks OCR di bawah dan edit manual.";
+              raw.isEmpty
+                  ? 'Tidak ada teks terbaca. Coba scan ulang dengan pencahayaan lebih baik.'
+                  : 'Teks terbaca tapi total belum terdeteksi. Periksa detail lalu isi manual.';
         }
       });
-    } catch (e) {
-      debugPrint("Scan Sequence Error type: ${e.runtimeType}");
+    } on ReceiptOcrCancelled {
+      // Layar sudah dibuang atau user menekan batal; tidak perlu fallback.
+      return;
+    } catch (error, stackTrace) {
+      AppLogger.error('OCR', 'Scan Sequence gagal', error, stackTrace);
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _errorMessage = OcrService.mapError(e);
+          _errorMessage = OcrService.mapError(error);
         });
       }
     }
@@ -119,25 +145,14 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
       MaterialPageRoute(
         builder:
             (context) => AddExpenseScreen(
-              preSelectedCategory: null,
+              preSelectedCategory: _result?.category,
               initialTransactionType: 'expense',
               preFilledAmount: amount,
-              preFilledNote: _firstOcrLine(),
+              preFilledNote: _result?.merchant,
+              preFilledDate: _result?.date,
             ),
       ),
     );
-  }
-
-  /// Baris teks bermakna pertama dari OCR (biasanya nama merchant)
-  /// untuk mengisi catatan transaksi otomatis.
-  String? _firstOcrLine() {
-    for (final line in _rawOcrText.split('\n')) {
-      final text = line.trim();
-      if (text.length >= 3) {
-        return text.length > 40 ? text.substring(0, 40) : text;
-      }
-    }
-    return null;
   }
 
   @override
@@ -173,10 +188,9 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
                     ] else ...[
                       ScanResultView(
                         image: _image,
+                        result: _result,
                         errorMessage: _errorMessage,
                         detectedTotal: _detectedTotal,
-                        merchant: _firstOcrLine(),
-                        rawOcrText: _rawOcrText,
                         onAmountEdited:
                             (value) => setState(() => _detectedTotal = value),
                         onProceed: _proceedWithAmount,

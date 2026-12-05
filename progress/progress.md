@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Logging terpusat selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **411/411 lulus (0 failed)**. Riwayat: Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **AI Agent berjalan dengan aman setelah worker diperbaiki** (dikonfirmasi user, 2026-12-06).
+- **Build Status:** ✅ OCR Hybrid (Task 4) selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **429/429 lulus (0 failed)**. Riwayat: Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **AI Agent berjalan dengan aman setelah worker diperbaiki** (dikonfirmasi user, 2026-12-06). OCR struk kini hybrid: `POST /v1/ocr` online-first + fallback MLKit lokal.
 
 ## In Progress
 
@@ -17,6 +17,40 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — OCR Struk Hybrid (Task 4)
+
+- **Model & kontrak**: `lib/models/receipt_ocr_result.dart` (`ReceiptOcrResult`, `ReceiptOcrItem`, `ReceiptOcrSource.gateway/local`); `lib/services/receipt_ocr_service.dart` (interface `extractReceipt`/`cancel`, `ReceiptOcrException`, `ReceiptOcrCancelled`).
+- **Kompresi**: `receipt_image_compressor.dart` memakai `compute()` isolate — orientasi, resize sisi terpanjang 1600/quality 80, lalu 1200/quality 65 jika hasil > 1.3 MiB; hasil bytes + Base64.
+- **3 layer service**: `GatewayOcrService` (`POST /v1/ocr`, `AbortableRequest`, timeout 30 detik, mapping 200/4xx/5xx/network/config), `LocalOcrService` (MLKit + `ReceiptParser` + merchant baris pertama), `HybridOcrService` (online-first + fallback lokal, tidak fallback saat cancel).
+- **DI**: `main.dart` mendaftarkan `Provider<ReceiptOcrService>` → `HybridOcrService`; `DeviceIdentityService` dipakai bersama `GatewayAiService`.
+- **UI**: `ScanReceiptScreen` memakai provider OCR, `cancel()` + `OcrService.dispose()` saat dispose, `AppLogger` menggantikan `debugPrint`; `ScanResultView` menampilkan merchant/tanggal/kategori/confidence/item + banner fallback, accordion raw hanya jika ada; tombol dan pill responsif untuk layar sempit/TextScaler besar. `AddExpenseScreen` menerima `preFilledDate` dan mencocokkan kategori case-insensitive.
+- **TextRecognizer**: lazy (`_textRecognizer ??= ...`) dan `dispose()` menutup + mereset agar scan berikutnya membuat recognizer baru.
+- **Test baru (18)**: kompresi 3; gateway 6 (200, 429, 504, cancel, config kosong, respons invalid); hybrid 6 (gateway sukses, 429, 502, offline, cancel tidak fallback, cancel diteruskan); widget 3 (gateway tanpa raw, lokal dengan raw, 320px + TextScaler 2.0).
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **429/429 lulus**; `dart format` seluruh file baru/berubah.
+- **Chaos Note — OCR Struk Hybrid**:
+  1. Skenario: worker membalas 429/502 atau perangkat offline saat scan.
+     Titik gagal: `lib/services/gateway_ocr_service.dart:138` dan `lib/services/hybrid_ocr_service.dart:25`.
+     Perilaku lama: scan struk gagal total; user tidak bisa melanjutkan transaksi.
+     Perbaikan: `ReceiptOcrException` membawa `fallbackReason`; hybrid menjalankan MLKit lokal dan menandai hasilnya.
+     Bukti: `fallback ke lokal saat kuota 429`, `fallback ke lokal saat 502`, `fallback ke lokal saat offline` (lulus).
+  2. Skenario: user menutup layar saat request gateway masih berjalan.
+     Titik gagal: `lib/services/gateway_ocr_service.dart:136`, `lib/features/scan/screens/scan_receipt_screen.dart:58`.
+     Perilaku lama: respons basi bisa memperbarui state setelah dispose atau memicu fallback yang tidak diminta.
+     Perbaikan: `cancel()` mengabort HTTP; `ReceiptOcrCancelled` diteruskan tanpa fallback; screen membatalkan di `dispose`.
+     Bukti: `cancel menghentikan request yang sedang berjalan`, `tidak fallback saat user membatalkan` (lulus).
+  3. Skenario: worker 200 tetapi `total` null/<=0 dan `merchant` kosong.
+     Titik gagal: `lib/services/gateway_ocr_service.dart` (`_parseSuccess`).
+     Perilaku lama: UI menampilkan Rp 0 seolah hasil valid.
+     Perbaikan: respons dianggap `INVALID_RESPONSE` → fallback lokal; total hanya diisi jika > 0.
+     Bukti: `200 tanpa total dan merchant dianggap respons tidak valid` (lulus).
+  4. Skenario: foto struk besar melewati batas body worker 2 MiB.
+     Titik gagal: `lib/services/receipt_image_compressor.dart:75-77`.
+     Perilaku lama: HTTP 413 dan scan gagal.
+     Perbaikan: kompres ulang ke 1200px/quality 65 setelah hasil pertama > 1.3 MiB.
+     Bukti: `kompres ulang ke 1200px saat hasil pertama melewati budget` (lulus).
+- **Catatan uang**: OCR hanya mengisi form; tidak ada penulisan Hive sampai user menyimpan, sehingga jalur atomik `SavingsService` yang sudah ada tetap berlaku.
+- **Next**: uji perangkat nyata untuk scan kamera/galeri + worker OCR; pertimbangkan indikator kuota `remainingQuota` bila UI membutuhkannya.
 
 ## Recently Completed (2026-12-06) — Logging Terpusat & Diagnosis AI
 

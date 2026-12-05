@@ -29,6 +29,7 @@ class AddExpenseScreen extends StatefulWidget {
   final String? initialTransactionType; // 'expense' or 'income'
   final double? preFilledAmount;
   final String? preFilledNote; // Catatan dari OCR struk / voice
+  final DateTime? preFilledDate; // Tanggal dari OCR struk
 
   const AddExpenseScreen({
     super.key,
@@ -36,6 +37,7 @@ class AddExpenseScreen extends StatefulWidget {
     this.initialTransactionType,
     this.preFilledAmount,
     this.preFilledNote,
+    this.preFilledDate,
   });
 
   @override
@@ -66,6 +68,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _showCustomKeyboard =
       true; // Default true agar langsung muncul saat dibuka
 
+  /// Pencocokan aman case-insensitive; null berarti tidak ada kategori cocok.
+  static String? _matchCategory(String raw, List<String> categories) {
+    final needle = raw.trim().toLowerCase();
+    for (final category in categories) {
+      if (category.toLowerCase() == needle) return category;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -78,16 +89,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       }
     }
 
-    if (widget.preSelectedCategory != null) {
-      _selectedCategory = widget.preSelectedCategory!;
-    }
-
     final manualCategories =
         _transactionType == 'expense'
             ? Constants.manualExpenseCategories
             : Constants.manualIncomeCategories;
+
+    if (widget.preSelectedCategory != null) {
+      final matched = _matchCategory(
+        widget.preSelectedCategory!,
+        manualCategories,
+      );
+      if (matched != null) _selectedCategory = matched;
+    }
+
     if (!manualCategories.contains(_selectedCategory)) {
       _selectedCategory = manualCategories.first;
+    }
+
+    if (widget.preFilledDate != null) {
+      final date = widget.preFilledDate!;
+      _selectedDate = DateTime(date.year, date.month, date.day);
     }
 
     if (widget.preFilledAmount != null && widget.preFilledAmount! > 0) {

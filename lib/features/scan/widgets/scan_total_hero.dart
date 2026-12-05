@@ -73,20 +73,29 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Total Belanja',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.slateText,
-                      fontWeight: FontWeight.w600,
+                  const Expanded(
+                    child: Text(
+                      'Total Belanja',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateText,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  ScanConfidenceBadge(
-                    hasError: widget.hasError,
-                    hasTotal: widget.detectedTotal != null,
-                    hasText: widget.hasText,
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: ScanConfidenceBadge(
+                        hasError: widget.hasError,
+                        hasTotal: widget.detectedTotal != null,
+                        hasText: widget.hasText,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -214,27 +223,34 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.deepInk,
                               ),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.emeraldTint,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Jadi catatan',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.emeraldPositive,
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.emeraldTint,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'Jadi catatan',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.emeraldPositive,
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -104,9 +104,10 @@ Uint8List? _combinedIsolate(Uint8List bytes) {
 }
 
 class OcrService {
-  static final TextRecognizer _textRecognizer = TextRecognizer(
-    script: TextRecognitionScript.latin,
-  );
+  static TextRecognizer? _textRecognizer;
+
+  static TextRecognizer get _recognizer =>
+      _textRecognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
 
   static const _maxRetries = 3;
   static const _minImageWidth = 1000;
@@ -226,7 +227,7 @@ class OcrService {
         }
 
         final inputImage = InputImage.fromFilePath(path);
-        final recognizedText = await _textRecognizer.processImage(inputImage);
+        final recognizedText = await _recognizer.processImage(inputImage);
         final text = recognizedText.text.trim();
         AppLogger.debug(
           'OCR',
@@ -329,6 +330,13 @@ class OcrService {
   }
 
   static void dispose() {
-    _textRecognizer.close();
+    final recognizer = _textRecognizer;
+    _textRecognizer = null;
+    if (recognizer == null) return;
+    try {
+      recognizer.close();
+    } catch (error) {
+      AppLogger.debug('OCR', 'Gagal menutup TextRecognizer', error);
+    }
   }
 }

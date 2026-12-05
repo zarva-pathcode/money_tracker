@@ -18,7 +18,11 @@ import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
 import 'services/device_identity_service.dart';
 import 'services/gateway_ai_service.dart';
+import 'services/gateway_ocr_service.dart';
 import 'services/hive_service.dart';
+import 'services/hybrid_ocr_service.dart';
+import 'services/local_ocr_service.dart';
+import 'services/receipt_ocr_service.dart';
 import 'services/savings_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
@@ -189,6 +193,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     final hs = widget.hiveService;
     final savingsService = SavingsService(hiveService: hs);
+    final identity = DeviceIdentityService(hiveService: hs);
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
@@ -227,7 +232,6 @@ class _MyAppState extends State<MyApp> {
         ),
         ChangeNotifierProvider(
           create: (ctx) {
-            final identity = DeviceIdentityService(hiveService: hs);
             return AiChatProvider(
               aiService: GatewayAiService(
                 baseUrl: AiGatewayConfig.baseUrl,
@@ -252,6 +256,18 @@ class _MyAppState extends State<MyApp> {
               },
             );
           },
+        ),
+        Provider<ReceiptOcrService>(
+          create:
+              (_) => HybridOcrService(
+                gateway: GatewayOcrService(
+                  baseUrl: AiGatewayConfig.baseUrl,
+                  appToken: AiGatewayConfig.appToken,
+                  deviceIdProvider: identity.getOrCreate,
+                  timeout: AiGatewayConfig.timeout,
+                ),
+                local: LocalOcrService(),
+              ),
         ),
         ChangeNotifierProvider(
           create: (_) => WidgetProvider(hiveService: hs)..initialSync(),
