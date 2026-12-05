@@ -149,7 +149,12 @@ class ImportService {
                 ? item
                 : Map<String, dynamic>.from(item);
         var exp = Expense.fromMap(map);
+        final parsedDate = _parseDateTime((map['date'] ?? '').toString(), '');
+        if (parsedDate == null) continue;
+        exp = exp.copyWith(date: parsedDate);
         if (!exp.amount.isFinite || exp.amount <= 0) continue;
+        exp = exp.copyWith(amount: exp.amount.roundToDouble());
+        if (exp.amount <= 0) continue;
         if (exp.id.trim().isEmpty || exp.id == 'null') {
           exp = exp.copyWith(id: _uuid.v4());
         }
@@ -172,8 +177,10 @@ class ImportService {
                 : Map<String, dynamic>.from(item);
         final id = (map['id'] ?? '').toString().trim();
         final title = (map['title'] ?? map['name'] ?? '').toString().trim();
-        final targetAmount = _finiteDouble(map['targetAmount']);
-        final currentAmount = _finiteDouble(map['currentAmount'] ?? 0);
+        final rawTarget = _finiteDouble(map['targetAmount']);
+        final rawCurrent = _finiteDouble(map['currentAmount'] ?? 0);
+        final targetAmount = rawTarget?.roundToDouble();
+        final currentAmount = rawCurrent?.roundToDouble();
         if (id.isEmpty ||
             id == 'null' ||
             title.isEmpty ||
@@ -207,7 +214,7 @@ class ImportService {
                 : Map<String, dynamic>.from(item);
         final id = (map['id'] ?? '').toString().trim();
         final category = (map['category'] ?? '').toString().trim();
-        final limitAmount = _finiteDouble(map['limitAmount']);
+        final limitAmount = _finiteDouble(map['limitAmount'])?.roundToDouble();
         final threshold = _finiteDouble(
           map['threshold'] ?? map['alertThreshold'] ?? 80.0,
         );
@@ -352,8 +359,10 @@ class ImportService {
       return row[idx].toString().trim();
     }
 
-    final amount = parseFlexibleAmount(cell('amount', 2));
-    if (amount == null) return null;
+    final parsedAmount = parseFlexibleAmount(cell('amount', 2));
+    if (parsedAmount == null) return null;
+    final amount = parsedAmount.roundToDouble();
+    if (amount <= 0) return null;
 
     final date = _parseDateTime(cell('date', 3), cell('time', 5));
     if (date == null) return null;
@@ -435,24 +444,36 @@ class ImportService {
   static DateTime? _parseDateTime(String dateRaw, String timeRaw) {
     if (dateRaw.isEmpty) return null;
 
-    DateTime? parsed = DateTime.tryParse(dateRaw);
-    if (parsed == null) {
+    final raw = dateRaw.trim();
+    DateTime? parsed;
+
+    final isoMatch = RegExp(
+      r'^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$',
+    ).firstMatch(raw);
+    if (isoMatch != null) {
+      final year = int.tryParse(isoMatch.group(1)!);
+      final month = int.tryParse(isoMatch.group(2)!);
+      final day = int.tryParse(isoMatch.group(3)!);
+      if (!_isValidCalendarDate(year, month, day)) return null;
+      parsed = DateTime.tryParse(raw);
+      if (parsed == null ||
+          parsed.year != year ||
+          parsed.month != month ||
+          parsed.day != day) {
+        return null;
+      }
+    } else {
       final dmyMatch = RegExp(
         r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
-      ).firstMatch(dateRaw);
+      ).firstMatch(raw);
       if (dmyMatch != null) {
         final day = int.tryParse(dmyMatch.group(1)!);
         final month = int.tryParse(dmyMatch.group(2)!);
         final year = int.tryParse(dmyMatch.group(3)!);
-        if (day != null &&
-            month != null &&
-            year != null &&
-            month >= 1 &&
-            month <= 12 &&
-            day >= 1 &&
-            day <= 31) {
-          parsed = DateTime(year, month, day);
-        }
+        if (!_isValidCalendarDate(year, month, day)) return null;
+        parsed = DateTime(year!, month!, day!);
+      } else {
+        parsed = DateTime.tryParse(raw);
       }
     }
     if (parsed == null) return null;
@@ -474,5 +495,14 @@ class ImportService {
       }
     }
     return parsed;
+  }
+
+  /// Round-trip DateTime menolak tanggal mustahil (31/02, 29/02 non-kabisat)
+  /// tanpa menormalkannya diam-diam ke bulan berikutnya.
+  static bool _isValidCalendarDate(int? year, int? month, int? day) {
+    if (year == null || month == null || day == null) return false;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    final dt = DateTime(year, month, day);
+    return dt.year == year && dt.month == month && dt.day == day;
   }
 }

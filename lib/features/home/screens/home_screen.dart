@@ -60,11 +60,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Consumer<ExpenseProvider>(
       builder: (context, provider, child) {
         final isCurrentMonth =
+            provider.selectedYear == DateTime.now().year &&
             provider.selectedMonthFilter.index == DateTime.now().month - 1;
-        final periodLabelOverride = (payDay > 1 && isCurrentMonth)
-            ? PeriodHelper.formatPeriodRange(payDay)
-            : null;
-        final hasActiveFilter = provider.startDate != null ||
+        final periodLabelOverride =
+            (payDay > 1 && isCurrentMonth)
+                ? PeriodHelper.formatPeriodRange(payDay)
+                : null;
+        final hasActiveFilter =
+            provider.startDate != null ||
             provider.minAmount != null ||
             provider.selectedSortFilter != SortFilter.newest;
 
@@ -84,8 +87,10 @@ class _HomeScreenState extends State<HomeScreen> {
               titleSpacing: 20,
               title: MonthPickerButton(
                 selectedMonth: provider.selectedMonthFilter,
+                selectedYear: provider.selectedYear,
                 labelOverride: periodLabelOverride,
-                onMonthChanged: (month) => provider.setMonthFilter(month),
+                onMonthChanged:
+                    (month, year) => provider.setMonthFilter(month, year: year),
               ),
               actions: [
                 Padding(
@@ -124,8 +129,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: HomeHeroCard(
                   showKekayaanMode: _showKekayaanMode,
-                  onModeChanged: (value) =>
-                      setState(() => _showKekayaanMode = value),
+                  onModeChanged:
+                      (value) => setState(() => _showKekayaanMode = value),
                   hasActiveFilter: hasActiveFilter,
                   onFilterTap: () {
                     showModalBottomSheet(

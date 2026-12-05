@@ -25,11 +25,15 @@ class MonthlyCashflowList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentMonth = year < DateTime.now().year ? 12 : DateTime.now().month;
-    final activeMonths = monthlyExpenses.keys.where((m) => m <= currentMonth).toList();
+    final activeMonths =
+        monthlyExpenses.keys.where((m) => m <= currentMonth).toList();
     activeMonths.sort((a, b) => b.compareTo(a));
 
-    final compactFormat =
-        NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+    final compactFormat = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,9 +68,8 @@ class MonthlyCashflowList extends StatelessWidget {
             }
 
             final isSurplusMonth = saving >= 0;
-            final statusColor = isSurplusMonth
-                ? AppTheme.emeraldPositive
-                : AppTheme.redDanger;
+            final statusColor =
+                isSurplusMonth ? AppTheme.emeraldPositive : AppTheme.redDanger;
             final statusBg =
                 isSurplusMonth ? AppTheme.emeraldTint : AppTheme.redTint;
             return GlassCard(
@@ -76,15 +79,22 @@ class MonthlyCashflowList extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(22),
                 onTap: () {
-                  final monthExpenses = allExpenses
-                      .where((e) =>
-                          e.date.month == month && e.date.year == year)
-                      .toList();
+                  final monthExpenses =
+                      allExpenses
+                          .where(
+                            (e) => e.date.month == month && e.date.year == year,
+                          )
+                          .toList();
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          MonthlyReportDetailScreen(month: month, expenses: monthExpenses),
+                      builder:
+                          (_) => MonthlyReportDetailScreen(
+                            month: month,
+                            year: year,
+                            expenses: monthExpenses,
+                            periodStart: DateTime(year, month, 1),
+                          ),
                     ),
                   );
                 },
@@ -103,7 +113,9 @@ class MonthlyCashflowList extends StatelessWidget {
                             ),
                             alignment: Alignment.center,
                             child: Text(
-                              Constants.months[month - 1].substring(0, 3).toUpperCase(),
+                              Constants.months[month - 1]
+                                  .substring(0, 3)
+                                  .toUpperCase(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: AppTheme.electricCobalt,
@@ -178,7 +190,8 @@ class MonthlyCashflowList extends StatelessWidget {
                                               fontSize: 11,
                                               color: statusColor,
                                               fontWeight: FontWeight.w700,
-                                              fontFeatures: AppTheme.tabularFigures,
+                                              fontFeatures:
+                                                  AppTheme.tabularFigures,
                                             ),
                                           ),
                                         ],
@@ -193,11 +206,12 @@ class MonthlyCashflowList extends StatelessWidget {
                                                 ? Icons.trending_down_rounded
                                                 : Icons.remove_rounded),
                                         size: 14,
-                                        color: isHigher
-                                            ? AppTheme.redDanger
-                                            : (isSaving
-                                                ? AppTheme.emeraldPositive
-                                                : AppTheme.mutedText),
+                                        color:
+                                            isHigher
+                                                ? AppTheme.redDanger
+                                                : (isSaving
+                                                    ? AppTheme.emeraldPositive
+                                                    : AppTheme.mutedText),
                                       ),
                                     ],
                                   ],

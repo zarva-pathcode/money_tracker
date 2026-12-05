@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/models/chart_data.dart';
+import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -14,6 +15,8 @@ import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/utils/period_helper.dart';
 import '../widgets/category_breakdown_list.dart';
 import '../widgets/category_detail_bottom_sheet.dart';
 import '../widgets/income_category_breakdown.dart';
@@ -59,6 +62,9 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     final analysisProvider = context.read<AnalysisProvider>();
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final planProvider = Provider.of<PlanProvider>(context);
+    final payDay = context.select<SettingsProvider, int>(
+      (settings) => settings.periodStartDay,
+    );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -128,8 +134,10 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
                   if (_tabController.index == 0)
                     MonthPickerButton(
                       selectedMonth: expenseProvider.selectedMonthFilter,
-                      onMonthChanged: (month) =>
-                          expenseProvider.setMonthFilter(month),
+                      selectedYear: expenseProvider.selectedYear,
+                      onMonthChanged:
+                          (month, year) =>
+                              expenseProvider.setMonthFilter(month, year: year),
                     )
                   else
                     _YearPillButton(
@@ -150,6 +158,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               analysisProvider,
               budgetProvider,
               planProvider,
+              payDay,
             ),
             _buildYearlyTab(
               context,
@@ -171,65 +180,72 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: AppGlassSheet.barrierColor,
-      builder: (ctx) => AppGlassSheet(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppGlassSheet.headerRow(
-              title: const Text(
-                'Pilih Tahun Laporan',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.deepInk,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: years.map((y) {
-                final selected = y == _selectedYear;
-                return InkWell(
-                  onTap: () {
-                    setState(() => _selectedYear = y);
-                    Navigator.pop(ctx);
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppTheme.deepInk
-                          : Colors.white.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected
-                            ? AppTheme.deepInk
-                            : AppTheme.white,
-                      ),
-                    ),
-                    child: Text(
-                      '$y',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? AppTheme.white : AppTheme.deepInk,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
+      builder:
+          (ctx) => AppGlassSheet(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppGlassSheet.headerRow(
+                  title: const Text(
+                    'Pilih Tahun Laporan',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepInk,
                     ),
                   ),
-                );
-              }).toList(),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children:
+                      years.map((y) {
+                        final selected = y == _selectedYear;
+                        return InkWell(
+                          onTap: () {
+                            setState(() => _selectedYear = y);
+                            Navigator.pop(ctx);
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  selected
+                                      ? AppTheme.deepInk
+                                      : Colors.white.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color:
+                                    selected
+                                        ? AppTheme.deepInk
+                                        : AppTheme.white,
+                              ),
+                            ),
+                            child: Text(
+                              '$y',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color:
+                                    selected
+                                        ? AppTheme.white
+                                        : AppTheme.deepInk,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -239,20 +255,35 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     AnalysisProvider analysisProvider,
     BudgetProvider budgetProvider,
     PlanProvider planProvider,
+    int payDay,
   ) {
     final isIncome = _showIncome;
-    final chartData = isIncome
-        ? _prepareIncomeChartData(analysisProvider)
-        : _prepareChartData(analysisProvider);
-    final incomeTotal = analysisProvider.filteredOperationalIncome;
-    final expenseTotal = analysisProvider.filteredOperationalExpenses;
+    final periodExpenses = analysisProvider.periodExpensesForSelection(payDay);
+    final chartData =
+        isIncome
+            ? _prepareIncomeChartData(analysisProvider, periodExpenses)
+            : _prepareChartData(analysisProvider, periodExpenses);
+    final incomeTotal = analysisProvider.operationalIncome(periodExpenses);
+    final expenseTotal = analysisProvider.operationalExpense(periodExpenses);
     final totalAmount = isIncome ? incomeTotal : expenseTotal;
     final netFlow = incomeTotal - expenseTotal;
-    final periodLabel = analysisProvider.currentMonthYear;
+    final periodLabel = analysisProvider.periodLabelForSelection(payDay);
+    final selectedMonth =
+        expenseProvider.selectedMonthFilter == MonthFilter.all
+            ? DateTime.now().month
+            : expenseProvider.selectedMonthFilter.index + 1;
+    final periodStart = PeriodHelper.getPeriodStartForMonth(
+      payDay,
+      expenseProvider.selectedYear,
+      selectedMonth,
+    );
 
-    final highlightTotals = isIncome
-        ? analysisProvider.getIncomeCategoryTotals()
-        : analysisProvider.getCategoryTotals();
+    final highlightTotals =
+        isIncome
+            ? analysisProvider.getIncomeCategoryTotals(
+              transactions: periodExpenses,
+            )
+            : analysisProvider.getCategoryTotals(transactions: periodExpenses);
     String? topCategory;
     double topCategoryAmount = 0;
     highlightTotals.forEach((name, amount) {
@@ -261,8 +292,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
         topCategory = name;
       }
     });
-    final topPercent =
-        totalAmount > 0 ? topCategoryAmount / totalAmount : 0.0;
+    final topPercent = totalAmount > 0 ? topCategoryAmount / totalAmount : 0.0;
 
     final currency = NumberFormat.currency(
       locale: 'id_ID',
@@ -275,7 +305,9 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
       (sum, p) => sum + p.currentAmount,
     );
 
-    final prevExpense = analysisProvider.getPreviousPeriodOperationalExpenses();
+    final prevExpense = analysisProvider.getPreviousPeriodOperationalExpenses(
+      payDay: payDay,
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
@@ -284,11 +316,15 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           MonthlySplineCard(
-            netFlow: netFlow,
-            expenseTotal: expenseTotal,
-            previousExpenseTotal: prevExpense,
-            expenses: expenseProvider.expenses,
-          ).animate().fadeIn(duration: 360.ms, curve: Curves.easeOut).slideY(
+                netFlow: netFlow,
+                expenseTotal: expenseTotal,
+                previousExpenseTotal: prevExpense,
+                periodStart: periodStart,
+                expenses: periodExpenses,
+              )
+              .animate()
+              .fadeIn(duration: 360.ms, curve: Curves.easeOut)
+              .slideY(
                 begin: 0.08,
                 end: 0,
                 duration: 360.ms,
@@ -296,43 +332,49 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               ),
           const SizedBox(height: 16),
           MonthlyDonutCard(
-            isIncome: isIncome,
-            totalAmount: totalAmount,
-            chartData: chartData,
-            periodLabel: periodLabel,
-            topCategory: topCategory,
-            topCategoryAmount: topCategoryAmount,
-            topPercent: topPercent,
-            currency: currency,
-            onToggleMode: () => setState(() => _showIncome = !_showIncome),
-            onTopCategoryTap: topCategory == null
-                ? null
-                : () {
-                    final cat = topCategory!;
-                    final typeStr = isIncome ? 'income' : 'expense';
-                    final catTxs = expenseProvider.expenses
-                        .where((e) => e.category == cat && e.type == typeStr)
-                        .toList()
-                      ..sort((a, b) => b.date.compareTo(a.date));
-                    BudgetItem? matchedBudget;
-                    for (final b in budgetProvider.budgets) {
-                      if (b.category == cat) {
-                        matchedBudget = b;
-                        break;
-                      }
-                    }
-                    CategoryDetailBottomSheet.show(
-                      context,
-                      categoryName: cat,
-                      transactions: catTxs,
-                      type: typeStr,
-                      periodLabel: periodLabel,
-                      categoryTotal: topCategoryAmount,
-                      grandTotal: totalAmount,
-                      budgetLimit: isIncome ? null : matchedBudget?.limitAmount,
-                    );
-                  },
-          )
+                isIncome: isIncome,
+                totalAmount: totalAmount,
+                chartData: chartData,
+                periodLabel: periodLabel,
+                topCategory: topCategory,
+                topCategoryAmount: topCategoryAmount,
+                topPercent: topPercent,
+                currency: currency,
+                onToggleMode: () => setState(() => _showIncome = !_showIncome),
+                onTopCategoryTap:
+                    topCategory == null
+                        ? null
+                        : () {
+                          final cat = topCategory!;
+                          final typeStr = isIncome ? 'income' : 'expense';
+                          final catTxs =
+                              periodExpenses
+                                  .where(
+                                    (e) =>
+                                        e.category == cat && e.type == typeStr,
+                                  )
+                                  .toList()
+                                ..sort((a, b) => b.date.compareTo(a.date));
+                          BudgetItem? matchedBudget;
+                          for (final b in budgetProvider.budgets) {
+                            if (b.category == cat) {
+                              matchedBudget = b;
+                              break;
+                            }
+                          }
+                          CategoryDetailBottomSheet.show(
+                            context,
+                            categoryName: cat,
+                            transactions: catTxs,
+                            type: typeStr,
+                            periodLabel: periodLabel,
+                            categoryTotal: topCategoryAmount,
+                            grandTotal: totalAmount,
+                            budgetLimit:
+                                isIncome ? null : matchedBudget?.limitAmount,
+                          );
+                        },
+              )
               .animate()
               .fadeIn(delay: 80.ms, duration: 360.ms, curve: Curves.easeOut)
               .slideY(
@@ -343,10 +385,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
                 curve: Curves.easeOutQuad,
               ),
           const SizedBox(height: 16),
-          WealthSummaryCard(
-            allTimeBalance: allTimeBal,
-            totalGoals: totalGoals,
-          ),
+          WealthSummaryCard(allTimeBalance: allTimeBal, totalGoals: totalGoals),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -361,28 +400,25 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               ),
               Text(
                 '${highlightTotals.length} kategori',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.mutedText,
-                ),
+                style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
               ),
             ],
           ),
           const SizedBox(height: 12),
           isIncome
               ? IncomeCategoryBreakdown(
-                  totals: highlightTotals,
-                  transactions: expenseProvider.expenses,
-                  grandTotal: incomeTotal,
-                  periodLabel: periodLabel,
-                )
+                totals: highlightTotals,
+                transactions: periodExpenses,
+                grandTotal: incomeTotal,
+                periodLabel: periodLabel,
+              )
               : ExpenseCategoryBreakdown(
-                  totals: highlightTotals,
-                  transactions: expenseProvider.expenses,
-                  grandTotal: expenseTotal,
-                  budgets: budgetProvider.budgets,
-                  periodLabel: periodLabel,
-                ),
+                totals: highlightTotals,
+                transactions: periodExpenses,
+                grandTotal: expenseTotal,
+                budgets: budgetProvider.budgets,
+                periodLabel: periodLabel,
+              ),
         ],
       ),
     );
@@ -401,18 +437,25 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     final prevExpenses = analysisProvider.getMonthlyExpenseTotals(prevYear);
     final prevIncomes = analysisProvider.getMonthlyIncomeTotals(prevYear);
 
-    final chartData = monthlyExpenses.entries.map((e) {
-      return YearlyChartData(
-        month: Constants.months[e.key - 1].substring(0, 3),
-        expense: e.value,
-        income: monthlyIncomes[e.key] ?? 0,
-        monthIndex: e.key,
-      );
-    }).toList();
+    final chartData =
+        monthlyExpenses.entries.map((e) {
+          return YearlyChartData(
+            month: Constants.months[e.key - 1].substring(0, 3),
+            expense: e.value,
+            income: monthlyIncomes[e.key] ?? 0,
+            monthIndex: e.key,
+          );
+        }).toList();
 
     final monthsSoFar = year < DateTime.now().year ? 12 : DateTime.now().month;
-    final totalExpenseYear = monthlyExpenses.values.fold(0.0, (sum, v) => sum + v);
-    final totalIncomeYear = monthlyIncomes.values.fold(0.0, (sum, v) => sum + v);
+    final totalExpenseYear = monthlyExpenses.values.fold(
+      0.0,
+      (sum, v) => sum + v,
+    );
+    final totalIncomeYear = monthlyIncomes.values.fold(
+      0.0,
+      (sum, v) => sum + v,
+    );
     final averageMonthlyExpense =
         monthsSoFar > 0 ? totalExpenseYear / monthsSoFar : 0.0;
     final averageMonthlyIncome =
@@ -426,36 +469,21 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
 
     final prevTotalExpense = prevExpenses.values.fold(0.0, (sum, v) => sum + v);
     final prevTotalIncome = prevIncomes.values.fold(0.0, (sum, v) => sum + v);
-    final expenseChange = prevTotalExpense > 0
-        ? ((totalExpenseYear - prevTotalExpense) / prevTotalExpense * 100)
-        : 0.0;
-    final incomeChange = prevTotalIncome > 0
-        ? ((totalIncomeYear - prevTotalIncome) / prevTotalIncome * 100)
-        : 0.0;
+    final expenseChange =
+        prevTotalExpense > 0
+            ? ((totalExpenseYear - prevTotalExpense) / prevTotalExpense * 100)
+            : 0.0;
+    final incomeChange =
+        prevTotalIncome > 0
+            ? ((totalIncomeYear - prevTotalIncome) / prevTotalIncome * 100)
+            : 0.0;
 
     final allTimeBal = analysisProvider.allTimeBalance;
-    final totalGoals =
-        planProvider.plans.fold<double>(0, (sum, p) => sum + p.currentAmount);
-
-    final now = DateTime.now();
-    final thisMonthSavings = expenseProvider.allExpenses
-        .where(
-          (e) =>
-              e.type == 'expense' &&
-              e.category == 'Tabungan' &&
-              e.date.month == now.month &&
-              e.date.year == now.year,
-        )
-        .fold<double>(0, (sum, e) => sum + e.amount);
-    final thisMonthWithdrawals = expenseProvider.allExpenses
-        .where(
-          (e) =>
-              e.type == 'income' &&
-              e.category == 'Tabungan' &&
-              e.date.month == now.month &&
-              e.date.year == now.year,
-        )
-        .fold<double>(0, (sum, e) => sum + e.amount);
+    final totalGoals = planProvider.plans.fold<double>(
+      0,
+      (sum, p) => sum + p.currentAmount,
+    );
+    final yearlyNetSaving = analysisProvider.yearlyNetSaving(year);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
@@ -463,42 +491,42 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (year < DateTime.now().year) ...[
-            YoyComparisonCard(
-              expenseChange: expenseChange,
-              incomeChange: incomeChange,
-              compareYear: prevYear,
-            ),
-            const SizedBox(height: 16),
-          ],
-          YearlyBarChart(data: chartData),
-          const SizedBox(height: 16),
-          CashFlowChart(data: chartData),
-          const SizedBox(height: 16),
-          ReportStatGrid(
-            avgExpense: averageMonthlyExpense,
-            avgIncome: averageMonthlyIncome,
-            highestMonth: highestMonth?.key,
-            highestValue: highestMonth?.value ?? 0,
-          ),
-          const SizedBox(height: 16),
-          WealthSummaryCard(
-            allTimeBalance: allTimeBal,
-            totalGoals: totalGoals,
-          ),
-          const SizedBox(height: 20),
-          MonthlyCashflowList(
-            monthlyExpenses: monthlyExpenses,
-            monthlyIncomes: monthlyIncomes,
-            allExpenses: expenseProvider.allExpenses,
-            year: year,
-          ),
-          const SizedBox(height: 20),
-          GoalsSummaryCard(
-            plans: planProvider.plans,
-            netSaving: thisMonthSavings - thisMonthWithdrawals,
-          ),
-        ]
+              if (year < DateTime.now().year) ...[
+                YoyComparisonCard(
+                  expenseChange: expenseChange,
+                  incomeChange: incomeChange,
+                  compareYear: prevYear,
+                ),
+                const SizedBox(height: 16),
+              ],
+              YearlyBarChart(data: chartData),
+              const SizedBox(height: 16),
+              CashFlowChart(data: chartData),
+              const SizedBox(height: 16),
+              ReportStatGrid(
+                avgExpense: averageMonthlyExpense,
+                avgIncome: averageMonthlyIncome,
+                highestMonth: highestMonth?.key,
+                highestValue: highestMonth?.value ?? 0,
+              ),
+              const SizedBox(height: 16),
+              WealthSummaryCard(
+                allTimeBalance: allTimeBal,
+                totalGoals: totalGoals,
+              ),
+              const SizedBox(height: 20),
+              MonthlyCashflowList(
+                monthlyExpenses: monthlyExpenses,
+                monthlyIncomes: monthlyIncomes,
+                allExpenses: expenseProvider.allExpenses,
+                year: year,
+              ),
+              const SizedBox(height: 20),
+              GoalsSummaryCard(
+                plans: planProvider.plans,
+                netSaving: yearlyNetSaving,
+              ),
+            ]
             .animate(interval: 45.ms)
             .fadeIn(duration: 360.ms, curve: Curves.easeOut)
             .slideY(
@@ -511,8 +539,13 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     );
   }
 
-  List<ChartData> _prepareChartData(AnalysisProvider provider) {
-    final categoryData = provider.getCategoryDataForChart();
+  List<ChartData> _prepareChartData(
+    AnalysisProvider provider,
+    List<Expense> transactions,
+  ) {
+    final categoryData = provider.getCategoryDataForChart(
+      transactions: transactions,
+    );
     final chartData = <ChartData>[];
 
     categoryData.forEach((category, amount) {
@@ -528,8 +561,13 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     return chartData;
   }
 
-  List<ChartData> _prepareIncomeChartData(AnalysisProvider provider) {
-    final categoryData = provider.getIncomeCategoryDataForChart();
+  List<ChartData> _prepareIncomeChartData(
+    AnalysisProvider provider,
+    List<Expense> transactions,
+  ) {
+    final categoryData = provider.getIncomeCategoryDataForChart(
+      transactions: transactions,
+    );
     final chartData = <ChartData>[];
 
     categoryData.forEach((category, amount) {

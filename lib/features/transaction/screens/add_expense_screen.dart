@@ -160,7 +160,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   void _addQuickAmount(int value) {
     final current = Formatters.parseFormattedNumber(_amountController.text);
     _amountController.text = Formatters.formatNumberInput(
-      (current + value).toInt().toString(),
+      (current + value).round().toString(),
     );
   }
 
@@ -664,8 +664,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     key: const Key('split_confirm_button'),
                     onPressed: () => Navigator.pop(dialogContext, true),
                     child: Text(
-                      'Bayar Split (Rp ${Formatters.formatNumber(fromPlan.toInt())} '
-                      'Tabungan + Rp ${Formatters.formatNumber(fromWallet.toInt())} Kas)',
+                      'Bayar Split (Rp ${Formatters.formatNumber(fromPlan.round())} '
+                      'Tabungan + Rp ${Formatters.formatNumber(fromWallet.round())} Kas)',
                     ),
                   ),
                 ],

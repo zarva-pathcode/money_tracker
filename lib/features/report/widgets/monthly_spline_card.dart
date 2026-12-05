@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/week_bucket_helper.dart';
 
 /// Titik data mingguan untuk [MonthlySplineCard].
 class WeeklySplinePoint {
@@ -23,6 +24,7 @@ class MonthlySplineCard extends StatefulWidget {
   final double expenseTotal;
   final List<Expense> expenses;
   final double? previousExpenseTotal;
+  final DateTime? periodStart;
 
   const MonthlySplineCard({
     super.key,
@@ -30,20 +32,25 @@ class MonthlySplineCard extends StatefulWidget {
     required this.expenseTotal,
     required this.expenses,
     this.previousExpenseTotal,
+    this.periodStart,
   });
 
-  /// Mengelompokkan transaksi pengeluaran operasional (non-Tabungan) ke Mg 1..Mg 4.
-  static List<WeeklySplinePoint> bucketWeeklyExpenses(List<Expense> expenses) {
-    final buckets = <double>[0, 0, 0, 0];
-    for (final e in expenses) {
-      if (e.type != 'expense' || e.category == 'Tabungan') continue;
-      if (e.amount.isNaN || e.amount.isInfinite || e.amount <= 0) continue;
-      final weekIndex = ((e.date.day - 1) ~/ 7).clamp(0, 3);
-      buckets[weekIndex] += e.amount;
-    }
+  /// Mengelompokkan transaksi pengeluaran operasional (non-Tabungan) ke 5
+  /// bucket minggu memakai aturan [WeekBucketHelper].
+  static List<WeeklySplinePoint> bucketWeeklyExpenses(
+    List<Expense> expenses, {
+    DateTime? periodStart,
+  }) {
+    final start =
+        periodStart ??
+        (expenses.isEmpty
+            ? DateTime(2000, 1, 1)
+            : DateTime(expenses.first.date.year, expenses.first.date.month, 1));
+    final buckets = WeekBucketHelper.summarize(expenses, periodStart: start);
     return List.generate(
-      4,
-      (i) => WeeklySplinePoint(label: 'Mg ${i + 1}', amount: buckets[i]),
+      buckets.length,
+      (i) =>
+          WeeklySplinePoint(label: 'Mg ${i + 1}', amount: buckets[i].expense),
     );
   }
 
@@ -58,7 +65,8 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
   void didUpdateWidget(covariant MonthlySplineCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expenseTotal != widget.expenseTotal ||
-        oldWidget.expenses.length != widget.expenses.length) {
+        oldWidget.expenses.length != widget.expenses.length ||
+        oldWidget.periodStart != widget.periodStart) {
       _selectedIndex = null;
     }
   }
@@ -80,22 +88,25 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
   }
 
   void _selectIndex(int index) {
-    final clamped = index.clamp(0, 3);
+    final clamped = index.clamp(0, WeekBucketHelper.bucketCount - 1);
     if (_selectedIndex == clamped) return;
     HapticFeedback.selectionClick();
     setState(() => _selectedIndex = clamped);
   }
 
-  void _selectNearest(double localX, double totalWidth) {
+  void _selectNearest(double localX, double totalWidth, int pointCount) {
     const padX = 8.0;
     final plotW = math.max(1.0, totalWidth - padX * 2);
     final rel = ((localX - padX) / plotW).clamp(0.0, 1.0);
-    _selectIndex((rel * 3).round());
+    _selectIndex((rel * (pointCount - 1)).round());
   }
 
   @override
   Widget build(BuildContext context) {
-    final points = MonthlySplineCard.bucketWeeklyExpenses(widget.expenses);
+    final points = MonthlySplineCard.bucketWeeklyExpenses(
+      widget.expenses,
+      periodStart: widget.periodStart,
+    );
     final hasAny = points.any((p) => p.amount > 0);
     final currency = NumberFormat.currency(
       locale: 'id_ID',
@@ -134,9 +145,15 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
         }
       }
     }
-    final activeIndex = (_selectedIndex ?? peakIndex).clamp(0, 3);
+    final activeIndex = (_selectedIndex ?? peakIndex).clamp(
+      0,
+      points.length - 1,
+    );
     final activePoint = points[activeIndex];
-    const alignStops = <double>[-1.0, -0.33, 0.33, 1.0];
+    final alignX =
+        points.length <= 1
+            ? 0.0
+            : -1.0 + (2.0 * activeIndex / (points.length - 1));
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -207,10 +224,7 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
               child: Center(
                 child: Text(
                   'Belum ada arus kas di periode ini',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.mutedText,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                 ),
               ),
             )
@@ -219,7 +233,7 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
             AnimatedAlign(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              alignment: Alignment(alignStops[activeIndex], 0),
+              alignment: Alignment(alignX, 0),
               child: Container(
                 key: const ValueKey('spline_callout_pill'),
                 padding: const EdgeInsets.symmetric(
@@ -258,8 +272,12 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
                 builder: (context, constraints) {
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTapDown: (d) =>
-                        _selectNearest(d.localPosition.dx, constraints.maxWidth),
+                    onTapDown:
+                        (d) => _selectNearest(
+                          d.localPosition.dx,
+                          constraints.maxWidth,
+                          points.length,
+                        ),
                     child: CustomPaint(
                       size: Size(constraints.maxWidth, 108),
                       painter: _MonthlySplinePainter(
@@ -292,9 +310,10 @@ class _MonthlySplineCardState extends State<MonthlySplineCard> {
                           fontSize: 11,
                           fontWeight:
                               isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: isSelected
-                              ? AppTheme.electricCobalt
-                              : AppTheme.mutedText,
+                          color:
+                              isSelected
+                                  ? AppTheme.electricCobalt
+                                  : AppTheme.mutedText,
                         ),
                       ),
                     ),
@@ -313,10 +332,7 @@ class _MonthlySplinePainter extends CustomPainter {
   final List<WeeklySplinePoint> points;
   final int activeIndex;
 
-  _MonthlySplinePainter({
-    required this.points,
-    required this.activeIndex,
-  });
+  _MonthlySplinePainter({required this.points, required this.activeIndex});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -330,9 +346,10 @@ class _MonthlySplinePainter extends CustomPainter {
     final plotH = baselineY - padTop;
 
     // 3 garis grid horizontal tipis dan samar di belakang kurva
-    final gridPaint = Paint()
-      ..color = AppTheme.trackNeutral.withValues(alpha: 0.35)
-      ..strokeWidth = 0.75;
+    final gridPaint =
+        Paint()
+          ..color = AppTheme.trackNeutral.withValues(alpha: 0.35)
+          ..strokeWidth = 0.75;
     for (final y in [padTop, padTop + plotH * 0.5, baselineY]) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
@@ -388,56 +405,54 @@ class _MonthlySplinePainter extends CustomPainter {
       final c1x = xs[i] + stepX / 3.0;
       final c1y = (ys[i] + m[i] * stepX / 3.0).clamp(padTop * 0.5, baselineY);
       final c2x = xs[i + 1] - stepX / 3.0;
-      final c2y =
-          (ys[i + 1] - m[i + 1] * stepX / 3.0).clamp(padTop * 0.5, baselineY);
+      final c2y = (ys[i + 1] - m[i + 1] * stepX / 3.0).clamp(
+        padTop * 0.5,
+        baselineY,
+      );
       strokePath.cubicTo(c1x, c1y, c2x, c2y, xs[i + 1], ys[i + 1]);
     }
 
-    final fillPath = Path.from(strokePath)
-      ..lineTo(xs.last, baselineY)
-      ..lineTo(xs.first, baselineY)
-      ..close();
+    final fillPath =
+        Path.from(strokePath)
+          ..lineTo(xs.last, baselineY)
+          ..lineTo(xs.first, baselineY)
+          ..close();
 
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          AppTheme.electricCobalt.withValues(alpha: 0.22),
-          AppTheme.electricCobalt.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromLTWH(0, padTop, size.width, plotH));
+    final fillPaint =
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppTheme.electricCobalt.withValues(alpha: 0.22),
+              AppTheme.electricCobalt.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromLTWH(0, padTop, size.width, plotH));
     canvas.drawPath(fillPath, fillPaint);
 
-    final linePaint = Paint()
-      ..color = AppTheme.electricCobalt
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    final linePaint =
+        Paint()
+          ..color = AppTheme.electricCobalt
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.0
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(strokePath, linePaint);
 
     // Garis panduan vertikal & titik aktif
     final activePoint = Offset(xs[activeIndex], ys[activeIndex]);
-    final guidePaint = Paint()
-      ..color = AppTheme.electricCobalt.withValues(alpha: 0.30)
-      ..strokeWidth = 1.4;
-    canvas.drawLine(
-      activePoint,
-      Offset(activePoint.dx, baselineY),
-      guidePaint,
-    );
+    final guidePaint =
+        Paint()
+          ..color = AppTheme.electricCobalt.withValues(alpha: 0.30)
+          ..strokeWidth = 1.4;
+    canvas.drawLine(activePoint, Offset(activePoint.dx, baselineY), guidePaint);
 
     canvas.drawCircle(
       activePoint,
       9.5,
       Paint()..color = AppTheme.electricCobalt.withValues(alpha: 0.16),
     );
-    canvas.drawCircle(
-      activePoint,
-      6.2,
-      Paint()..color = AppTheme.white,
-    );
+    canvas.drawCircle(activePoint, 6.2, Paint()..color = AppTheme.white);
     canvas.drawCircle(
       activePoint,
       4.2,

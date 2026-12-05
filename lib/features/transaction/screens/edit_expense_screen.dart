@@ -68,7 +68,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     _titleController = TextEditingController(text: widget.expense.title);
     _amountController = TextEditingController(
       text: Formatters.formatNumberInput(
-        widget.expense.amount.toStringAsFixed(0),
+        widget.expense.amount.round().toString(),
       ),
     );
     _numericInput = NumericInputController(controller: _amountController);
@@ -112,7 +112,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   void _addQuickAmount(int value) {
     final current = Formatters.parseFormattedNumber(_amountController.text);
     _amountController.text = Formatters.formatNumberInput(
-      (current + value).toInt().toString(),
+      (current + value).round().toString(),
     );
   }
 

@@ -25,6 +25,11 @@ class QuickRecentWidget : HomeWidgetProvider() {
             // Header
             val balance = widgetData.getString("recent_balance", "0") ?: "0"
             val expenses = widgetData.getString("recent_expenses", "0") ?: "0"
+            val balanceLabel = widgetData.getString("recent_label", "Saldo Tersedia") ?: "Saldo Tersedia"
+            val periodLabel = widgetData.getString("recent_period_label", "") ?: ""
+            views.setTextViewText(R.id.widget_recent_balance_label, "$balanceLabel:")
+            views.setTextViewText(R.id.widget_recent_expense_label,
+                if (periodLabel.isNotEmpty()) "Pengeluaran $periodLabel:" else "Pengeluaran:")
             views.setTextViewText(R.id.widget_recent_balance, "Rp$balance")
             views.setTextViewText(R.id.widget_recent_expenses, "Rp$expenses")
 

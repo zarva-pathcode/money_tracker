@@ -19,12 +19,12 @@ class ReminderSetting {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'isActive': isActive,
-        'hour': time.hour,
-        'minute': time.minute,
-      };
+    'id': id,
+    'label': label,
+    'isActive': isActive,
+    'hour': time.hour,
+    'minute': time.minute,
+  };
 
   factory ReminderSetting.fromJson(Map<String, dynamic> json) {
     int toInt(dynamic v, int fallback) {
@@ -57,11 +57,14 @@ class ReminderSetting {
 
 class SettingsProvider with ChangeNotifier {
   final HiveService _hiveService;
-  
+  final VoidCallback? onPeriodStartDayChanged;
+
   late List<ReminderSetting> reminders;
 
-  SettingsProvider({required HiveService hiveService})
-      : _hiveService = hiveService {
+  SettingsProvider({
+    required HiveService hiveService,
+    this.onPeriodStartDayChanged,
+  }) : _hiveService = hiveService {
     _loadSettings();
   }
 
@@ -70,15 +73,14 @@ class SettingsProvider with ChangeNotifier {
     if (rawJson != null) {
       try {
         final List<dynamic> decoded = jsonDecode(rawJson.toString());
-        reminders = decoded
-            .whereType<Map>()
-            .map((item) {
-              final map = item is Map<String, dynamic>
-                  ? item
-                  : Map<String, dynamic>.from(item);
+        reminders =
+            decoded.whereType<Map>().map((item) {
+              final map =
+                  item is Map<String, dynamic>
+                      ? item
+                      : Map<String, dynamic>.from(item);
               return ReminderSetting.fromJson(map);
-            })
-            .toList();
+            }).toList();
         return;
       } catch (e) {
         debugPrint("Error loading reminders_list JSON: $e");
@@ -86,7 +88,8 @@ class SettingsProvider with ChangeNotifier {
     }
 
     // Check legacy migration
-    final hasLegacyData = _hiveService.getSetting<dynamic>('rem_101_active', null) != null ||
+    final hasLegacyData =
+        _hiveService.getSetting<dynamic>('rem_101_active', null) != null ||
         _hiveService.getSetting<dynamic>('rem_102_active', null) != null ||
         _hiveService.getSetting<dynamic>('rem_103_active', null) != null;
 
@@ -107,9 +110,24 @@ class SettingsProvider with ChangeNotifier {
     } else {
       // Default 3 presets for new user
       reminders = [
-        ReminderSetting(id: 101, label: 'Pagi', isActive: false, time: const TimeOfDay(hour: 9, minute: 0)),
-        ReminderSetting(id: 102, label: 'Siang', isActive: false, time: const TimeOfDay(hour: 13, minute: 0)),
-        ReminderSetting(id: 103, label: 'Malam', isActive: false, time: const TimeOfDay(hour: 20, minute: 0)),
+        ReminderSetting(
+          id: 101,
+          label: 'Pagi',
+          isActive: false,
+          time: const TimeOfDay(hour: 9, minute: 0),
+        ),
+        ReminderSetting(
+          id: 102,
+          label: 'Siang',
+          isActive: false,
+          time: const TimeOfDay(hour: 13, minute: 0),
+        ),
+        ReminderSetting(
+          id: 103,
+          label: 'Malam',
+          isActive: false,
+          time: const TimeOfDay(hour: 20, minute: 0),
+        ),
       ];
       _saveReminders();
     }
@@ -119,7 +137,7 @@ class SettingsProvider with ChangeNotifier {
     final isActive = _hiveService.getSetting('rem_${id}_active', false);
     final hour = _hiveService.getSetting('rem_${id}_hour', defH);
     final minute = _hiveService.getSetting('rem_${id}_minute', defM);
-    
+
     return ReminderSetting(
       id: id,
       label: label,
@@ -149,7 +167,8 @@ class SettingsProvider with ChangeNotifier {
   }
 
   // --- Budget Alerts ---
-  bool get budgetAlertsEnabled => _hiveService.getSetting('budget_alerts_enabled', true);
+  bool get budgetAlertsEnabled =>
+      _hiveService.getSetting('budget_alerts_enabled', true);
 
   Future<void> setBudgetAlertsEnabled(bool value) async {
     await _hiveService.setSetting('budget_alerts_enabled', value);
@@ -162,6 +181,7 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setPeriodStartDay(int day) async {
     await _hiveService.setSetting('period_start_day', day.clamp(1, 31));
     notifyListeners();
+    onPeriodStartDayChanged?.call();
   }
 
   Future<void> addReminder(String label, TimeOfDay time) async {
@@ -184,13 +204,18 @@ class SettingsProvider with ChangeNotifier {
 
     final hasPerm = await NotificationService.requestAndCheckPermission();
     if (!hasPerm) {
-      _showSnackBar('Izin notifikasi belum diberikan. Pengingat dibuat tanpa notifikasi aktif.');
+      _showSnackBar(
+        'Izin notifikasi belum diberikan. Pengingat dibuat tanpa notifikasi aktif.',
+      );
       return;
     }
 
-    final exactAlarmGranted = await NotificationService.requestExactAlarmPermission();
+    final exactAlarmGranted =
+        await NotificationService.requestExactAlarmPermission();
     if (!exactAlarmGranted && Platform.isAndroid) {
-      _showSnackBar('Izin Alarm Eksak ditolak. Notifikasi mungkin telat muncul karena mode hemat baterai Android 14+.');
+      _showSnackBar(
+        'Izin Alarm Eksak ditolak. Notifikasi mungkin telat muncul karena mode hemat baterai Android 14+.',
+      );
     }
 
     final result = await NotificationService.scheduleDaily(
@@ -205,7 +230,9 @@ class SettingsProvider with ChangeNotifier {
     } else {
       final h = time.hour.toString().padLeft(2, '0');
       final m = time.minute.toString().padLeft(2, '0');
-      _showSnackBar('Notifikasi ${newRem.label} aktif — akan muncul setiap jam $h:$m');
+      _showSnackBar(
+        'Notifikasi ${newRem.label} aktif — akan muncul setiap jam $h:$m',
+      );
     }
   }
 
@@ -221,7 +248,12 @@ class SettingsProvider with ChangeNotifier {
     _showSnackBar('Pengingat "${deleted.label}" berhasil dihapus');
   }
 
-  Future<void> updateReminder(int id, bool isActive, TimeOfDay newTime, {String? newLabel}) async {
+  Future<void> updateReminder(
+    int id,
+    bool isActive,
+    TimeOfDay newTime, {
+    String? newLabel,
+  }) async {
     final index = reminders.indexWhere((r) => r.id == id);
     if (index == -1) return;
 
@@ -240,13 +272,18 @@ class SettingsProvider with ChangeNotifier {
     if (isActive) {
       final hasPerm = await NotificationService.requestAndCheckPermission();
       if (!hasPerm) {
-        _showSnackBar('Izin notifikasi belum diberikan. Buka Pengaturan > Notifikasi > Money Tracker untuk mengaktifkan.');
+        _showSnackBar(
+          'Izin notifikasi belum diberikan. Buka Pengaturan > Notifikasi > Money Tracker untuk mengaktifkan.',
+        );
         return;
       }
-      
-      final exactAlarmGranted = await NotificationService.requestExactAlarmPermission();
+
+      final exactAlarmGranted =
+          await NotificationService.requestExactAlarmPermission();
       if (!exactAlarmGranted && Platform.isAndroid) {
-        _showSnackBar('Izin Alarm Eksak ditolak. Notifikasi mungkin telat muncul karena mode hemat baterai Android 14+.');
+        _showSnackBar(
+          'Izin Alarm Eksak ditolak. Notifikasi mungkin telat muncul karena mode hemat baterai Android 14+.',
+        );
       }
 
       final result = await NotificationService.scheduleDaily(
@@ -265,7 +302,7 @@ class SettingsProvider with ChangeNotifier {
         _showSnackBar('Notifikasi $label aktif — akan muncul setiap jam $h:$m');
       }
     } else {
-    await NotificationService.cancelReminder(id);
+      await NotificationService.cancelReminder(id);
       final label = reminders[index].label;
       _showSnackBar('Notifikasi $label dinonaktifkan');
     }

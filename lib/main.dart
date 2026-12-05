@@ -135,7 +135,12 @@ class _MyAppState extends State<MyApp> {
               ),
         ),
         ChangeNotifierProvider(
-          create: (_) => SettingsProvider(hiveService: hs),
+          create:
+              (ctx) => SettingsProvider(
+                hiveService: hs,
+                onPeriodStartDayChanged:
+                    () => ctx.read<ExpenseProvider>().syncRecentWidget(),
+              ),
         ),
         ChangeNotifierProvider(
           create: (_) => WidgetProvider(hiveService: hs)..initialSync(),

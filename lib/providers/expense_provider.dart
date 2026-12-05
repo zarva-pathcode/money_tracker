@@ -27,6 +27,7 @@ class ExpenseProvider with ChangeNotifier {
   String _selectedCategory = 'Semua Kategori';
   MonthFilter _selectedMonthFilter =
       MonthFilter.values[DateTime.now().month - 1];
+  int _selectedYear = DateTime.now().year;
   SortFilter _selectedSortFilter = SortFilter.newest;
 
   // --- Filter Baru (Custom Date, Price, Search) ---
@@ -43,6 +44,7 @@ class ExpenseProvider with ChangeNotifier {
 
   String get selectedCategory => _selectedCategory;
   MonthFilter get selectedMonthFilter => _selectedMonthFilter;
+  int get selectedYear => _selectedYear;
   SortFilter get selectedSortFilter => _selectedSortFilter;
 
   // Getter Filter Baru
@@ -152,9 +154,18 @@ class ExpenseProvider with ChangeNotifier {
     RecentWidgetProvider.sync(
       balance: payload.balance,
       periodExpenses: payload.periodExpenses,
-      balanceLabel: 'Kas Tersedia',
+      balanceLabel: 'Saldo Tersedia',
+      periodLabel: payload.periodLabel,
       recentExpenses: payload.recent,
     );
+  }
+
+  /// Menyinkronkan ulang widget tanpa memuat ulang/mengubah data transaksi.
+  ///
+  /// Dipakai saat `period_start_day` berubah agar label periode di widget
+  /// langsung mengikuti pengaturan baru.
+  void syncRecentWidget() {
+    if (_syncRecentWidgetEnabled) _syncRecentWidget();
   }
 
   // --- Setters ---
@@ -165,12 +176,28 @@ class ExpenseProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void setMonthFilter(MonthFilter monthFilter) {
+  void setMonthFilter(MonthFilter monthFilter, {int? year}) {
+    final now = DateTime.now();
+    var targetYear = year ?? _selectedYear;
+    if (monthFilter != MonthFilter.all) {
+      // Memilih Desember saat Januari harus membaca Desember tahun lalu,
+      // bukan Desember tahun berjalan yang masih kosong.
+      if (targetYear == now.year && monthFilter.index + 1 > now.month) {
+        targetYear = now.year - 1;
+      }
+    }
     _selectedMonthFilter = monthFilter;
+    _selectedYear = targetYear;
     if (monthFilter != MonthFilter.all) {
       _startDate = null;
       _endDate = null;
     }
+    _applyFilters();
+    notifyListeners();
+  }
+
+  void setYearFilter(int year) {
+    _selectedYear = year;
     _applyFilters();
     notifyListeners();
   }
@@ -265,12 +292,11 @@ class ExpenseProvider with ChangeNotifier {
   List<Expense> _filterByMonth(List<Expense> expenses) {
     if (_selectedMonthFilter == MonthFilter.all) return expenses;
     final monthIndex = _selectedMonthFilter.index + 1;
-    final now = DateTime.now();
-    final year = now.year;
     return expenses
         .where(
           (expense) =>
-              expense.date.year == year && expense.date.month == monthIndex,
+              expense.date.year == _selectedYear &&
+              expense.date.month == monthIndex,
         )
         .toList();
   }
@@ -302,6 +328,7 @@ class ExpenseProvider with ChangeNotifier {
   void resetFilters() {
     _selectedCategory = 'Semua Kategori';
     _selectedMonthFilter = MonthFilter.all;
+    _selectedYear = DateTime.now().year;
     _selectedSortFilter = SortFilter.newest;
     _startDate = null;
     _endDate = null;

@@ -58,7 +58,7 @@ void main() {
         final parsed = ImportService.parseCsvContent(csvContent);
 
         expect(parsed.length, 2);
-        expect(parsed[0].amount, closeTo(1500000.50, 0.001));
+        expect(parsed[0].amount, closeTo(1500001.0, 0.001));
         expect(parsed[0].type, 'income');
         expect(parsed[1].amount, 25000);
         expect(parsed[1].type, 'expense');
@@ -77,7 +77,7 @@ void main() {
         expect(parsed.length, 1);
         expect(parsed.single.id, isNotEmpty);
         expect(parsed.single.title, 'Bonus Proyek');
-        expect(parsed.single.amount, closeTo(2500000.75, 0.001));
+        expect(parsed.single.amount, closeTo(2500001.0, 0.001));
         expect(parsed.single.date, DateTime(2026, 11, 20));
         expect(parsed.single.type, 'income');
       },

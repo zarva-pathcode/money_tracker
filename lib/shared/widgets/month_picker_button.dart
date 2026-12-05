@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -6,12 +6,14 @@ import 'package:money_tracker/utils/constants.dart';
 
 class MonthPickerButton extends StatelessWidget {
   final MonthFilter selectedMonth;
-  final Function(MonthFilter) onMonthChanged;
+  final int selectedYear;
+  final Function(MonthFilter month, int year) onMonthChanged;
   final String? labelOverride;
 
   const MonthPickerButton({
     super.key,
     required this.selectedMonth,
+    required this.selectedYear,
     required this.onMonthChanged,
     this.labelOverride,
   });
@@ -22,16 +24,23 @@ class MonthPickerButton extends StatelessWidget {
       backgroundColor: Colors.transparent,
       barrierColor: AppGlassSheet.barrierColor,
       isScrollControlled: true,
-      builder:
-          (context) => _MonthPickerSheet(
-            selectedMonth: selectedMonth,
-            onMonthSelected: (filter) {
-              Navigator.pop(context);
-              if (filter != selectedMonth) {
-                onMonthChanged(filter);
-              }
-            },
-          ),
+      builder: (context) {
+        var sheetYear = selectedYear;
+        return StatefulBuilder(
+          builder:
+              (context, setSheetState) => _MonthPickerSheet(
+                selectedMonth: selectedMonth,
+                selectedYear: sheetYear,
+                onYearChanged: (year) => setSheetState(() => sheetYear = year),
+                onMonthSelected: (filter, year) {
+                  Navigator.pop(context);
+                  if (filter != selectedMonth || year != selectedYear) {
+                    onMonthChanged(filter, year);
+                  }
+                },
+              ),
+        );
+      },
     );
   }
 
@@ -44,7 +53,9 @@ class MonthPickerButton extends StatelessWidget {
       label = 'Semua';
     } else {
       final fullName = Constants.months[selectedMonth.index];
-      label = fullName.length > 3 ? fullName.substring(0, 3) : fullName;
+      final shortName =
+          fullName.length > 3 ? fullName.substring(0, 3) : fullName;
+      label = "$shortName '${selectedYear.toString().substring(2)}";
     }
 
     return InkWell(
@@ -95,10 +106,14 @@ class MonthPickerButton extends StatelessWidget {
 // --- BOTTOM SHEET PILIH PERIODE (DESAIN BARU) ---
 class _MonthPickerSheet extends StatelessWidget {
   final MonthFilter selectedMonth;
-  final Function(MonthFilter) onMonthSelected;
+  final int selectedYear;
+  final ValueChanged<int> onYearChanged;
+  final Function(MonthFilter, int) onMonthSelected;
 
   const _MonthPickerSheet({
     required this.selectedMonth,
+    required this.selectedYear,
+    required this.onYearChanged,
     required this.onMonthSelected,
   });
 
@@ -106,8 +121,8 @@ class _MonthPickerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final thisMonth = MonthFilter.values[now.month - 1];
-    // Bulan lalu dengan wrap-around Januari -> Desember.
-    final lastMonth = MonthFilter.values[(now.month + 10) % 12];
+    final lastMonthDate = DateTime(now.year, now.month - 1, 1);
+    final lastMonth = MonthFilter.values[lastMonthDate.month - 1];
     final primary = AppTheme.electricCobalt;
 
     return AppGlassSheet(
@@ -117,7 +132,7 @@ class _MonthPickerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Judul + badge tahun
+            // Judul + navigasi tahun eksplisit
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -130,10 +145,7 @@ class _MonthPickerSheet extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     color: primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -141,18 +153,38 @@ class _MonthPickerSheet extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: 12,
-                        color: primary,
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Tahun sebelumnya',
+                        onPressed:
+                            selectedYear > 2000
+                                ? () => onYearChanged(selectedYear - 1)
+                                : null,
+                        icon: Icon(
+                          Icons.chevron_left_rounded,
+                          size: 18,
+                          color: primary,
+                        ),
                       ),
-                      const SizedBox(width: 4),
                       Text(
-                        "${now.year}",
+                        "$selectedYear",
                         style: TextStyle(
                           color: primary,
                           fontWeight: FontWeight.w800,
                           fontSize: 12,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Tahun berikutnya',
+                        onPressed:
+                            selectedYear < now.year
+                                ? () => onYearChanged(selectedYear + 1)
+                                : null,
+                        icon: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: primary,
                         ),
                       ),
                     ],
@@ -168,16 +200,19 @@ class _MonthPickerSheet extends StatelessWidget {
                   context,
                   icon: FontAwesomeIcons.calendarDay,
                   label: 'Bulan Ini',
-                  selected: selectedMonth == thisMonth,
-                  onTap: () => onMonthSelected(thisMonth),
+                  selected:
+                      selectedMonth == thisMonth && selectedYear == now.year,
+                  onTap: () => onMonthSelected(thisMonth, now.year),
                 ),
                 const SizedBox(width: 10),
                 _buildShortcut(
                   context,
                   icon: FontAwesomeIcons.clockRotateLeft,
                   label: 'Bulan Lalu',
-                  selected: selectedMonth == lastMonth,
-                  onTap: () => onMonthSelected(lastMonth),
+                  selected:
+                      selectedMonth == lastMonth &&
+                      selectedYear == lastMonthDate.year,
+                  onTap: () => onMonthSelected(lastMonth, lastMonthDate.year),
                 ),
                 const SizedBox(width: 10),
                 _buildShortcut(
@@ -185,7 +220,7 @@ class _MonthPickerSheet extends StatelessWidget {
                   icon: FontAwesomeIcons.layerGroup,
                   label: 'Semua',
                   selected: selectedMonth == MonthFilter.all,
-                  onTap: () => onMonthSelected(MonthFilter.all),
+                  onTap: () => onMonthSelected(MonthFilter.all, selectedYear),
                 ),
               ],
             ),
@@ -211,7 +246,8 @@ class _MonthPickerSheet extends StatelessWidget {
               itemCount: 12,
               itemBuilder: (context, index) {
                 final monthEnum = MonthFilter.values[index];
-                final isCurrent = monthEnum == thisMonth;
+                final isCurrent =
+                    monthEnum == thisMonth && selectedYear == now.year;
                 return _buildMonthTile(
                   context,
                   monthEnum,
@@ -286,7 +322,7 @@ class _MonthPickerSheet extends StatelessWidget {
     if (shortName.length > 3) shortName = shortName.substring(0, 3);
 
     return InkWell(
-      onTap: () => onMonthSelected(month),
+      onTap: () => onMonthSelected(month, selectedYear),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         decoration: BoxDecoration(

@@ -212,7 +212,7 @@ void main() {
       'MonthlySplineCard aman pada 0 transaksi dan mengecualikan kategori Tabungan',
       (tester) async {
         final emptyBuckets = MonthlySplineCard.bucketWeeklyExpenses(const []);
-        expect(emptyBuckets.length, 4);
+        expect(emptyBuckets.length, 5);
         expect(emptyBuckets.every((b) => b.amount == 0), isTrue);
 
         final mixed = [
@@ -239,11 +239,7 @@ void main() {
 
         await tester.pumpWidget(
           _wrap(
-            const MonthlySplineCard(
-              netFlow: 0,
-              expenseTotal: 0,
-              expenses: [],
-            ),
+            const MonthlySplineCard(netFlow: 0, expenseTotal: 0, expenses: []),
           ),
         );
         expect(tester.takeException(), isNull);
@@ -432,8 +428,8 @@ void main() {
                         child: CategoryPicker(
                           selectedCategory: selectedCategory,
                           transactionType: 'expense',
-                          onCategoryChanged: (c) =>
-                              setState(() => selectedCategory = c),
+                          onCategoryChanged:
+                              (c) => setState(() => selectedCategory = c),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -772,22 +768,24 @@ void main() {
             ],
             child: _wrap(
               Builder(
-                builder: (ctx) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ElevatedButton(
-                      onPressed: () => showAddTransactionSheet(
-                        context: ctx,
-                        onSelectExpense: () {},
-                        onSelectIncome: () {},
-                        onScanReceipt: () {},
-                        onManageSubscription: () {},
-                      ),
-                      child: const Text('BukaCatat'),
+                builder:
+                    (ctx) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ElevatedButton(
+                          onPressed:
+                              () => showAddTransactionSheet(
+                                context: ctx,
+                                onSelectExpense: () {},
+                                onSelectIncome: () {},
+                                onScanReceipt: () {},
+                                onManageSubscription: () {},
+                              ),
+                          child: const Text('BukaCatat'),
+                        ),
+                        const FilterBottomSheet(),
+                      ],
                     ),
-                    const FilterBottomSheet(),
-                  ],
-                ),
               ),
               size: const Size(320, 844),
             ),
@@ -906,11 +904,7 @@ void main() {
         final hive = FakeHiveService();
         final now = DateTime.now();
         await hive.addBudget(
-          BudgetItem(
-            id: 'b1',
-            category: 'Makanan',
-            limitAmount: 1000000,
-          ),
+          BudgetItem(id: 'b1', category: 'Makanan', limitAmount: 1000000),
         );
         await hive.addExpense(
           Expense(
@@ -1018,6 +1012,21 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Mg 4 · Rp 9jt'), findsOneWidget);
         expect(find.text('↑ 50% Naik'), findsOneWidget);
+
+        final mg5 = MonthlySplineCard.bucketWeeklyExpenses([
+          Expense(
+            id: 'm5',
+            title: 'Akhir Bulan',
+            amount: 75000,
+            date: DateTime(2026, 1, 30),
+            category: 'Makanan',
+            type: 'expense',
+          ),
+        ]);
+        expect(mg5.length, 5);
+        expect(mg5[4].label, 'Mg 5');
+        expect(mg5[4].amount, 75000);
+        expect(mg5[3].amount, 0);
       },
     );
 
@@ -1199,7 +1208,8 @@ void main() {
           find.byKey(const ValueKey('category_depth_fill')),
         );
         expect(fills.length, 4);
-        for (final box in find.byKey(const ValueKey('category_depth_fill')).evaluate()) {
+        for (final box
+            in find.byKey(const ValueKey('category_depth_fill')).evaluate()) {
           expect(box.size?.width, greaterThan(0));
         }
 
@@ -1219,10 +1229,7 @@ void main() {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: ExpenseCategoryBreakdown(
-                totals: const {
-                  'Makanan': double.nan,
-                  'Belanja': 999999999,
-                },
+                totals: const {'Makanan': double.nan, 'Belanja': 999999999},
                 transactions: const [],
                 grandTotal: 0,
                 budgets: [

@@ -189,9 +189,10 @@ class GoalsSummaryCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: netSaving >= 0
-                      ? AppTheme.emeraldTint
-                      : AppTheme.amberTint,
+                  color:
+                      netSaving >= 0
+                          ? AppTheme.emeraldTint
+                          : AppTheme.amberTint,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(
@@ -199,9 +200,10 @@ class GoalsSummaryCard extends StatelessWidget {
                     netSaving >= 0
                         ? FontAwesomeIcons.piggyBank
                         : FontAwesomeIcons.arrowRight,
-                    color: netSaving >= 0
-                        ? AppTheme.emeraldPositive
-                        : AppTheme.amberWarning,
+                    color:
+                        netSaving >= 0
+                            ? AppTheme.emeraldPositive
+                            : AppTheme.amberWarning,
                     size: 16,
                   ),
                 ),
@@ -213,8 +215,8 @@ class GoalsSummaryCard extends StatelessWidget {
                   children: [
                     Text(
                       netSaving >= 0
-                          ? 'Bulan ini menabung'
-                          : 'Bulan ini menarik tabungan',
+                          ? 'Tahun ini menabung'
+                          : 'Tahun ini menarik tabungan',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.slateText,
@@ -239,9 +241,10 @@ class GoalsSummaryCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: netSaving >= 0
-                      ? AppTheme.emeraldPositive
-                      : AppTheme.amberWarning,
+                  color:
+                      netSaving >= 0
+                          ? AppTheme.emeraldPositive
+                          : AppTheme.amberWarning,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -264,9 +267,11 @@ class GoalsSummaryCard extends StatelessWidget {
             itemCount: plans.length,
             itemBuilder: (context, index) {
               final plan = plans[index];
-              final color = index == 0
-                  ? AppTheme.electricCobalt
-                  : AppTheme.chartPalette[index % AppTheme.chartPalette.length];
+              final color =
+                  index == 0
+                      ? AppTheme.electricCobalt
+                      : AppTheme.chartPalette[index %
+                          AppTheme.chartPalette.length];
               return GlassCard(
                 margin: const EdgeInsets.only(right: 12),
                 padding: const EdgeInsets.all(14),

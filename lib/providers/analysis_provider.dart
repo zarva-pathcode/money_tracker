@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import '../models/expense.dart';
 import '../services/cash_balance_service.dart';
 import '../utils/constants.dart';
+import '../utils/period_helper.dart';
+import '../utils/week_bucket_helper.dart';
 import 'expense_provider.dart';
 
 class AnalysisProvider with ChangeNotifier {
@@ -39,6 +41,45 @@ class AnalysisProvider with ChangeNotifier {
     return _filtered
         .where((e) => e.type == 'expense' && e.category != 'Tabungan')
         .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Pemasukan operasional dari daftar transaksi tertentu.
+  double operationalIncome(List<Expense> transactions) {
+    return transactions
+        .where((e) => e.type == 'income' && e.category != 'Tabungan')
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Pengeluaran operasional dari daftar transaksi tertentu.
+  double operationalExpense(List<Expense> transactions) {
+    return transactions
+        .where((e) => e.type == 'expense' && e.category != 'Tabungan')
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Transaksi dalam periode gajian yang berakhir pada bulan/tahun terpilih.
+  ///
+  /// payDay 1 = bulan kalender; payDay > 1 = siklus gajian (mis. 25 Des–24 Jan).
+  List<Expense> periodExpensesForSelection(int payDay) {
+    final selectedMonth = _expenseProvider.selectedMonthFilter;
+    if (selectedMonth == MonthFilter.all) return _all;
+    final month = selectedMonth.index + 1;
+    final year = _expenseProvider.selectedYear;
+    return _all
+        .where(
+          (e) => PeriodHelper.isInPeriodForMonth(e.date, payDay, year, month),
+        )
+        .toList();
+  }
+
+  /// Label rentang periode terpilih; eksplisit saat payDay > 1.
+  String periodLabelForSelection(int payDay) {
+    final selectedMonth = _expenseProvider.selectedMonthFilter;
+    final year = _expenseProvider.selectedYear;
+    if (selectedMonth == MonthFilter.all) return 'Semua Bulan $year';
+    final month = selectedMonth.index + 1;
+    if (payDay <= 1) return '${Constants.months[month - 1]} $year';
+    return PeriodHelper.formatPeriodRangeForMonth(payDay, year, month);
   }
 
   // --- Period-based getters (custom pay cycle) ---
@@ -101,9 +142,10 @@ class AnalysisProvider with ChangeNotifier {
 
   Map<String, double> getIncomeCategoryDataForChart({
     bool includeWithdrawals = false,
+    List<Expense>? transactions,
   }) {
     final data = <String, double>{};
-    for (var e in _filtered) {
+    for (var e in transactions ?? _filtered) {
       if (e.type != 'income') continue;
       if (!includeWithdrawals && e.category == 'Tabungan') continue;
       data[e.category] = (data[e.category] ?? 0) + e.amount;
@@ -113,9 +155,10 @@ class AnalysisProvider with ChangeNotifier {
 
   Map<String, double> getIncomeCategoryTotals({
     bool includeWithdrawals = false,
+    List<Expense>? transactions,
   }) {
     final totals = <String, double>{};
-    for (var e in _filtered) {
+    for (var e in transactions ?? _filtered) {
       if (e.type != 'income') continue;
       if (!includeWithdrawals && e.category == 'Tabungan') continue;
       totals[e.category] = (totals[e.category] ?? 0) + e.amount;
@@ -123,65 +166,68 @@ class AnalysisProvider with ChangeNotifier {
     return totals;
   }
 
-  double getPreviousMonthIncome() {
-    final now = DateTime.now();
-    final lastMonthDate = DateTime(now.year, now.month - 1, 1);
-    return _all
-        .where(
-          (e) =>
-              e.type == 'income' &&
-              e.date.year == lastMonthDate.year &&
-              e.date.month == lastMonthDate.month,
-        )
-        .fold(0.0, (sum, e) => sum + e.amount);
-  }
-
-  /// Total pengeluaran operasional (non-Tabungan) pada bulan sebelum bulan
-  /// yang sedang dipilih di [ExpenseProvider.selectedMonthFilter].
-  /// Mengembalikan `null` jika filter custom/semua bulan aktif atau data bulan lalu 0.
-  double? getPreviousPeriodOperationalExpenses() {
+  /// Total pengeluaran operasional (non-Tabungan) pada periode gajian
+  /// sebelumnya dari periode yang sedang dipilih.
+  /// Mengembalikan `null` jika filter custom/semua bulan aktif.
+  double? getPreviousPeriodOperationalExpenses({int payDay = 1}) {
     final hasCustom =
         _expenseProvider.startDate != null && _expenseProvider.endDate != null;
-    if (hasCustom || _expenseProvider.selectedMonthFilter == MonthFilter.all) {
+    final selectedMonth = _expenseProvider.selectedMonthFilter;
+    if (hasCustom || selectedMonth == MonthFilter.all) {
       return null;
     }
-    final now = DateTime.now();
-    final selectedMonth = _expenseProvider.selectedMonthFilter.index + 1;
-    final prevDate = DateTime(now.year, selectedMonth - 1, 1);
-    final total = _all
-        .where(
-          (e) =>
-              e.type == 'expense' &&
-              e.category != 'Tabungan' &&
-              e.date.year == prevDate.year &&
-              e.date.month == prevDate.month,
-        )
+    final selectedYear = _expenseProvider.selectedYear;
+    final prevDate = DateTime(selectedYear, selectedMonth.index, 1);
+    final start = PeriodHelper.getPeriodStartForMonth(
+      payDay,
+      prevDate.year,
+      prevDate.month,
+    );
+    final end = PeriodHelper.getPeriodEndForMonth(
+      payDay,
+      prevDate.year,
+      prevDate.month,
+    );
+    return _all
+        .where((e) {
+          if (e.type != 'expense' || e.category == 'Tabungan') return false;
+          final dateOnly = DateTime(e.date.year, e.date.month, e.date.day);
+          return !dateOnly.isBefore(start) && !dateOnly.isAfter(end);
+        })
         .fold<double>(0.0, (sum, e) => sum + e.amount);
-    return total > 0 ? total : null;
   }
 
   // --- Chart helpers ---
 
-  Map<String, double> getWeeklyDataForMonth() {
-    final monthData = <String, double>{};
-    for (int week = 1; week <= 4; week++) {
-      monthData['Minggu $week'] = 0.0;
+  Map<String, double> getWeeklyDataForMonth({int payDay = 1}) {
+    final data = <String, double>{
+      for (int week = 1; week <= WeekBucketHelper.bucketCount; week++)
+        'Minggu $week': 0.0,
+    };
+    final selectedMonth = _expenseProvider.selectedMonthFilter;
+    if (selectedMonth == MonthFilter.all) return data;
+    final month = selectedMonth.index + 1;
+    final periodStart = PeriodHelper.getPeriodStartForMonth(
+      payDay,
+      _expenseProvider.selectedYear,
+      month,
+    );
+    final summary = WeekBucketHelper.summarize(
+      periodExpensesForSelection(payDay),
+      periodStart: periodStart,
+    );
+    for (final bucket in summary) {
+      data['Minggu ${bucket.index + 1}'] = bucket.expense;
     }
-
-    for (var expense in _filtered) {
-      if (expense.type == 'expense') {
-        final week = ((expense.date.day - 1) ~/ 7) + 1;
-        final weekKey = 'Minggu ${week.clamp(1, 4)}';
-        monthData[weekKey] = (monthData[weekKey] ?? 0) + expense.amount;
-      }
-    }
-
-    return monthData;
+    return data;
   }
 
-  Map<String, double> getCategoryDataForChart({bool includeSavings = false}) {
+  Map<String, double> getCategoryDataForChart({
+    bool includeSavings = false,
+    List<Expense>? transactions,
+  }) {
     final categoryData = <String, double>{};
-    for (var expense in _filtered) {
+    for (var expense in transactions ?? _filtered) {
       if (expense.type != 'expense') continue;
       if (!includeSavings && expense.category == 'Tabungan') continue;
       categoryData[expense.category] =
@@ -190,9 +236,12 @@ class AnalysisProvider with ChangeNotifier {
     return categoryData;
   }
 
-  Map<String, double> getCategoryTotals({bool includeSavings = false}) {
+  Map<String, double> getCategoryTotals({
+    bool includeSavings = false,
+    List<Expense>? transactions,
+  }) {
     final categoryTotals = <String, double>{};
-    for (var expense in _filtered) {
+    for (var expense in transactions ?? _filtered) {
       if (expense.type != 'expense') continue;
       if (!includeSavings && expense.category == 'Tabungan') continue;
       categoryTotals[expense.category] =
@@ -255,33 +304,61 @@ class AnalysisProvider with ChangeNotifier {
     final hasCustom =
         _expenseProvider.startDate != null && _expenseProvider.endDate != null;
     if (hasCustom) return "Filter Custom";
-    final now = DateTime.now();
     if (_expenseProvider.selectedMonthFilter == MonthFilter.all) {
-      return 'Semua Bulan ${now.year}';
+      return 'Semua Bulan ${_expenseProvider.selectedYear}';
     }
     final monthName =
         Constants.months[_expenseProvider.selectedMonthFilter.index];
-    return '$monthName ${now.year}';
+    return '$monthName ${_expenseProvider.selectedYear}';
   }
 
-  double get previousMonthTotal {
-    final now = DateTime.now();
-    final lastMonthDate = DateTime(now.year, now.month - 1, 1);
+  double yearlyOperationalIncome(int year) {
     return _all
         .where(
           (e) =>
-              e.type == 'expense' &&
-              e.date.year == lastMonthDate.year &&
-              e.date.month == lastMonthDate.month,
+              e.date.year == year &&
+              e.type == 'income' &&
+              e.category != 'Tabungan',
         )
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 
-  double get dailyAverage {
-    final total = _expenseProvider.totalExpenses;
-    if (total == 0) return 0;
-    final day = DateTime.now().day;
-    if (day == 0) return 0;
-    return total / day;
+  double yearlyOperationalExpense(int year) {
+    return _all
+        .where(
+          (e) =>
+              e.date.year == year &&
+              e.type == 'expense' &&
+              e.category != 'Tabungan',
+        )
+        .fold(0.0, (sum, e) => sum + e.amount);
   }
+
+  /// Setoran tabungan pada [year] (expense kategori Tabungan).
+  double yearlySavingsDeposits(int year) {
+    return _all
+        .where(
+          (e) =>
+              e.date.year == year &&
+              e.type == 'expense' &&
+              e.category == 'Tabungan',
+        )
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Penarikan tabungan pada [year] (income kategori Tabungan).
+  double yearlySavingsWithdrawals(int year) {
+    return _all
+        .where(
+          (e) =>
+              e.date.year == year &&
+              e.type == 'income' &&
+              e.category == 'Tabungan',
+        )
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// Net tabungan tahun terpilih: setoran - penarikan.
+  double yearlyNetSaving(int year) =>
+      yearlySavingsDeposits(year) - yearlySavingsWithdrawals(year);
 }
