@@ -1,0 +1,253 @@
+/// Kontrak data Asisten Keuangan.
+///
+/// Nama field JSON mengikuti kontrak AI Gateway: `insight_card`,
+/// `suggested_actions`, dan `retry_after_seconds`. Model tetap camelCase di
+/// Dart agar konsisten dengan model lain di proyek ini.
+library;
+
+String? _stringOrNull(dynamic value) {
+  if (value is String && value.trim().isNotEmpty) return value;
+  return null;
+}
+
+Map<String, dynamic> _mapOrEmpty(dynamic value) {
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return const <String, dynamic>{};
+}
+
+/// Satu pesan dalam riwayat percakapan.
+class AiChatMessage {
+  final String role;
+  final String text;
+
+  const AiChatMessage({required this.role, required this.text});
+
+  Map<String, dynamic> toJson() => {'role': role, 'text': text};
+}
+
+/// Request ke AI Gateway.
+class AiChatRequest {
+  final String message;
+  final List<AiChatMessage> history;
+  final Map<String, dynamic> financialContext;
+
+  const AiChatRequest({
+    required this.message,
+    this.history = const <AiChatMessage>[],
+    this.financialContext = const <String, dynamic>{},
+  });
+
+  Map<String, dynamic> toJson() => {
+    'message': message,
+    if (history.isNotEmpty)
+      'history': history.map((entry) => entry.toJson()).toList(),
+    'financialContext': financialContext,
+  };
+}
+
+/// Nada warna untuk angka di kartu insight.
+enum AiInsightTone { neutral, positive, negative }
+
+/// Satu baris rincian di dalam kartu insight.
+class AiInsightRow {
+  final String label;
+  final String value;
+  final AiInsightTone tone;
+
+  const AiInsightRow({
+    required this.label,
+    required this.value,
+    this.tone = AiInsightTone.neutral,
+  });
+
+  factory AiInsightRow.fromJson(Map<String, dynamic> json) {
+    return AiInsightRow(
+      label: _stringOrNull(json['label']) ?? '-',
+      value: _stringOrNull(json['value']) ?? '-',
+      tone: _toneFromJson(_stringOrNull(json['tone'])),
+    );
+  }
+}
+
+/// Kartu insight opsional yang menyertai jawaban asisten.
+class AiInsightCard {
+  final String title;
+  final String? deltaLabel;
+  final AiInsightTone deltaTone;
+  final String value;
+  final String? subvalue;
+  final List<AiInsightRow> rows;
+
+  const AiInsightCard({
+    required this.title,
+    this.deltaLabel,
+    this.deltaTone = AiInsightTone.negative,
+    required this.value,
+    this.subvalue,
+    this.rows = const <AiInsightRow>[],
+  });
+
+  factory AiInsightCard.fromJson(Map<String, dynamic> json) {
+    final rawRows = json['rows'];
+    final rows =
+        rawRows is List
+            ? rawRows
+                .whereType<Map>()
+                .map(
+                  (row) =>
+                      AiInsightRow.fromJson(Map<String, dynamic>.from(row)),
+                )
+                .toList(growable: false)
+            : const <AiInsightRow>[];
+
+    return AiInsightCard(
+      title: _stringOrNull(json['title']) ?? 'Ringkasan',
+      deltaLabel:
+          _stringOrNull(json['delta_label']) ?? _stringOrNull(json['delta']),
+      deltaTone: _toneFromJson(_stringOrNull(json['delta_tone'])),
+      value: _stringOrNull(json['value']) ?? '-',
+      subvalue:
+          _stringOrNull(json['subvalue']) ?? _stringOrNull(json['sub_value']),
+      rows: rows,
+    );
+  }
+}
+
+/// Jenis aksi yang bisa dijalankan dari jawaban asisten.
+enum AiSuggestedActionType { copy, regenerate, openStatistics, custom }
+
+/// Tombol aksi yang disarankan AI Gateway.
+class AiSuggestedAction {
+  final String id;
+  final String label;
+  final AiSuggestedActionType type;
+
+  const AiSuggestedAction({
+    required this.id,
+    required this.label,
+    required this.type,
+  });
+
+  factory AiSuggestedAction.fromJson(dynamic raw) {
+    if (raw is String) {
+      return AiSuggestedAction(
+        id: raw,
+        label: raw,
+        type: AiSuggestedActionType.custom,
+      );
+    }
+
+    final json = _mapOrEmpty(raw);
+    final rawType =
+        _stringOrNull(json['type']) ?? _stringOrNull(json['action']);
+    final type = _actionTypeFromJson(rawType);
+    final label =
+        _stringOrNull(json['label']) ??
+        _defaultActionLabel(type) ??
+        _stringOrNull(json['id']) ??
+        'Aksi';
+
+    return AiSuggestedAction(
+      id: _stringOrNull(json['id']) ?? rawType ?? label,
+      label: label,
+      type: type,
+    );
+  }
+}
+
+/// Response sukses dari AI Gateway.
+class AiChatSuccess extends AiChatResponse {
+  final String reply;
+  final AiInsightCard? insightCard;
+  final List<AiSuggestedAction> suggestedActions;
+
+  const AiChatSuccess({
+    required this.reply,
+    this.insightCard,
+    this.suggestedActions = const <AiSuggestedAction>[],
+  });
+
+  factory AiChatSuccess.fromJson(Map<String, dynamic> json) {
+    final rawActions = json['suggested_actions'];
+    final actions =
+        rawActions is List
+            ? rawActions.map(AiSuggestedAction.fromJson).toList(growable: false)
+            : const <AiSuggestedAction>[];
+    final rawInsight = json['insight_card'];
+
+    return AiChatSuccess(
+      reply: _stringOrNull(json['reply']) ?? '',
+      insightCard:
+          rawInsight is Map
+              ? AiInsightCard.fromJson(Map<String, dynamic>.from(rawInsight))
+              : null,
+      suggestedActions: actions,
+    );
+  }
+}
+
+/// Response error dari AI Gateway.
+class AiChatError extends AiChatResponse {
+  final String code;
+  final String message;
+  final bool retryable;
+  final int? retryAfterSeconds;
+
+  const AiChatError({
+    required this.code,
+    required this.message,
+    required this.retryable,
+    this.retryAfterSeconds,
+  });
+
+  factory AiChatError.fromJson(Map<String, dynamic> json) {
+    final rawRetry = json['retry_after_seconds'];
+    return AiChatError(
+      code: _stringOrNull(json['code']) ?? 'UNKNOWN_ERROR',
+      message:
+          _stringOrNull(json['message']) ??
+          'Asisten belum bisa menjawab. Coba lagi sebentar.',
+      retryable: json['retryable'] == true,
+      retryAfterSeconds:
+          rawRetry is num && rawRetry.isFinite ? rawRetry.round() : null,
+    );
+  }
+}
+
+/// Penanda request dibatalkan pengguna; bukan error yang perlu ditampilkan.
+class AiChatCancelled extends AiChatResponse {
+  const AiChatCancelled();
+}
+
+/// Hasil terpadu dari [AiService].
+sealed class AiChatResponse {
+  const AiChatResponse();
+}
+
+AiInsightTone _toneFromJson(String? raw) {
+  return switch (raw) {
+    'positive' || 'positive_tone' => AiInsightTone.positive,
+    'negative' || 'negative_tone' => AiInsightTone.negative,
+    _ => AiInsightTone.neutral,
+  };
+}
+
+AiSuggestedActionType _actionTypeFromJson(String? raw) {
+  return switch (raw) {
+    'copy' => AiSuggestedActionType.copy,
+    'regenerate' || 'retry' => AiSuggestedActionType.regenerate,
+    'open_statistics' ||
+    'openStatistics' ||
+    'statistics' => AiSuggestedActionType.openStatistics,
+    _ => AiSuggestedActionType.custom,
+  };
+}
+
+String? _defaultActionLabel(AiSuggestedActionType type) {
+  return switch (type) {
+    AiSuggestedActionType.copy => 'Salin',
+    AiSuggestedActionType.regenerate => 'Buat Ulang',
+    AiSuggestedActionType.openStatistics => 'Statistik',
+    AiSuggestedActionType.custom => null,
+  };
+}

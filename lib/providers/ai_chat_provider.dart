@@ -1,0 +1,148 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/ai_chat.dart';
+import '../services/ai_service.dart';
+
+/// Empat state UI Asisten Keuangan.
+enum AiChatStatus { idle, loading, success, error }
+
+/// Menyimpan state percakapan Asisten Keuangan.
+///
+/// Provider hanya menjembatani UI dan [AiService]; tidak ada I/O atau
+/// perhitungan bisnis di sini. Request yang sudah dibatalkan tidak boleh
+/// menimpa state terbaru, sehingga setiap request memakai token urut.
+class AiChatProvider extends ChangeNotifier {
+  AiChatProvider({required AiService aiService}) : _aiService = aiService;
+
+  final AiService _aiService;
+
+  AiChatStatus _status = AiChatStatus.idle;
+  AiChatSuccess? _success;
+  AiChatError? _error;
+  String? _lastPrompt;
+  List<AiChatMessage> _history = const <AiChatMessage>[];
+  int _requestId = 0;
+  bool _disposed = false;
+
+  AiChatStatus get status => _status;
+  AiChatSuccess? get success => _success;
+  AiChatError? get error => _error;
+  String? get lastPrompt => _lastPrompt;
+  bool get isLoading => _status == AiChatStatus.loading;
+  List<AiChatMessage> get history => List<AiChatMessage>.unmodifiable(_history);
+
+  /// Mengirim pertanyaan baru. Prompt kosong diabaikan.
+  Future<void> ask(String prompt) async {
+    final trimmed = prompt.trim();
+    if (trimmed.isEmpty) return;
+
+    final requestId = ++_requestId;
+    _lastPrompt = trimmed;
+    _status = AiChatStatus.loading;
+    _success = null;
+    _error = null;
+    _notify();
+
+    try {
+      final response = await _aiService.send(
+        AiChatRequest(message: trimmed, history: _history),
+      );
+
+      // Request lama, hasil yang dibatalkan, atau provider sudah dibuang:
+      // jangan pernah menulis state lagi.
+      if (_disposed || requestId != _requestId) return;
+
+      switch (response) {
+        case AiChatSuccess success:
+          _success = success;
+          _error = null;
+          _status = AiChatStatus.success;
+          _history = _appendExchange(trimmed, success.reply);
+        case AiChatError error:
+          _success = null;
+          _error = error;
+          _status = AiChatStatus.error;
+        case AiChatCancelled():
+          return;
+      }
+      _notify();
+    } catch (_) {
+      if (_disposed || requestId != _requestId) return;
+      _success = null;
+      _error = const AiChatError(
+        code: 'CLIENT_ERROR',
+        message: 'Asisten tidak bisa dihubungi. Coba lagi sebentar.',
+        retryable: true,
+      );
+      _status = AiChatStatus.error;
+      _notify();
+    }
+  }
+
+  /// Mengulang prompt terakhir. Jika jawaban sebelumnya sukses, percakapan
+  /// terakhir diganti agar riwayat tidak menduplikasi pertanyaan yang sama.
+  Future<void> retry() async {
+    final prompt = _lastPrompt;
+    if (prompt == null || prompt.isEmpty) return;
+
+    if (_status == AiChatStatus.success) {
+      _dropLastExchange(prompt);
+    }
+    await ask(prompt);
+  }
+
+  /// Menghentikan request aktif dan kembali ke state idle.
+  void cancel() {
+    _requestId++;
+    _aiService.cancel();
+    _status = AiChatStatus.idle;
+    _success = null;
+    _error = null;
+    _notify();
+  }
+
+  /// Memulai percakapan baru dan membuang riwayat.
+  void reset() {
+    _requestId++;
+    _aiService.cancel();
+    _history = const <AiChatMessage>[];
+    _lastPrompt = null;
+    _status = AiChatStatus.idle;
+    _success = null;
+    _error = null;
+    _notify();
+  }
+
+  List<AiChatMessage> _appendExchange(String prompt, String reply) {
+    final next = <AiChatMessage>[
+      ..._history,
+      AiChatMessage(role: 'user', text: prompt),
+      AiChatMessage(role: 'model', text: reply),
+    ];
+    return next.length <= 10 ? next : next.sublist(next.length - 10);
+  }
+
+  void _dropLastExchange(String prompt) {
+    if (_history.isEmpty) return;
+    final next = <AiChatMessage>[..._history];
+    if (next.isNotEmpty && next.last.role == 'model') next.removeLast();
+    if (next.isNotEmpty &&
+        next.last.role == 'user' &&
+        next.last.text == prompt) {
+      next.removeLast();
+    }
+    _history = next;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _requestId++;
+    _aiService.cancel();
+    super.dispose();
+  }
+}

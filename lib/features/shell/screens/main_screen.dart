@@ -8,6 +8,7 @@ import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/utils/deep_link_router.dart';
 import 'package:money_tracker/utils/single_flight_guard.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
+import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
 import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
 import 'package:money_tracker/features/plan/screens/plan_screen.dart';
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
@@ -72,7 +73,7 @@ class _MainScreenState extends State<MainScreen>
       ),
       const MonthlyReportScreen(),
       PlanScreen(key: _planKey),
-      const SettingsScreen(),
+      SettingsScreen(onOpenAiAssistant: _openAiAssistant),
     ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -428,5 +429,9 @@ class _MainScreenState extends State<MainScreen>
 
   void _push(Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _openAiAssistant() {
+    _push(AiAssistantScreen(onOpenStatistics: () => _onNavItemSelected(1)));
   }
 }

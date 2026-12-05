@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
+import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/providers/ai_chat_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../helpers/fake_ai_service.dart';
+import '../helpers/fake_hive_service.dart';
+
+const _success = AiChatSuccess(
+  reply:
+      'Pengeluaran Minggu 3 naik karena 3 transaksi di luar pola rutin pada '
+      'pos Makanan dan Transportasi.',
+  insightCard: AiInsightCard(
+    title: 'Pengeluaran Minggu 3',
+    deltaLabel: '+24% vs rata-rata',
+    value: 'Rp 520.000',
+    subvalue: 'Rata-rata Rp 418.000',
+    rows: [
+      AiInsightRow(label: 'Makanan (3 transaksi)', value: '–Rp 210.000'),
+      AiInsightRow(
+        label: 'Target jatah harian baru',
+        value: '+Rp 95.000/hr',
+        tone: AiInsightTone.positive,
+      ),
+    ],
+  ),
+  suggestedActions: [
+    AiSuggestedAction(
+      id: 'copy',
+      label: 'Salin',
+      type: AiSuggestedActionType.copy,
+    ),
+    AiSuggestedAction(
+      id: 'regenerate',
+      label: 'Buat Ulang',
+      type: AiSuggestedActionType.regenerate,
+    ),
+    AiSuggestedAction(
+      id: 'open_statistics',
+      label: 'Statistik',
+      type: AiSuggestedActionType.openStatistics,
+    ),
+  ],
+);
+
+const _timeout = AiChatError(
+  code: 'GATEWAY_TIMEOUT',
+  message: 'Permintaan melewati batas waktu atau batas akses sementara.',
+  retryable: true,
+  retryAfterSeconds: 8,
+);
+
+Widget _buildApp({
+  required FakeAiService ai,
+  VoidCallback? onOpenStatistics,
+  bool largeText = false,
+}) {
+  final settings = SettingsProvider(hiveService: FakeHiveService());
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+      ChangeNotifierProvider<AiChatProvider>(
+        create: (_) => AiChatProvider(aiService: ai),
+      ),
+    ],
+    child: MaterialApp(
+      theme: ThemeData(useMaterial3: true),
+      home: AiAssistantScreen(onOpenStatistics: onOpenStatistics),
+      builder:
+          largeText
+              ? (context, child) {
+                final media = MediaQuery.of(context);
+                return MediaQuery(
+                  data: media.copyWith(
+                    textScaler: const TextScaler.linear(2.0),
+                  ),
+                  child: child!,
+                );
+              }
+              : null,
+    ),
+  );
+}
+
+void _setViewport(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  group('AiAssistantScreen — empat state', () {
+    testWidgets('idle menampilkan quick prompt dan memicu loading', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
+      expect(find.byKey(const Key('ai_prompt_0')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+
+      expect(
+        find.text('Menganalisis transaksi periode ini...'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('ai_stop_button')), findsOneWidget);
+      expect(ai.requests, hasLength(1));
+      expect(ai.requests.single.message, 'Kenapa pengeluaran minggu ini naik?');
+    });
+
+    testWidgets('hasil merender teks, insight card, dan aksi', (tester) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+
+      expect(find.text(_success.reply), findsOneWidget);
+      expect(find.text('Pengeluaran Minggu 3'), findsOneWidget);
+      expect(find.text('Rp 520.000'), findsOneWidget);
+      expect(find.text('Salin'), findsOneWidget);
+      expect(find.text('Buat Ulang'), findsOneWidget);
+      expect(find.text('Statistik'), findsOneWidget);
+    });
+
+    testWidgets('Buat Ulang mengirim ulang prompt terakhir', (tester) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Buat Ulang'));
+      await tester.pump();
+
+      expect(ai.requests, hasLength(2));
+      expect(ai.requests.last.message, ai.requests.first.message);
+      expect(
+        find.text('Menganalisis transaksi periode ini...'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Salin menyalin jawaban ke clipboard', (tester) async {
+      _setViewport(tester, const Size(390, 844));
+      final clipboard = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') clipboard.add(call);
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Salin'));
+      await tester.pump();
+
+      expect(clipboard, isNotEmpty);
+      expect((clipboard.last.arguments as Map)['text'], _success.reply);
+    });
+
+    testWidgets('Stop kembali ke idle dan respons telat tidak dirender', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('ai_stop_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
+      expect(ai.cancelCalled, isTrue);
+
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
+      expect(find.text('Salin'), findsNothing);
+    });
+
+    testWidgets('error menampilkan Coba Lagi dan mengulang prompt', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_timeout);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Asisten sedang padat'), findsOneWidget);
+      expect(find.text('Coba Lagi'), findsOneWidget);
+      expect(find.text('Buka Statistik'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('ai_retry_button')));
+      await tester.pump();
+
+      expect(ai.requests, hasLength(2));
+      expect(ai.requests.last.message, ai.requests.first.message);
+    });
+
+    testWidgets('Buka Statistik menutup layar dan memanggil callback', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      var openedStatistics = false;
+      final ai = FakeAiService();
+      await tester.pumpWidget(
+        _buildApp(ai: ai, onOpenStatistics: () => openedStatistics = true),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_timeout);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_open_statistics_button')));
+      await tester.pumpAndSettle();
+
+      expect(openedStatistics, isTrue);
+    });
+
+    testWidgets('Percakapan baru mereset hasil ke idle', (tester) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+      expect(find.text('Salin'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Percakapan baru'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
+      expect(find.text('Salin'), findsNothing);
+    });
+
+    testWidgets('320px dan text scale 2.0 tidak overflow pada result', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(320, 640));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+
+      final prompt = find.byKey(const Key('ai_prompt_0'));
+      await tester.ensureVisible(prompt);
+      await tester.pumpAndSettle();
+      await tester.tap(prompt);
+      await tester.pump();
+      ai.completeLast(_success);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Salin'), findsOneWidget);
+    });
+
+    testWidgets('320px dan text scale 2.0 tidak overflow pada error', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(320, 640));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+      await tester.pumpAndSettle();
+
+      final prompt = find.byKey(const Key('ai_prompt_0'));
+      await tester.ensureVisible(prompt);
+      await tester.pumpAndSettle();
+      await tester.tap(prompt);
+      await tester.pump();
+      ai.completeLast(_timeout);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Coba Lagi'), findsOneWidget);
+    });
+  });
+}

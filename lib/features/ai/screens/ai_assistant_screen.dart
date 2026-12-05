@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:money_tracker/providers/ai_chat_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/period_helper.dart';
+
+import '../widgets/ai_error_view.dart';
+import '../widgets/ai_idle_view.dart';
+import '../widgets/ai_input_bar.dart';
+import '../widgets/ai_loading_view.dart';
+import '../widgets/ai_result_view.dart';
+import '../widgets/ai_top_bar.dart';
+
+/// Layar Asisten Keuangan dengan empat state: idle, loading, result, error.
+///
+/// `onOpenStatistics` dipanggil setelah layar ditutup, sehingga pemanggil bisa
+/// memindahkan pengguna ke tab Statistik tanpa membuat instance laporan baru.
+class AiAssistantScreen extends StatefulWidget {
+  final VoidCallback? onOpenStatistics;
+
+  const AiAssistantScreen({super.key, this.onOpenStatistics});
+
+  @override
+  State<AiAssistantScreen> createState() => _AiAssistantScreenState();
+}
+
+class _AiAssistantScreenState extends State<AiAssistantScreen> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit(String prompt) {
+    final trimmed = prompt.trim();
+    if (trimmed.isEmpty) return;
+
+    final provider = context.read<AiChatProvider>();
+    if (provider.isLoading) return;
+
+    _controller.clear();
+    FocusScope.of(context).unfocus();
+    provider.ask(trimmed);
+  }
+
+  void _newChat() {
+    context.read<AiChatProvider>().reset();
+    _controller.clear();
+    FocusScope.of(context).unfocus();
+  }
+
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Jawaban disalin.',
+            style: TextStyle(color: AppTheme.white),
+          ),
+          backgroundColor: AppTheme.deepInk,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _openStatistics() {
+    Navigator.of(context).pop();
+    widget.onOpenStatistics?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<AiChatProvider>();
+    final payDay = context.select<SettingsProvider, int>(
+      (settings) => settings.periodStartDay,
+    );
+    final periodLabel = PeriodHelper.formatPeriodRange(
+      payDay,
+    ).replaceFirst(' - ', ' – ');
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: true,
+      body: PastelMeshBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              AiTopBar(
+                periodLabel: periodLabel,
+                onBack: () => Navigator.of(context).pop(),
+                onNewChat: _newChat,
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  child: KeyedSubtree(
+                    key: ValueKey(provider.status),
+                    child: _bodyFor(provider),
+                  ),
+                ),
+              ),
+              AiInputBar(
+                controller: _controller,
+                isLoading: provider.isLoading,
+                onSubmit: _submit,
+                onStop: provider.cancel,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bodyFor(AiChatProvider provider) {
+    switch (provider.status) {
+      case AiChatStatus.loading:
+        return AiLoadingView(prompt: provider.lastPrompt ?? '');
+      case AiChatStatus.success:
+        final result = provider.success;
+        if (result != null) {
+          return AiResultView(
+            prompt: provider.lastPrompt ?? '',
+            result: result,
+            onCopy: _copy,
+            onRegenerate: provider.retry,
+            onOpenStatistics: _openStatistics,
+          );
+        }
+      case AiChatStatus.error:
+        final error = provider.error;
+        if (error != null) {
+          return AiErrorView(
+            prompt: provider.lastPrompt ?? '',
+            error: error,
+            onRetry: provider.retry,
+            onOpenStatistics: _openStatistics,
+          );
+        }
+      case AiChatStatus.idle:
+        break;
+    }
+    return AiIdleView(onPromptSelected: _submit);
+  }
+}

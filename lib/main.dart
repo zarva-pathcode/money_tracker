@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
+import 'providers/ai_chat_provider.dart';
 import 'providers/analysis_provider.dart';
 import 'providers/expense_provider.dart';
 import 'providers/plan_provider.dart';
@@ -15,6 +16,7 @@ import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
 import 'services/backup_restore_service.dart';
 import 'services/hive_service.dart';
+import 'services/mock_ai_service.dart';
 import 'services/savings_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
@@ -197,6 +199,9 @@ class _MyAppState extends State<MyApp> {
                 onPeriodStartDayChanged:
                     () => ctx.read<ExpenseProvider>().syncRecentWidget(),
               ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AiChatProvider(aiService: MockAiService()),
         ),
         ChangeNotifierProvider(
           create: (_) => WidgetProvider(hiveService: hs)..initialSync(),

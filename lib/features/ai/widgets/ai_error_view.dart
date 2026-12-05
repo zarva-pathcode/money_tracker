@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+
+import 'ai_thread_parts.dart';
+
+/// State error/fallback: pesan ramah, catatan keamanan lokal, dan aksi.
+class AiErrorView extends StatelessWidget {
+  final String prompt;
+  final AiChatError error;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenStatistics;
+
+  const AiErrorView({
+    super.key,
+    required this.prompt,
+    required this.error,
+    required this.onRetry,
+    required this.onOpenStatistics,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final retryNote =
+        error.retryAfterSeconds == null
+            ? null
+            : 'Coba lagi dalam ±${error.retryAfterSeconds} detik.';
+
+    return ListView(
+      key: const ValueKey('ai_error_view'),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      children: [
+        AiUserBubble(text: prompt),
+        const SizedBox(height: 16),
+        AiCardSurface(
+          fillColor: Colors.white.withValues(alpha: 0.74),
+          borderColor: AppTheme.redDanger.withValues(alpha: 0.22),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.redTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedAlertCircle,
+                        color: AppTheme.redDanger,
+                        size: 20,
+                        strokeWidth: 1.8,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _titleFor(error.code),
+                          style: const TextStyle(
+                            color: AppTheme.deepInk,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          error.message,
+                          style: const TextStyle(
+                            color: AppTheme.slateText,
+                            fontSize: 12,
+                            height: 17 / 12,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Catatan keuangan lokalmu tetap aman dan tidak berubah. '
+                'Coba kirim ulang sebentar lagi atau pantau langsung di '
+                'halaman Statistik.',
+                style: TextStyle(
+                  color: AppTheme.slateText,
+                  fontSize: 13.5,
+                  height: 20 / 13.5,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              if (retryNote != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  retryNote,
+                  style: const TextStyle(
+                    color: AppTheme.redDanger,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (error.retryable)
+                    AiActionPill(
+                      key: const Key('ai_retry_button'),
+                      icon: HugeIcons.strokeRoundedRefresh01,
+                      label: 'Coba Lagi',
+                      onTap: onRetry,
+                      primary: true,
+                      large: true,
+                    ),
+                  AiActionPill(
+                    key: const Key('ai_open_statistics_button'),
+                    label: 'Buka Statistik',
+                    onTap: onOpenStatistics,
+                    large: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _titleFor(String code) {
+    return switch (code) {
+      'GATEWAY_TIMEOUT' => 'Asisten sedang padat',
+      'RATE_LIMITED' => 'Batas permintaan tercapai',
+      _ => 'Asisten belum bisa menjawab',
+    };
+  }
+}

@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Batch 7 selesai. `flutter analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **368/368 lulus (0 failed)**. Riwayat: Batch 6 359 test; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan.
+- **Build Status:** ✅ Fase AI (Mock Layer) selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **393/393 lulus (0 failed)**. Riwayat: Batch 7 368 test; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan. Fase AI menambahkan layar Asisten Keuangan 4-state dengan mock lokal (belum terhubung gateway).
 
 ## In Progress
 
@@ -17,6 +17,39 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-05) — Fase AI (Slicing UI + Mock Layer)
+
+- **Kontrak data**: `lib/models/ai_chat.dart` — `AiChatRequest`, `AiChatSuccess` (`reply`, `insight_card` opsional, `suggested_actions`), `AiChatError` (`code`, `message`, `retryable`, `retry_after_seconds`), plus `AiChatMessage`, `AiInsightCard`, `AiInsightRow`, `AiSuggestedAction`.
+- **Interface & mock**: `lib/services/ai_service.dart` (kontrak `send`/`cancel`), `lib/services/mock_ai_service.dart` (delay 2 detik; prompt mengandung `error`/`timeout` → `GATEWAY_TIMEOUT`, `retryable: true`, `retry_after_seconds: 8`; selain itu success lengkap dengan insight & 3 aksi).
+- **State**: `lib/providers/ai_chat_provider.dart` — 4 status (`idle`, `loading`, `success`, `error`), token request untuk membuang respons basi, `retry()` memakai prompt terakhir, `cancel()` kembali idle, `reset()` untuk percakapan baru, guard `_disposed`.
+- **UI 4 state**: `lib/features/ai/screens/ai_assistant_screen.dart` + `features/ai/widgets/` (`ai_top_bar`, `ai_idle_view`, `ai_loading_view`, `ai_result_view`, `ai_error_view`, `ai_input_bar`, `ai_insight_card`, `ai_thread_parts`). Idle menampilkan 3 quick prompt; loading menampilkan skeleton + Stop; result menampilkan teks, mini insight card, dan aksi Salin/Buat Ulang/Statistik; error menampilkan pesan ramah, Coba Lagi, dan Buka Statistik.
+- **Entry point**: baris `Asisten Keuangan` di Pengaturan (`settings_ai_assistant_tile`) membuka layar; aksi Statistik menutup layar lalu memindahkan tab ke Statistik lewat callback `MainScreen`. `AiChatProvider` didaftarkan di `main.dart` dengan `MockAiService` (belum ada endpoint asli).
+- **Test baru (20)**: `test/services/mock_ai_service_test.dart` (4), `test/providers/ai_chat_provider_test.dart` (6), `test/widgets/ai_assistant_screen_test.dart` (10), helper `test/helpers/fake_ai_service.dart`; total suite **393/393 lulus** (sebelum fase ini 373).
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` 393/393 lulus; layout diuji di 390×844 dan 320×640 dengan `TextScaler` 2.0.
+- **Batasan visual**: belum ada emulator/browser surface di sesi ini; bukti visual berupa widget test yang merender keempat state dan assertion tidak overflow. Screenshot FigCraft referensi: `exports/money-tracker-04-ai-assistant-states.png`.
+- **Chaos Note — Fase AI (Mock Layer)**:
+  1. Skenario: pengguna menekan Stop saat request masih berjalan, lalu respons sukses datang terlambat.
+     Titik gagal: `lib/providers/ai_chat_provider.dart` (`cancel`/`_requestId`).
+     Perilaku lama: respons basi bisa menimpa state idle dan menampilkan jawaban yang sudah dibatalkan.
+     Perbaikan: setiap request memakai token urut; hasil dengan token lama dibuang.
+     Bukti: `AiChatProvider Stop membatalkan request dan hasil terlambat diabaikan` dan `Stop kembali ke idle dan respons telat tidak dirender` (lulus).
+  2. Skenario: provider di-dispose saat request masih berjalan, lalu respons datang.
+     Titik gagal: `lib/providers/ai_chat_provider.dart` (`dispose`/`_notify`).
+     Perilaku lama: `notifyListeners()` setelah dispose berpotensi melempar.
+     Perbaikan: flag `_disposed` + `_requestId` dinaikkan saat dispose; service dibatalkan.
+     Bukti: `dispose saat request berjalan tidak melempar setelah respons telat` (lulus).
+  3. Skenario: layar 320px dengan `TextScaler` 2.0 pada kartu insight.
+     Titik gagal: `lib/features/ai/widgets/ai_insight_card.dart` (baris label/nominal).
+     Perilaku lama: `RenderFlex overflow` karena label dan nominal dipaksa satu baris.
+     Perbaikan: header dan baris rincian ditumpuk vertikal saat skala teks ≥ 1.4.
+     Bukti: `320px dan text scale 2.0 tidak overflow pada result` dan `... pada error` (lulus).
+  4. Skenario: cancel saat request berjalan, lalu kirim request baru.
+     Titik gagal: `lib/services/mock_ai_service.dart` (`_cancelPending`/`send`).
+     Perilaku lama: completer lama bisa menggantung atau request baru tertolak.
+     Perbaikan: cancel menyelesaikan request lama sebagai `AiChatCancelled`; `send` selalu membuat completer baru.
+     Bukti: `cancel menyelesaikan request sebagai AiChatCancelled` dan `request baru setelah cancel tetap bisa sukses` (lulus).
+- **Next**: hubungkan `AiService` ke AI Gateway asli (`/v1/chat`) setelah kontrak backend disamakan (`insight_card`/`suggested_actions` belum ada di worker saat ini); pertimbangkan entry point AI yang lebih menonjol di Beranda setelah desain disetujui.
 
 ## Recently Completed (2026-12-05) — Batch 7 (Penutup)
 

@@ -26,7 +26,9 @@ import '../widgets/settings_section.dart';
 import '../widgets/widget_settings_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  final VoidCallback? onOpenAiAssistant;
+
+  const SettingsScreen({super.key, this.onOpenAiAssistant});
 
   final String _privacyPolicyUrl =
       'https://doc-hosting.flycricket.io/money-tracker-privacy-policy/1d30a982-afeb-484e-b862-fafa71e1646b/privacy';
@@ -115,6 +117,19 @@ class SettingsScreen extends StatelessWidget {
               ),
           SettingsSection(
             children: [
+              if (onOpenAiAssistant != null) ...[
+                SettingsTile(
+                  key: const Key('settings_ai_assistant_tile'),
+                  icon: FontAwesomeIcons.comments,
+                  iconColor: AppTheme.electricCobalt,
+                  title: 'Asisten Keuangan',
+                  subtitle: 'Tanya ringkasan dan sisa jatah',
+                  trailingText: 'Buka',
+                  trailingColor: AppTheme.electricCobalt,
+                  onTap: onOpenAiAssistant,
+                ),
+                const SettingsDivider(),
+              ],
               SettingsTile(
                 icon: FontAwesomeIcons.calendarDay,
                 iconColor: AppTheme.electricCobalt,

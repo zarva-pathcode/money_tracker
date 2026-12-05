@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+
+/// Bubble pertanyaan pengguna, rata kanan dengan sudut khas chat.
+class AiUserBubble extends StatelessWidget {
+  final String text;
+
+  const AiUserBubble({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 278),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppTheme.deepInk,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(20),
+              bottomRight: Radius.circular(6),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: AppTheme.white,
+                fontSize: 14,
+                height: 20 / 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Permukaan kaca standar untuk kartu jawaban, loading, dan error.
+class AiCardSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? fillColor;
+  final Color? borderColor;
+
+  const AiCardSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.fillColor,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fillColor ?? Colors.white.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: borderColor ?? Colors.white.withValues(alpha: 0.88),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.deepInk.withValues(alpha: 0.032),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Pill aksi kecil (Salin, Buat Ulang, Statistik) dan CTA error.
+class AiActionPill extends StatelessWidget {
+  final List<List<dynamic>>? icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool primary;
+  final bool large;
+
+  const AiActionPill({
+    super.key,
+    this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+    this.large = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final contentColor = primary ? AppTheme.white : AppTheme.deepInk;
+    final fillColor =
+        primary ? AppTheme.deepInk : Colors.white.withValues(alpha: 0.55);
+    final borderColor =
+        primary ? Colors.transparent : AppTheme.deepInk.withValues(alpha: 0.12);
+
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Container(
+            constraints: BoxConstraints(minHeight: large ? 46 : 32),
+            padding: EdgeInsets.symmetric(
+              horizontal: large ? 18 : 12,
+              vertical: large ? 10 : 7,
+            ),
+            decoration: BoxDecoration(
+              color: fillColor,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  HugeIcon(
+                    icon: icon!,
+                    color: contentColor,
+                    size: large ? 16 : 14,
+                    strokeWidth: 1.8,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: contentColor,
+                      fontSize: large ? 13.5 : 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
