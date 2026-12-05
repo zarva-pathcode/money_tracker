@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
+import 'package:money_tracker/services/budget_exceptions.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/budget_error_mapper.dart';
+import 'package:money_tracker/utils/budget_granularity_converter.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
@@ -31,6 +34,9 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
   bool _isSaving = false;
   final String _submissionIdempotencyKey = const Uuid().v4();
 
+  double? _initialDisplayAmount;
+  BudgetGranularity? _initialGranularity;
+
   final List<String> _expenseCategories = Constants.expenseCategories;
 
   @override
@@ -41,10 +47,12 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
       _selectedCategory = editing.category;
       _threshold = editing.threshold;
       _granularity = editing.granularity;
-      final limit = editing.limitAmount;
-      double displayAmount = limit;
-      if (_granularity == 'daily') displayAmount = limit / 30;
-      if (_granularity == 'weekly') displayAmount = limit / 4;
+      final displayAmount = BudgetGranularityConverter.fromMonthlyLimit(
+        editing.limitAmount,
+        BudgetGranularity.parse(_granularity),
+      );
+      _initialDisplayAmount = displayAmount;
+      _initialGranularity = BudgetGranularity.parse(_granularity);
       _amountController.text = Formatters.formatNumberInput(
         displayAmount.toInt().toString(),
       );
@@ -172,13 +180,11 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     try {
       completed = await _performSubmit();
       if (completed && mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan anggaran. Silakan coba lagi.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mapBudgetError(error))));
       }
     } finally {
       if (!completed && mounted) setState(() => _isSaving = false);
@@ -197,46 +203,56 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
       return false;
     }
 
-    double finalLimit = rawInput;
-    if (_granularity == 'daily') {
-      finalLimit = rawInput * 30;
-    } else if (_granularity == 'weekly') {
-      finalLimit = rawInput * 4.2857;
-    }
-
     final editing = widget.budgetToEdit;
+    final granularity = BudgetGranularity.parse(_granularity);
+    final finalLimit = BudgetGranularityConverter.resolveMonthlyLimit(
+      inputAmount: rawInput,
+      granularity: granularity,
+      originalMonthlyLimit: editing?.limitAmount,
+      originalDisplayAmount: _initialDisplayAmount,
+      originalGranularity: _initialGranularity,
+    );
+
     final budgetProvider = Provider.of<BudgetProvider>(context, listen: false);
-    try {
-      if (editing != null) {
-        final updatedBudget = BudgetItem(
+    if (editing == null) {
+      final selectedKey = BudgetProvider.normalizeCategory(selectedCat);
+      final duplicate = budgetProvider.budgets.any(
+        (budget) =>
+            BudgetProvider.normalizeCategory(budget.category) == selectedKey,
+      );
+      if (duplicate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              mapBudgetError(DuplicateBudgetCategoryException(selectedCat)),
+            ),
+          ),
+        );
+        return false;
+      }
+    }
+    if (editing != null) {
+      await budgetProvider.updateBudget(
+        BudgetItem(
           id: editing.id,
           category: selectedCat,
           limitAmount: finalLimit,
           threshold: _threshold,
           granularity: _granularity,
-        );
-        await budgetProvider.updateBudget(updatedBudget);
-      } else {
-        final newBudget = BudgetItem(
+        ),
+      );
+    } else {
+      await budgetProvider.addBudget(
+        BudgetItem(
           id: _submissionIdempotencyKey,
           category: selectedCat,
           limitAmount: finalLimit,
           threshold: _threshold,
           granularity: _granularity,
-        );
-        await budgetProvider.addBudget(newBudget);
-      }
-      return true;
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan anggaran. Silakan coba lagi.'),
-          ),
-        );
-      }
-      return false;
+        ),
+      );
     }
+    return true;
   }
 
   Widget _buildGranularityTab(String value, String label) {
@@ -265,19 +281,38 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final rawInput = Formatters.parseFormattedNumber(_amountController.text);
+    final granularity = BudgetGranularity.parse(_granularity);
+    final monthlyPreview = BudgetGranularityConverter.toMonthlyLimit(
+      rawInput,
+      granularity,
+    );
     String previewText = '';
     if (rawInput > 0) {
-      if (_granularity == 'daily') {
+      if (granularity != BudgetGranularity.monthly) {
         previewText =
-            'Setara batas ${Formatters.formatRupiah(rawInput * 30)} / bulan';
-      } else if (_granularity == 'weekly') {
-        previewText =
-            'Setara batas ${Formatters.formatRupiah(rawInput * 4.2857)} / bulan';
+            'Setara batas ${Formatters.formatRupiah(monthlyPreview)} / bulan';
       } else {
         previewText =
-            'Setara jatah ${Formatters.formatRupiah(rawInput / 30)} / hari';
+            'Setara jatah ${Formatters.formatRupiah(BudgetGranularityConverter.fromMonthlyLimit(monthlyPreview, BudgetGranularity.daily))} / hari';
       }
     }
+
+    final budgetProvider = context.watch<BudgetProvider>();
+    final editing = widget.budgetToEdit;
+    final budgetedCategories =
+        editing == null
+            ? budgetProvider.budgets
+                .map((b) => BudgetProvider.normalizeCategory(b.category))
+                .toSet()
+            : <String>{};
+    final availableCategories = _expenseCategories
+        .where(
+          (category) =>
+              !budgetedCategories.contains(
+                BudgetProvider.normalizeCategory(category),
+              ),
+        )
+        .toList(growable: false);
 
     return AppGlassSheet(
       maxHeightFraction: 0.90,
@@ -313,50 +348,63 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _expenseCategories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final cName = _expenseCategories[index];
-                  final isSelected = _selectedCategory == cName;
-                  return InkWell(
-                    onTap: () => setState(() => _selectedCategory = cName),
-                    borderRadius: BorderRadius.circular(17),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            isSelected
-                                ? AppTheme.electricCobalt.withValues(
-                                  alpha: 0.14,
-                                )
-                                : Colors.white.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        cName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w600,
+            if (availableCategories.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  'Semua kategori sudah memiliki anggaran. Edit anggaran yang ada.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.slateText,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: availableCategories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final cName = availableCategories[index];
+                    final isSelected = _selectedCategory == cName;
+                    return InkWell(
+                      onTap: () => setState(() => _selectedCategory = cName),
+                      borderRadius: BorderRadius.circular(17),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
                           color:
                               isSelected
-                                  ? AppTheme.electricCobalt
-                                  : AppTheme.deepInk,
+                                  ? AppTheme.electricCobalt.withValues(
+                                    alpha: 0.14,
+                                  )
+                                  : Colors.white.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          cName,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w600,
+                            color:
+                                isSelected
+                                    ? AppTheme.electricCobalt
+                                    : AppTheme.deepInk,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(
               _granularity == 'daily'

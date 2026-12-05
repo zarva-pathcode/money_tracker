@@ -19,6 +19,7 @@ class ExpenseProvider with ChangeNotifier {
   List<Expense> _expenses = [];
   List<Expense> _filteredExpenses = [];
   List<SubscriptionInfo> _subscriptions = [];
+  int _dataVersion = 0;
 
   List<SubscriptionInfo> get subscriptions => _subscriptions;
 
@@ -38,6 +39,7 @@ class ExpenseProvider with ChangeNotifier {
   // --- Getters ---
   List<Expense> get expenses => _filteredExpenses;
   List<Expense> get allExpenses => _expenses;
+  int get dataVersion => _dataVersion;
 
   String get selectedCategory => _selectedCategory;
   MonthFilter get selectedMonthFilter => _selectedMonthFilter;
@@ -111,6 +113,7 @@ class ExpenseProvider with ChangeNotifier {
 
   void loadExpenses() {
     _expenses = _hiveService.getAllExpenses();
+    _dataVersion++;
     _applyFilters();
     _detectSubscriptions();
     notifyListeners();

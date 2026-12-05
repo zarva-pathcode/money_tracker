@@ -22,6 +22,9 @@ class FakeHiveService extends HiveService {
   int failAfterWrites = -1;
   int _writeCount = 0;
 
+  /// Menunda penulisan setting agar race anti-spam bisa diuji.
+  Duration setSettingDelay = Duration.zero;
+
   /// Jumlah percobaan penulisan yang sudah dihitung, termasuk yang gagal.
   int get writeAttempts => _writeCount;
 
@@ -49,6 +52,9 @@ class FakeHiveService extends HiveService {
 
   @override
   Future<void> setSetting<T>(String key, T value) async {
+    if (setSettingDelay > Duration.zero) {
+      await Future<void>.delayed(setSettingDelay);
+    }
     _guardWrite();
     _settings[key] = value;
   }

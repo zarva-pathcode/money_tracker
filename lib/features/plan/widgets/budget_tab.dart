@@ -9,6 +9,7 @@ import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/budget_error_mapper.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/period_helper.dart';
 import 'add_budget_bottom_sheet.dart';
@@ -128,8 +129,9 @@ class BudgetTab extends StatelessWidget {
                       BudgetArcGauge(
                         progress: overallProgress,
                         pacingProgress: pacingProgress,
-                        centerValue:
-                            compactFormat.format(smartInfo.globalDailyAllowance),
+                        centerValue: compactFormat.format(
+                          smartInfo.globalDailyAllowance,
+                        ),
                         centerSubtitle:
                             'per hari · sisa ${smartInfo.remainingDays} hr',
                       ),
@@ -217,13 +219,13 @@ class BudgetTab extends StatelessWidget {
                     }
                   }
                   return _buildBudgetCard(
-                    context,
-                    budget,
-                    spentAmount,
-                    pacingProgress,
-                    compactFormat,
-                    catInfo,
-                  )
+                        context,
+                        budget,
+                        spentAmount,
+                        pacingProgress,
+                        compactFormat,
+                        catInfo,
+                      )
                       .animate(delay: (index * 45).ms)
                       .fadeIn(duration: 320.ms)
                       .slideY(begin: 0.08, end: 0, duration: 320.ms);
@@ -254,16 +256,19 @@ class BudgetTab extends StatelessWidget {
     final isOver = rawRatio >= 1.0;
     final isWarning = !isOver && rawRatio >= thresholdPct;
 
-    final accentColor = isOver
-        ? AppTheme.redDanger
-        : (isWarning ? AppTheme.amberWarning : AppTheme.electricCobalt);
-    final badgeBg = isOver
-        ? AppTheme.redTint
-        : (isWarning ? AppTheme.amberTint : AppTheme.cobaltTint);
+    final accentColor =
+        isOver
+            ? AppTheme.redDanger
+            : (isWarning ? AppTheme.amberWarning : AppTheme.electricCobalt);
+    final badgeBg =
+        isOver
+            ? AppTheme.redTint
+            : (isWarning ? AppTheme.amberTint : AppTheme.cobaltTint);
 
-    final badgeLabel = isOver
-        ? '+${compactFormat.format(spentAmount - budget.limitAmount)}'
-        : '${(rawRatio * 100).round()}%';
+    final badgeLabel =
+        isOver
+            ? '+${compactFormat.format(spentAmount - budget.limitAmount)}'
+            : '${(rawRatio * 100).round()}%';
 
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -365,124 +370,177 @@ class BudgetTab extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        decoration: const BoxDecoration(
-          color: AppTheme.scaffoldBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 5,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: AppTheme.mutedText.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              GlassCard(
-                padding: EdgeInsets.zero,
-                borderRadius: 20,
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const FaIcon(
-                        FontAwesomeIcons.penToSquare,
-                        size: 17,
-                        color: AppTheme.deepInk,
-                      ),
-                      title: const Text(
-                        'Edit Anggaran',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.deepInk,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (sheetCtx) => Padding(
-                            padding: EdgeInsets.only(
-                              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-                            ),
-                            child: AddBudgetBottomSheet(budgetToEdit: budget),
+      builder:
+          (ctx) => Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            decoration: const BoxDecoration(
+              color: AppTheme.scaffoldBg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.mutedText.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  GlassCard(
+                    padding: EdgeInsets.zero,
+                    borderRadius: 20,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const FaIcon(
+                            FontAwesomeIcons.penToSquare,
+                            size: 17,
+                            color: AppTheme.deepInk,
                           ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const FaIcon(
-                        FontAwesomeIcons.trashCan,
-                        size: 17,
-                        color: AppTheme.redDanger,
-                      ),
-                      title: const Text(
-                        'Hapus Anggaran',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.redDanger,
+                          title: const Text(
+                            'Edit Anggaran',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.deepInk,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder:
+                                  (sheetCtx) => Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom:
+                                          MediaQuery.of(
+                                            sheetCtx,
+                                          ).viewInsets.bottom,
+                                    ),
+                                    child: AddBudgetBottomSheet(
+                                      budgetToEdit: budget,
+                                    ),
+                                  ),
+                            );
+                          },
                         ),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _showDeleteDialog(context, budget);
-                      },
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          leading: const FaIcon(
+                            FontAwesomeIcons.trashCan,
+                            size: 17,
+                            color: AppTheme.redDanger,
+                          ),
+                          title: const Text(
+                            'Hapus Anggaran',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.redDanger,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _showDeleteDialog(context, budget);
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 
   void _showDeleteDialog(BuildContext context, BudgetItem budget) {
-    showDialog(
+    final provider = Provider.of<BudgetProvider>(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Hapus Anggaran?'),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus anggaran untuk kategori "${budget.category}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Provider.of<BudgetProvider>(
-                context,
-                listen: false,
-              ).deleteBudget(budget.id);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Anggaran dihapus'),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+      builder: (ctx) {
+        var deleting = false;
+        return StatefulBuilder(
+          builder:
+              (ctx, setDialogState) => AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
                 ),
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.redDanger),
-            child: const Text('Hapus', style: TextStyle(color: AppTheme.white)),
-          ),
-        ],
-      ),
+                title: const Text('Hapus Anggaran?'),
+                content: Text(
+                  'Apakah Anda yakin ingin menghapus anggaran untuk kategori "${budget.category}"?',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: deleting ? null : () => Navigator.pop(ctx),
+                    child: const Text('Batal'),
+                  ),
+                  ElevatedButton(
+                    onPressed:
+                        deleting
+                            ? null
+                            : () async {
+                              setDialogState(() => deleting = true);
+                              try {
+                                await provider.deleteBudget(budget.id);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: const Text('Anggaran dihapus'),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                );
+                              } catch (error) {
+                                if (ctx.mounted) {
+                                  setDialogState(() => deleting = false);
+                                }
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      mapBudgetError(
+                                        error,
+                                        fallback:
+                                            'Gagal menghapus anggaran. Silakan coba lagi.',
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.redDanger,
+                    ),
+                    child:
+                        deleting
+                            ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation(
+                                  AppTheme.white,
+                                ),
+                              ),
+                            )
+                            : const Text(
+                              'Hapus',
+                              style: TextStyle(color: AppTheme.white),
+                            ),
+                  ),
+                ],
+              ),
+        );
+      },
     );
   }
 }

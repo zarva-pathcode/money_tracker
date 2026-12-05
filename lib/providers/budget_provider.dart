@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/budget_item.dart';
 import '../models/expense.dart';
+import '../services/budget_exceptions.dart';
 import '../services/hive_service.dart';
 import '../services/notification_service.dart';
+import '../utils/notification_ids.dart';
 import '../utils/period_helper.dart';
 import 'expense_provider.dart';
 
@@ -26,7 +30,9 @@ class CategoryAllowanceInfo {
   }) : dailyPerDay = dailyPerDay ?? dailyAllowance;
 
   double get progress {
-    if (dailyAllowance > 0) return (spentToday / dailyAllowance).clamp(0.0, 1.0);
+    if (dailyAllowance > 0) {
+      return (spentToday / dailyAllowance).clamp(0.0, 1.0);
+    }
     if (spentToday > 0) return 1.0;
     return 0.0;
   }
@@ -72,11 +78,12 @@ class SmartDailyBudgetInfo {
   bool get isOver => globalSpentToday > globalDailyAllowance;
 }
 
-typedef BudgetAlertNotifier = Future<void> Function({
-  required int id,
-  required String title,
-  required String body,
-});
+typedef BudgetAlertNotifier =
+    Future<void> Function({
+      required int id,
+      required String title,
+      required String body,
+    });
 
 class BudgetProvider with ChangeNotifier {
   final HiveService _hiveService;
@@ -84,25 +91,49 @@ class BudgetProvider with ChangeNotifier {
   final BudgetAlertNotifier _notify;
   List<BudgetItem> _budgets = [];
   ExpenseProvider? _expenseProvider;
+  int _lastEvaluatedDataVersion = -1;
+  Future<void>? _alertCheckInFlight;
+  bool _alertRerunRequested = false;
 
   List<BudgetItem> get budgets => _budgets;
 
   int get _currentPayDay =>
       _hiveService.getSetting('period_start_day', 1).clamp(1, 31);
 
+  static String normalizeCategory(String category) =>
+      category.trim().toLowerCase();
+
   // --- Aggregation Getters ---
 
-  double get totalBudget =>
-      _budgets.fold<double>(0, (sum, b) => sum + b.limitAmount);
+  double get totalBudget {
+    double total = 0;
+    final uniqueCategories = <String>{};
+    for (final budget in _budgets) {
+      if (uniqueCategories.add(normalizeCategory(budget.category))) {
+        total += budget.limitAmount;
+      }
+    }
+    return total;
+  }
 
   double get totalSpent => totalSpentForPeriod(_currentPayDay);
 
   double totalSpentForPeriod(int payDay) {
     final now = _now();
     final exps = _expenseProvider?.allExpenses ?? [];
+    final spentByCategory = _spentByCategoryInPeriod(
+      exps,
+      PeriodHelper.getPeriodStart(payDay, now: now),
+      PeriodHelper.getPeriodEnd(payDay, now: now),
+    );
+
     double total = 0;
+    final uniqueCategories = <String>{};
     for (final budget in _budgets) {
-      total += _getCategorySpendingInPeriod(exps, budget.category, payDay, now);
+      final key = normalizeCategory(budget.category);
+      if (uniqueCategories.add(key)) {
+        total += spentByCategory[key] ?? 0;
+      }
     }
     return total;
   }
@@ -113,12 +144,13 @@ class BudgetProvider with ChangeNotifier {
   double spentForCategory(String category, {int? payDay}) {
     final now = _now();
     final exps = _expenseProvider?.allExpenses ?? [];
-    return _getCategorySpendingInPeriod(
+    final safePayDay = payDay ?? _currentPayDay;
+    final spentByCategory = _spentByCategoryInPeriod(
       exps,
-      category,
-      payDay ?? _currentPayDay,
-      now,
+      PeriodHelper.getPeriodStart(safePayDay, now: now),
+      PeriodHelper.getPeriodEnd(safePayDay, now: now),
     );
+    return spentByCategory[normalizeCategory(category)] ?? 0;
   }
 
   SmartDailyBudgetInfo getSmartDailyBudgetInfo(int payDay) {
@@ -137,29 +169,39 @@ class BudgetProvider with ChangeNotifier {
     final safeRemainingDays = remainingDays < 1 ? 1 : remainingDays;
 
     final expenses = _expenseProvider?.allExpenses ?? [];
+    final spentBeforeByCategory = <String, double>{};
+    final spentTodayByCategory = <String, double>{};
+
+    for (final e in expenses) {
+      if (e.type != 'expense') continue;
+      final dateOnly = DateTime(e.date.year, e.date.month, e.date.day);
+      if (dateOnly.isBefore(startDateOnly) || dateOnly.isAfter(endDateOnly)) {
+        continue;
+      }
+      final key = normalizeCategory(e.category);
+      if (dateOnly.isBefore(todayStart)) {
+        spentBeforeByCategory[key] =
+            (spentBeforeByCategory[key] ?? 0) + e.amount;
+      } else if (!dateOnly.isAfter(todayEnd)) {
+        spentTodayByCategory[key] = (spentTodayByCategory[key] ?? 0) + e.amount;
+      }
+    }
 
     double globalSpentBeforeToday = 0;
     double globalSpentToday = 0;
 
     final List<CategoryAllowanceInfo> categoryInfos = [];
+    final globalCategories = <String>{};
 
     for (final budget in _budgets) {
-      double catSpentBeforeToday = 0;
-      double catSpentToday = 0;
+      final key = normalizeCategory(budget.category);
+      if (!globalCategories.add(key)) continue;
 
-      for (final e in expenses) {
-        if (e.type != 'expense') continue;
-        if (e.category != budget.category) continue;
+      final catSpentBeforeToday = spentBeforeByCategory[key] ?? 0;
+      final catSpentToday = spentTodayByCategory[key] ?? 0;
 
-        if (!e.date.isBefore(startDateOnly) && e.date.isBefore(todayStart)) {
-          catSpentBeforeToday += e.amount;
-        } else if (!e.date.isBefore(todayStart) && !e.date.isAfter(todayEnd)) {
-          catSpentToday += e.amount;
-        }
-      }
-
-      final catRemainingBudget =
-          (budget.limitAmount - catSpentBeforeToday).clamp(0.0, double.infinity);
+      final catRemainingBudget = (budget.limitAmount - catSpentBeforeToday)
+          .clamp(0.0, double.infinity);
 
       final catPerDay = catRemainingBudget / safeRemainingDays;
       double catAllowance = catPerDay;
@@ -173,23 +215,27 @@ class BudgetProvider with ChangeNotifier {
 
       final catRemainingToday = catAllowance - catSpentToday;
 
-      categoryInfos.add(CategoryAllowanceInfo(
-        category: budget.category,
-        limitAmount: budget.limitAmount,
-        dailyAllowance: catAllowance,
-        dailyPerDay: catPerDay,
-        spentToday: catSpentToday,
-        remainingToday: catRemainingToday,
-        granularity: budget.granularity,
-      ));
+      categoryInfos.add(
+        CategoryAllowanceInfo(
+          category: budget.category,
+          limitAmount: budget.limitAmount,
+          dailyAllowance: catAllowance,
+          dailyPerDay: catPerDay,
+          spentToday: catSpentToday,
+          remainingToday: catRemainingToday,
+          granularity: budget.granularity,
+        ),
+      );
 
       globalSpentBeforeToday += catSpentBeforeToday;
       globalSpentToday += catSpentToday;
     }
 
     final globalLimit = totalBudget;
-    final globalRemainingBudget =
-        (globalLimit - globalSpentBeforeToday).clamp(0.0, double.infinity);
+    final globalRemainingBudget = (globalLimit - globalSpentBeforeToday).clamp(
+      0.0,
+      double.infinity,
+    );
     final globalDailyAllowance =
         globalLimit > 0 ? globalRemainingBudget / safeRemainingDays : 0.0;
     final globalRemainingToday = globalDailyAllowance - globalSpentToday;
@@ -209,12 +255,19 @@ class BudgetProvider with ChangeNotifier {
     required ExpenseProvider expenseProvider,
     DateTime Function()? now,
     BudgetAlertNotifier? notify,
-  })  : _hiveService = hiveService,
-        _now = now ?? DateTime.now,
-        _notify = notify ?? NotificationService.showBudgetAlert {
+  }) : _hiveService = hiveService,
+       _now = now ?? DateTime.now,
+       _notify = notify ?? NotificationService.showBudgetAlert {
     _expenseProvider = expenseProvider;
-    expenseProvider.addListener(checkAndNotify);
+    expenseProvider.addListener(_onExpenseDataChanged);
     _loadBudgets();
+  }
+
+  void _onExpenseDataChanged() {
+    final version = _expenseProvider?.dataVersion ?? -1;
+    if (version == _lastEvaluatedDataVersion) return;
+    _lastEvaluatedDataVersion = version;
+    unawaited(checkAndNotify());
   }
 
   void _loadBudgets() {
@@ -225,11 +278,13 @@ class BudgetProvider with ChangeNotifier {
   void reload() => _loadBudgets();
 
   Future<void> addBudget(BudgetItem item) async {
+    _ensureUniqueCategory(item);
     await _hiveService.addBudget(item);
     _loadBudgets();
   }
 
   Future<void> updateBudget(BudgetItem item) async {
+    _ensureUniqueCategory(item, excludeId: item.id);
     await _hiveService.updateBudget(item);
     _loadBudgets();
   }
@@ -244,80 +299,127 @@ class BudgetProvider with ChangeNotifier {
     _loadBudgets();
   }
 
-  void checkAndNotify() {
+  void _ensureUniqueCategory(BudgetItem item, {String? excludeId}) {
+    final key = normalizeCategory(item.category);
+    for (final existing in _budgets) {
+      if (existing.id == excludeId) continue;
+      if (normalizeCategory(existing.category) == key) {
+        throw DuplicateBudgetCategoryException(item.category.trim());
+      }
+    }
+  }
+
+  Future<void> checkAndNotify() {
+    final running = _alertCheckInFlight;
+    if (running != null) {
+      _alertRerunRequested = true;
+      return running;
+    }
+
+    final future = _runCheckAndNotify();
+    _alertCheckInFlight = future;
+    return future.whenComplete(() {
+      _alertCheckInFlight = null;
+      if (_alertRerunRequested) {
+        _alertRerunRequested = false;
+        unawaited(checkAndNotify());
+      }
+    });
+  }
+
+  Future<void> _runCheckAndNotify() async {
     notifyListeners(); // UI harus update dulu sebelum cek alert
 
-    final enabled = _hiveService.getSetting('budget_alerts_enabled', true);
-    if (!enabled) return;
+    try {
+      final enabled = _hiveService.getSetting('budget_alerts_enabled', true);
+      if (!enabled) return;
 
-    final now = _now();
-    final payDay = _currentPayDay;
-    final periodKey = PeriodHelper.getPeriodKey(payDay, now: now);
-    final expenses = _expenseProvider?.allExpenses ?? [];
-
-    for (int i = 0; i < _budgets.length; i++) {
-      final budget = _budgets[i];
-      final spent = _getCategorySpendingInPeriod(
+      final now = _now();
+      final payDay = _currentPayDay;
+      final periodKey = PeriodHelper.getPeriodKey(payDay, now: now);
+      final expenses = _expenseProvider?.allExpenses ?? [];
+      final spentByCategory = _spentByCategoryInPeriod(
         expenses,
-        budget.category,
-        payDay,
-        now,
+        PeriodHelper.getPeriodStart(payDay, now: now),
+        PeriodHelper.getPeriodEnd(payDay, now: now),
       );
-      final pct =
-          budget.limitAmount > 0 ? (spent / budget.limitAmount) * 100 : 0.0;
-      final alertKey = 'budget_alert_${budget.category}_$periodKey';
-      final lastNotified = _hiveService.getSetting(alertKey, 0.0);
+      final seenCategories = <String>{};
 
-      final thresholdPct = budget.threshold;
-      final notifyAt = thresholdPct < 100
-          ? <double>[thresholdPct, 100.0, 120.0]
-          : <double>[100.0, 120.0];
+      for (final budget in _budgets) {
+        final categoryKey = normalizeCategory(budget.category);
+        if (!seenCategories.add(categoryKey)) continue;
 
-      // Cek dari level tertinggi agar loncatan langsung ke 120% tidak mengirim pesan 80%.
-      for (final level in notifyAt.reversed) {
-        if (pct >= level && lastNotified < level) {
-          _sendBudgetNotification(
-            i,
-            budget.category,
-            spent,
-            budget.limitAmount,
-            level,
-          );
-          _hiveService.setSetting(alertKey, level);
-          break;
+        final spent = spentByCategory[categoryKey] ?? 0;
+        final pct =
+            budget.limitAmount > 0 ? (spent / budget.limitAmount) * 100 : 0.0;
+        final alertKey = 'budget_alert_${categoryKey}_$periodKey';
+        final legacyAlertKey = 'budget_alert_${budget.category}_$periodKey';
+        final lastNew = _hiveService.getSetting(alertKey, 0.0);
+        final lastLegacy = _hiveService.getSetting(legacyAlertKey, 0.0);
+        final lastNotified = lastNew > lastLegacy ? lastNew : lastLegacy;
+
+        final thresholdPct = budget.threshold;
+        final notifyAt =
+            thresholdPct < 100
+                ? <double>[thresholdPct, 100.0, 120.0]
+                : <double>[100.0, 120.0];
+
+        // Cek dari level tertinggi agar loncatan langsung ke 120% tidak mengirim pesan 80%.
+        for (final level in notifyAt.reversed) {
+          if (pct >= level && lastNotified < level) {
+            await _sendBudgetNotification(
+              budget,
+              spent,
+              budget.limitAmount,
+              level,
+            );
+            await _hiveService.setSetting(alertKey, level);
+            break;
+          }
+        }
+
+        if (pct < thresholdPct && lastNotified > 0) {
+          await _hiveService.setSetting(alertKey, 0.0);
+          if (legacyAlertKey != alertKey) {
+            await _hiveService.setSetting(legacyAlertKey, 0.0);
+          }
         }
       }
-
-      if (pct < thresholdPct && lastNotified > 0) {
-        _hiveService.setSetting(alertKey, 0.0);
-      }
+    } catch (error) {
+      debugPrint('[BUDGET] checkAndNotify gagal: $error');
     }
   }
 
-  double _getCategorySpendingInPeriod(
+  Map<String, double> _spentByCategoryInPeriod(
     List<Expense> expenses,
-    String category,
-    int payDay,
-    DateTime now,
+    DateTime start,
+    DateTime end,
   ) {
-    double total = 0;
-    for (final e in expenses) {
-      if (e.category == category &&
-          e.type == 'expense' &&
-          PeriodHelper.isInPeriod(e.date, payDay, now: now)) {
-        total += e.amount;
-      }
+    final startOnly = DateTime(start.year, start.month, start.day);
+    final endOnly = DateTime(end.year, end.month, end.day);
+    final totals = <String, double>{};
+
+    for (final expense in expenses) {
+      if (expense.type != 'expense') continue;
+      final dateOnly = DateTime(
+        expense.date.year,
+        expense.date.month,
+        expense.date.day,
+      );
+      if (dateOnly.isBefore(startOnly) || dateOnly.isAfter(endOnly)) continue;
+      final key = normalizeCategory(expense.category);
+      totals[key] = (totals[key] ?? 0) + expense.amount;
     }
-    return total;
+    return totals;
   }
 
-  void _sendBudgetNotification(
-    int index,
-    String category,
+  Future<void> _sendBudgetNotification(
+    BudgetItem budget,
     double spent,
     double limit,
     double level,
-  ) {
+  ) async {
+    final category = budget.category;
     String title;
     String body;
 
@@ -335,8 +437,8 @@ class BudgetProvider with ChangeNotifier {
           'Pengeluaran sudah mencapai ${level.toStringAsFixed(0)}% dari limit. Bijaklah dalam berbelanja!';
     }
 
-    _notify(
-      id: 200 + index,
+    await _notify(
+      id: NotificationIds.budgetAlertId(budget.id),
       title: title,
       body: body,
     );

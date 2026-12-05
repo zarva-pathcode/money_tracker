@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../utils/notification_ids.dart';
 
 enum NotificationScheduleResult {
   success,
@@ -31,24 +32,13 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  /// ID prefix untuk membedakan reminder notifications dari budget alerts
-  /// Reminder: ID 100-199, Budget alerts: ID 200+
-  static const int _reminderIdBase = 100;
-  static const int _budgetAlertIdBase = 200;
+  /// Menormalkan ID pengingat harian ke namespace 1000..1999.
+  static int resolveReminderNotificationId(int id) =>
+      NotificationIds.reminderId(id);
 
-  /// Menormalkan ID pengingat harian agar berada di rentang 100-199
-  /// tanpa double-offset (101 tetap 101, 1 menjadi 101).
-  static int resolveReminderNotificationId(int id) {
-    if (id >= _reminderIdBase && id < _budgetAlertIdBase) return id;
-    return _reminderIdBase + id.abs();
-  }
-
-  /// Menormalkan ID peringatan anggaran agar berada di rentang 200+
-  /// tanpa double-offset (200 tetap 200, 0 menjadi 200).
-  static int resolveBudgetAlertNotificationId(int id) {
-    if (id >= _budgetAlertIdBase) return id;
-    return _budgetAlertIdBase + id.abs();
-  }
+  /// Menormalkan ID peringatan anggaran ke namespace 2000..2999.
+  static int resolveBudgetAlertNotificationId(int id) =>
+      NotificationIds.resolveBudgetAlertId(id);
 
   /// Mapping timezone abbreviation (non-IANA) ke IANA timezone name
   static const Map<String, String> _timezoneAliases = {
@@ -79,7 +69,9 @@ class NotificationService {
       final String timeZoneName = timezoneInfo.identifier;
 
       debugPrint('[NOTIF] Raw timezone identifier: "$timeZoneName"');
-      debugPrint('[NOTIF] Is valid IANA: ${tz.timeZoneDatabase.locations.containsKey(timeZoneName)}');
+      debugPrint(
+        '[NOTIF] Is valid IANA: ${tz.timeZoneDatabase.locations.containsKey(timeZoneName)}',
+      );
 
       if (_isValidIANATimezone(timeZoneName)) {
         tz.setLocalLocation(tz.getLocation(timeZoneName));
@@ -90,9 +82,13 @@ class NotificationService {
         if (mapped != null && _isValidIANATimezone(mapped)) {
           tz.setLocalLocation(tz.getLocation(mapped));
           timezoneSet = true;
-          debugPrint('[NOTIF] ✅ Timezone mapped from "$timeZoneName" to: $mapped');
+          debugPrint(
+            '[NOTIF] ✅ Timezone mapped from "$timeZoneName" to: $mapped',
+          );
         } else {
-          debugPrint('[NOTIF] ⚠️ Identifier "$timeZoneName" not in IANA database');
+          debugPrint(
+            '[NOTIF] ⚠️ Identifier "$timeZoneName" not in IANA database',
+          );
         }
       }
     } catch (e) {
@@ -110,13 +106,17 @@ class NotificationService {
     }
 
     if (!timezoneSet) {
-      debugPrint('[NOTIF] ❌ CRITICAL: Semua fallback timezone gagal! Notifications akan salah waktu.');
+      debugPrint(
+        '[NOTIF] ❌ CRITICAL: Semua fallback timezone gagal! Notifications akan salah waktu.',
+      );
     }
 
     debugPrint('[NOTIF] Final tz.local: ${tz.local.name}');
 
     // Inisialisasi plugin
-    final androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
+    final androidSettings = AndroidInitializationSettings(
+      '@mipmap/launcher_icon',
+    );
     final iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -174,7 +174,9 @@ class NotificationService {
 
       if (_isValidIANATimezone(locationName)) {
         tz.setLocalLocation(tz.getLocation(locationName));
-        debugPrint('[NOTIF] ✅ Fallback (offset) → $locationName (UTC${hours >= 0 ? '+' : ''}$hours)');
+        debugPrint(
+          '[NOTIF] ✅ Fallback (offset) → $locationName (UTC${hours >= 0 ? '+' : ''}$hours)',
+        );
         return true;
       }
       debugPrint('[NOTIF] ⚠️ Offset fallback "$locationName" not valid');
@@ -190,8 +192,11 @@ class NotificationService {
   // ==========================================================================
 
   static Future<void> _createChannels() async {
-    final androidPlugin = _notificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin =
+        _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
     if (androidPlugin == null) return;
 
     await androidPlugin.createNotificationChannel(
@@ -209,7 +214,8 @@ class NotificationService {
       AndroidNotificationChannel(
         'budget_alerts_channel',
         'Peringatan Anggaran',
-        description: 'Notifikasi ketika pengeluaran mendekati atau melebihi anggaran',
+        description:
+            'Notifikasi ketika pengeluaran mendekati atau melebihi anggaran',
         importance: Importance.high,
         playSound: true,
         enableVibration: true,
@@ -223,23 +229,32 @@ class NotificationService {
 
   static Future<bool> hasPermission() async {
     if (!Platform.isAndroid) return true;
-    final androidPlugin = _notificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin =
+        _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
     if (androidPlugin == null) return false;
     return await androidPlugin.areNotificationsEnabled() ?? false;
   }
 
   static Future<bool> requestPermissions() async {
     if (Platform.isAndroid) {
-      final androidPlugin = _notificationsPlugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin =
+          _notificationsPlugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
       if (androidPlugin == null) return false;
       await androidPlugin.requestNotificationsPermission();
       return await androidPlugin.areNotificationsEnabled() ?? false;
     }
     if (Platform.isIOS) {
-      final iosPlugin = _notificationsPlugin
-          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      final iosPlugin =
+          _notificationsPlugin
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >();
       if (iosPlugin == null) return false;
       await iosPlugin.requestPermissions(alert: true, badge: true, sound: true);
     }
@@ -248,8 +263,11 @@ class NotificationService {
 
   static Future<bool> requestAndCheckPermission() async {
     if (!Platform.isAndroid) return true;
-    final androidPlugin = _notificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin =
+        _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
     if (androidPlugin == null) return false;
     final enabled = await androidPlugin.areNotificationsEnabled() ?? false;
     if (!enabled) {
@@ -261,8 +279,11 @@ class NotificationService {
 
   static Future<bool> requestExactAlarmPermission() async {
     if (!Platform.isAndroid) return true;
-    final androidPlugin = _notificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin =
+        _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
     if (androidPlugin == null) return false;
     final result = await androidPlugin.requestExactAlarmsPermission();
     return result ?? false;
@@ -285,7 +306,9 @@ class NotificationService {
       debugPrint('[NOTIF] === scheduleDaily ID=$notifId ===');
       debugPrint('[NOTIF] Device now: ${DateTime.now()}');
       debugPrint('[NOTIF] TZDateTime.now(): $now (tz: ${tz.local.name})');
-      debugPrint('[NOTIF] Target time: ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}');
+      debugPrint(
+        '[NOTIF] Target time: ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+      );
 
       var scheduledDate = tz.TZDateTime(
         tz.local,
@@ -304,7 +327,9 @@ class NotificationService {
       final diff = scheduledDate.difference(now);
       debugPrint('[NOTIF] scheduledDate: $scheduledDate');
       debugPrint('[NOTIF] UTC equivalent: ${scheduledDate.toUtc()}');
-      debugPrint('[NOTIF] Difference from now: ${diff.inHours}h ${diff.inMinutes % 60}m');
+      debugPrint(
+        '[NOTIF] Difference from now: ${diff.inHours}h ${diff.inMinutes % 60}m',
+      );
 
       // Cancel notifikasi lama dengan ID yang sama
       await _notificationsPlugin.cancel(id: notifId);
@@ -355,7 +380,9 @@ class NotificationService {
               matchDateTimeComponents: DateTimeComponents.time,
             );
             scheduled = true;
-            debugPrint('[NOTIF] ✅ Scheduled with inexactAllowWhileIdle (fallback)');
+            debugPrint(
+              '[NOTIF] ✅ Scheduled with inexactAllowWhileIdle (fallback)',
+            );
           } catch (e2) {
             debugPrint('[NOTIF] ❌ inexactAllowWhileIdle juga gagal: $e2');
           }
@@ -426,15 +453,16 @@ class NotificationService {
   // CANCEL METHODS
   // ==========================================================================
 
-  /// Cancel reminder notifikasi saja (ID 100-199)
-  /// TIDAK membatalkan budget alerts (ID 200+)
+  /// Cancel reminder saja (1000..1999 + legacy 100..199).
+  /// TIDAK pernah membatalkan budget alerts (2000..2999).
   static Future<void> cancelReminder(int id) async {
     final notifId = resolveReminderNotificationId(id);
     await _notificationsPlugin.cancel(id: notifId);
-    // Bersihkan juga legacy double-offset ID bila ada dari versi lama
-    if (id >= _reminderIdBase && id < _budgetAlertIdBase) {
+
+    final legacyId = NotificationIds.legacyReminderId(id);
+    if (legacyId != null && legacyId != notifId) {
       try {
-        await _notificationsPlugin.cancel(id: id + _reminderIdBase);
+        await _notificationsPlugin.cancel(id: legacyId);
       } catch (_) {}
     }
     debugPrint('[NOTIF] Cancelled reminder ID=$notifId');
@@ -454,10 +482,14 @@ class NotificationService {
   static Future<void> showTestNotification() async {
     try {
       if (Platform.isAndroid) {
-        final androidPlugin = _notificationsPlugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        final androidPlugin =
+            _notificationsPlugin
+                .resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin
+                >();
         if (androidPlugin != null) {
-          final enabled = await androidPlugin.areNotificationsEnabled() ?? false;
+          final enabled =
+              await androidPlugin.areNotificationsEnabled() ?? false;
           debugPrint('[NOTIF] Notification enabled: $enabled');
         }
       }
@@ -486,7 +518,9 @@ class NotificationService {
       final pending = await _notificationsPlugin.pendingNotificationRequests();
       debugPrint('[NOTIF] === Pending notifications: ${pending.length} ===');
       for (final n in pending) {
-        debugPrint('[NOTIF]   ID=${n.id}, title="${n.title}", body="${n.body}"');
+        debugPrint(
+          '[NOTIF]   ID=${n.id}, title="${n.title}", body="${n.body}"',
+        );
       }
       debugPrint('[NOTIF] === End pending ===');
     } catch (e) {
