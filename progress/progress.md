@@ -7,7 +7,7 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ OCR Hybrid (Task 4) selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **429/429 lulus (0 failed)**. Riwayat: Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **Build Status:** ✅ Fix layar hitam + transaksi OCR terlihat + OCR Hybrid. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **434/434 lulus (0 failed)**. Riwayat: Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
 - **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **AI Agent berjalan dengan aman setelah worker diperbaiki** (dikonfirmasi user, 2026-12-06). OCR struk kini hybrid: `POST /v1/ocr` online-first + fallback MLKit lokal.
 
 ## In Progress
@@ -17,6 +17,66 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Tanggal OCR & Filter Bulan
+
+- **Perilaku disepakati**: OCR membaca tanggal struk dan mengisi `preFilledDate`; transaksi disimpan pada tanggal tersebut. Beranda **tidak** dipaksa pindah bulan setelah simpan (auto-switch di-rollback).
+- **Perbaikan tetap**: tanggal OCR masa depan di-clamp ke hari ini; log `[TRANSACTION] saved id=... type=... date=... amount=... category=...` (tanpa judul/catatan) untuk membuktikan data masuk Hive.
+- **Konsekuensi**: jika struk bertanggal bulan lain, transaksi tersimpan di bulan itu dan tidak muncul di bulan berjalan; pindah bulan manual untuk melihatnya.
+- **Test baru (1)**: tanggal OCR Maret 2025 dipakai sebagai `Expense.date`, filter beranda tetap bulan berjalan.
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **434/434 lulus**.
+- **Chaos Note — Tanggal OCR**:
+  1. Skenario: struk lama (Maret 2025) disimpan saat beranda menampilkan Desember 2026.
+     Titik gagal: `lib/features/transaction/screens/add_expense_screen.dart` (`_performSave`).
+     Perilaku lama: transaksi tampak hilang karena filter bulan berjalan.
+     Keputusan: data tetap disimpan di tanggal struk; beranda tidak dipaksa pindah bulan.
+     Bukti: `Tanggal OCR dipakai untuk transaksi tanpa memindahkan filter bulan` (lulus).
+  2. Skenario: OCR mengembalikan tanggal masa depan.
+     Titik gagal: `AddExpenseScreen.initState` (`preFilledDate`).
+     Perilaku lama: tanggal di luar batas date picker.
+     Perbaikan: clamp ke `DateTime.now()`.
+     Bukti: test tanggal OCR lampau + validasi date picker (lulus).
+
+## Recently Completed (2026-12-06) — Fix Layar Hitam Setelah Simpan
+
+- **Root cause**: `showAddTransactionSheet` sudah menutup sheet lewat `dismissThen` (`Navigator.pop(sheetContext)`), lalu callback `onScanReceipt` memanggil `_startScanFlow` yang melakukan `Navigator.pop(context)` **lagi**. Route beranda ikut ter-pop; stack menjadi `[ScanReceiptScreen]`. Setelah `pushReplacement` ke form dan `pop` saat simpan, navigator kosong → layar hitam.
+- **Perbaikan**: `onScanReceipt` sekarang langsung `_startScanFromHome`, dan `_startScanFlow` dihapus. Hanya ada satu pop (sheet) sebelum push layar scan.
+- **Workaround Impeller dicabut**: bukan akar masalah; tidak perlu mengorbankan renderer.
+- **Test baru (1)**: `test/widgets/add_transaction_sheet_test.dart` — tap “Scan Struk” menutup sheet, callback dipanggil sekali, route host tetap ada.
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **433/433 lulus**.
+- **Chaos Note — Double Pop**:
+  1. Skenario: user membuka sheet “Catat Baru” lalu memilih “Scan Struk”.
+     Titik gagal: `lib/features/shell/screens/main_screen.dart` (`_startScanFlow`) dan `lib/features/shell/widgets/add_transaction_sheet.dart:22`.
+     Perilaku lama: dua pop; beranda hilang; setelah simpan form stack kosong → layar hitam.
+     Perbaikan: hapus pop kedua; sheet pemanggil bertanggung jawab menutup dirinya.
+     Bukti: `Scan Struk menutup sheet tanpa mem-pop route host` (lulus).
+  2. Skenario: simpan transaksi dari form hasil scan.
+     Titik gagal: route stack `[Scan] → [Form]`.
+     Perilaku lama: `Navigator.pop` meninggalkan stack kosong.
+     Perbaikan: stack sekarang `[Main, Scan] → [Main, Form]`; pop kembali ke beranda.
+     Bukti: test widget sheet + verifikasi alur manual di perangkat.
+
+## Recently Completed (2026-12-06) — Fix Scan Kamera Hitam
+
+- **Root cause**: awalnya log berhenti setelah `DocumentScanner dibuka` (activity native hitam). Setelah ganti ke `image_picker`, log justru berhenti setelah `ImagePicker hasil=true` tanpa `ScanReceiptScreen`; log native menunjukkan decode 3000×4000 + encode 1950×2600 lalu error gralloc/GraphicBufferAllocator. Jadi kombinasi activity kamera + push route/pemrosesan gambar native membuat surface Flutter tidak menghasilkan frame.
+- **Perbaikan**: layar scan dibuka **sebelum** kamera (`autoStartScan`), jadi tidak ada `Navigator.push` tepat setelah activity kamera kembali; `OcrService.scanDocument()` memakai `image_picker` kamera sistem **tanpa** `maxWidth`/`maxHeight`/`imageQuality` agar tidak memicu decode/encode native yang meninggalkan surface/GPU rusak. Resize tetap dilakukan oleh `receipt_image_compressor` di isolate. Dependency `google_mlkit_document_scanner` dan izin `CAMERA` dihapus.
+- **Bukti log pengguna**: `ImagePicker hasil=true` lalu tidak ada log `ScanReceiptScreen`; log native menunjukkan `SkJpegCodec 3000x4000`, `JpegEncoder 1950x2600`, dan error `gralloc4`/`GraphicBufferAllocator`.
+- **Preview**: `Image.file` memakai `cacheWidth: 1080` + `FilterQuality.medium`; log `[OCR] Scan image bytes=... ext=...`; file 0 byte menampilkan pesan “Gambar hasil scan kosong”.
+- **Test baru (3)**: picker null → cancelled; picker sukses → path; izin kamera ditolak → permissionDenied.
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **432/432 lulus**.
+- **Chaos Note — Fix Scan Kamera**:
+  1. Skenario: activity Document Scanner native hitam dan tidak mengembalikan hasil.
+     Titik gagal: `lib/services/ocr_service.dart` (`scanDocument` lama).
+     Perilaku lama: layar hitam; log berhenti setelah `DocumentScanner dibuka`; tidak ada OCR.
+     Perbaikan: ganti ke `image_picker` kamera sistem; hapus dependency scanner native.
+     Bukti: seam `scanDocumentWithPicker` (null/sukses/izin) lulus; log perangkat pengguna menjadi dasar diagnosis.
+  2. Skenario: user menolak izin kamera / membatalkan kamera.
+     Titik gagal: `lib/services/ocr_service.dart` (`scanDocumentWithRunner`).
+     Perilaku lama: exception mentah bisa muncul.
+     Perbaikan: mapping `permissionDenied`/`cancelled` yang sudah ada dipakai jalur picker.
+     Bukti: `picker null berarti user membatalkan`, `izin kamera ditolak tetap permissionDenied` (lulus).
+- **Workaround Impeller dicabut**: setelah root cause double-pop ditemukan, manifest kembali normal; tidak perlu fallback renderer.
+- **Catatan**: fix sudah terverifikasi statis + test; perlu konfirmasi scan di perangkat fisik.
 
 ## Recently Completed (2026-12-06) — OCR Struk Hybrid (Task 4)
 

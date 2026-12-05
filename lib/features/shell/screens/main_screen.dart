@@ -5,6 +5,7 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
+import 'package:money_tracker/utils/app_logger.dart';
 import 'package:money_tracker/utils/deep_link_router.dart';
 import 'package:money_tracker/utils/single_flight_guard.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
@@ -16,7 +17,6 @@ import 'package:money_tracker/features/transaction/screens/add_expense_screen.da
 import 'package:money_tracker/features/scan/screens/scan_receipt_screen.dart';
 import 'package:money_tracker/features/settings/screens/subscription_screen.dart';
 import 'package:money_tracker/services/speech_service.dart';
-import 'package:money_tracker/services/ocr_service.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -378,40 +378,16 @@ class _MainScreenState extends State<MainScreen>
     });
   }
 
-  Future<void> _startScanFlow() async {
-    Navigator.pop(context);
-    await _startScanFromHome();
-  }
-
   Future<void> _startScanFromHome() async {
-    final result = await OcrService.scanDocument();
+    AppLogger.debug('OCR', 'Alur scan dari Beranda dimulai');
     if (!mounted) return;
-
-    if (result.status == ScanReceiptStatus.success &&
-        result.imagePath != null) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ScanReceiptScreen(initialImagePath: result.imagePath),
-        ),
-      );
-      return;
-    }
-    if (result.status == ScanReceiptStatus.cancelled) return;
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            result.message ??
-                'Gagal memindai struk. Coba lagi dengan pencahayaan yang cukup.',
-            style: const TextStyle(color: AppTheme.white),
-          ),
-          backgroundColor: AppTheme.deepInk,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    // Layar scan dibuka lebih dulu, kamera dijalankan dari route ini.
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ScanReceiptScreen(autoStartScan: true),
+      ),
+    );
   }
 
   void _showAddTransactionBottomSheet(BuildContext context) {
@@ -422,7 +398,7 @@ class _MainScreenState extends State<MainScreen>
               _push(const AddExpenseScreen(initialTransactionType: 'expense')),
       onSelectIncome:
           () => _push(const AddExpenseScreen(initialTransactionType: 'income')),
-      onScanReceipt: _startScanFlow,
+      onScanReceipt: _startScanFromHome,
       onManageSubscription: () => _push(const SubscriptionScreen()),
     );
   }

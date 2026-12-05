@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/app_logger.dart';
 import 'package:money_tracker/utils/constants.dart';
 
 import 'scan_total_hero.dart';
@@ -51,12 +52,19 @@ class ScanResultView extends StatelessWidget {
                 height: 200,
                 width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder:
-                    (_, __, ___) => Container(
-                      height: 200,
-                      color: AppTheme.scaffoldBg,
-                      child: const Center(child: Text('Gambar tidak tersedia')),
-                    ),
+                // Scanner mengembalikan JPEG resolusi penuh; decode ulang
+                // maksimal 1080px agar tidak hitam/OOM di Android.
+                cacheWidth: 1080,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, error, stackTrace) {
+                  AppLogger.warn('OCR', 'Preview struk gagal dimuat', error);
+                  AppLogger.debug('OCR', stackTrace.toString());
+                  return Container(
+                    height: 200,
+                    color: AppTheme.scaffoldBg,
+                    child: const Center(child: Text('Gambar tidak tersedia')),
+                  );
+                },
               ),
             ),
           ).animate().fadeIn(duration: 350.ms, curve: Curves.easeOut),

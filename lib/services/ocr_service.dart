@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/app_logger.dart';
@@ -113,33 +113,29 @@ class OcrService {
   static const _minImageWidth = 1000;
   static const _borderWidth = 10;
 
-  /// Membuka kamera (mode filter untuk teks lebih jelas).
+  /// Membuka kamera sistem lewat `image_picker`.
   ///
-  /// Hasil membedakan user membatalkan, izin ditolak, dan kegagalan scanner.
+  /// Document Scanner MLKit native di sebagian perangkat menampilkan layar
+  /// hitam dan tidak pernah mengembalikan hasil, jadi sumber gambar diganti
+  /// ke kamera sistem yang lebih stabil.
   static Future<ScanReceiptResult> scanDocument() {
+    AppLogger.debug('OCR', 'ImagePicker kamera dibuka');
+    return scanDocumentWithPicker(
+      () => ImagePicker().pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.rear,
+      ),
+    );
+  }
+
+  /// Titik uji untuk sumber gambar tanpa memanggil plugin platform.
+  static Future<ScanReceiptResult> scanDocumentWithPicker(
+    Future<XFile?> Function() picker,
+  ) {
     return scanDocumentWithRunner(() async {
-      final scanner = DocumentScanner(
-        options: DocumentScannerOptions(
-          documentFormats: {DocumentFormat.jpeg},
-          mode: ScannerMode.filter,
-          pageLimit: 1,
-          isGalleryImport: true,
-        ),
-      );
-      String? imagePath;
-      try {
-        final result = await scanner.scanDocument();
-        if (result.images != null && result.images!.isNotEmpty) {
-          imagePath = result.images!.first;
-        }
-      } finally {
-        try {
-          await scanner.close();
-        } catch (error) {
-          AppLogger.warn('OCR', 'Gagal menutup scanner', error);
-        }
-      }
-      return imagePath;
+      final picked = await picker();
+      AppLogger.debug('OCR', 'ImagePicker hasil=${picked != null}');
+      return picked?.path;
     });
   }
 

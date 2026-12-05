@@ -14,6 +14,7 @@ import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
+import 'package:money_tracker/utils/app_logger.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
@@ -108,7 +109,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
     if (widget.preFilledDate != null) {
       final date = widget.preFilledDate!;
-      _selectedDate = DateTime(date.year, date.month, date.day);
+      final now = DateTime.now();
+      final safeDate = date.isAfter(now) ? now : date;
+      _selectedDate = DateTime(safeDate.year, safeDate.month, safeDate.day);
     }
 
     if (widget.preFilledAmount != null && widget.preFilledAmount! > 0) {
@@ -624,6 +627,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         subscriptionData: subscriptionData,
         timestamp: _selectedDate,
         idempotencyKey: _submissionIdempotencyKey,
+      );
+      AppLogger.info(
+        'TRANSACTION',
+        'saved id=${newExpense.id} type=${newExpense.type} '
+            'date=${newExpense.date.toIso8601String()} '
+            'amount=${newExpense.amount} category=${newExpense.category}',
       );
       planProvider.reload();
       return true;

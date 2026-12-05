@@ -15,11 +15,10 @@ import '../widgets/scan_processing_view.dart';
 import '../widgets/scan_result_view.dart';
 
 class ScanReceiptScreen extends StatefulWidget {
-  /// Path gambar hasil scan langsung (alur cepat dari modal).
-  /// Jika null, tampilkan halaman awal dengan tombol scan manual.
-  final String? initialImagePath;
+  /// Langsung buka kamera setelah layar tampil.
+  final bool autoStartScan;
 
-  const ScanReceiptScreen({super.key, this.initialImagePath});
+  const ScanReceiptScreen({super.key, this.autoStartScan = false});
 
   @override
   State<ScanReceiptScreen> createState() => _ScanReceiptScreenState();
@@ -37,13 +36,16 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    // Alur cepat: gambar sudah ada ? set state proses sejak frame pertama
-    // (tanpa kedip tampilan awal), lalu jalankan AI setelah layout siap.
-    if (widget.initialImagePath != null) {
-      _image = File(widget.initialImagePath!);
-      _isProcessing = true;
+    AppLogger.debug(
+      'OCR',
+      'ScanReceiptScreen init autoStart=${widget.autoStartScan}',
+    );
+    // Kamera dibuka dari route yang sudah aktif. Ini menghindari push route
+    // baru tepat setelah activity kamera kembali (layar hitam di sebagian
+    // perangkat).
+    if (widget.autoStartScan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _processImage(widget.initialImagePath!);
+        if (mounted) _startScanSequence();
       });
     }
   }
@@ -52,6 +54,7 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ocrService = context.read<ReceiptOcrService>();
+    AppLogger.debug('OCR', 'ScanReceiptScreen provider=${_ocrService != null}');
   }
 
   @override
@@ -95,15 +98,39 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
 
   /// Proses hybrid: gateway dulu, fallback MLKit lokal bila perlu.
   Future<void> _processImage(String imagePath) async {
+    AppLogger.debug('OCR', '_processImage start');
     final service = _ocrService;
     if (service == null) {
+      AppLogger.error('OCR', 'ReceiptOcrService tidak tersedia');
       _showScanError('Layanan scan belum siap. Coba lagi.');
       return;
     }
 
     try {
+      final file = File(imagePath);
+      try {
+        final length = await file.length();
+        final extension =
+            imagePath.contains('.')
+                ? imagePath.split('.').last.toLowerCase()
+                : 'none';
+        AppLogger.debug('OCR', 'Scan image bytes=$length ext=$extension');
+        if (length == 0) {
+          if (mounted) {
+            setState(() {
+              _isProcessing = false;
+              _errorMessage =
+                  'Gambar hasil scan kosong. Coba ambil foto ulang.';
+            });
+          }
+          return;
+        }
+      } catch (error) {
+        AppLogger.warn('OCR', 'Gagal membaca metadata gambar', error);
+      }
+
       setState(() {
-        _image = File(imagePath);
+        _image = file;
         _isProcessing = true;
         _errorMessage = null;
         _detectedTotal = null;

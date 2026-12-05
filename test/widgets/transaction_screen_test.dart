@@ -10,6 +10,7 @@ import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_hive_service.dart';
@@ -231,6 +232,77 @@ void main() {
       expect(find.text('Pengeluaran'), findsNothing);
       expect(find.text('Mutasi tabungan · Setoran'), findsOneWidget);
     });
+
+    testWidgets(
+      'Tanggal OCR dipakai untuk transaksi tanpa memindahkan filter bulan',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final hive = FakeHiveService();
+        await hive.addExpense(
+          Expense(
+            id: 'saldo-awal',
+            title: 'Saldo awal',
+            amount: 2000000,
+            date: DateTime(2025, 3, 1),
+            category: 'Gaji',
+            type: 'income',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            hive: hive,
+            home: Builder(
+              builder:
+                  (context) => Scaffold(
+                    body: Center(
+                      child: ElevatedButton(
+                        onPressed:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder:
+                                    (_) => AddExpenseScreen(
+                                      preFilledAmount: 15000,
+                                      preFilledNote: 'Struk',
+                                      preSelectedCategory: 'Belanja',
+                                      preFilledDate: DateTime(2025, 3, 10),
+                                    ),
+                              ),
+                            ),
+                        child: const Text('Buka Form'),
+                      ),
+                    ),
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Buka Form'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Simpan Pengeluaran'));
+        await tester.tap(find.text('Simpan Pengeluaran'));
+        await tester.pumpAndSettle();
+
+        final provider = Provider.of<ExpenseProvider>(
+          tester.element(find.text('Buka Form')),
+          listen: false,
+        );
+        final now = DateTime.now();
+        expect(provider.selectedMonthFilter, MonthFilter.values[now.month - 1]);
+        expect(provider.selectedYear, now.year);
+
+        final saved =
+            hive
+                .getAllExpenses()
+                .where((e) => e.type == 'expense' && e.amount == 15000)
+                .single;
+        expect(saved.date.year, 2025);
+        expect(saved.date.month, 3);
+        expect(saved.date.day, 10);
+      },
+    );
 
     testWidgets('Tap ganda Simpan Pengeluaran hanya menulis satu transaksi', (
       tester,
