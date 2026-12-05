@@ -1,0 +1,4 @@
+{
+  "AI_GATEWAY_BASE_URL": "https://money-tracker-ai-proxy.zarva.workers.dev",
+  "AI_GATEWAY_APP_TOKEN": "<APP_CLIENT_TOKEN>"
+}

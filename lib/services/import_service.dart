@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../models/budget_item.dart';
 import '../models/expense.dart';
 import '../models/plan_item.dart';
+import '../utils/app_logger.dart';
 
 /// Hasil impor JSON — envelope v2 berisi expenses + plans + budgets.
 /// Untuk file lama (List v1) hanya expenses yang terisi.
@@ -101,6 +102,7 @@ class ImportService {
     try {
       decoded = jsonDecode(cleaned);
     } catch (e) {
+      AppLogger.warn('IMPORT', 'JSON backup tidak valid', e);
       throw const FormatException('Format JSON tidak valid');
     }
 
@@ -159,8 +161,9 @@ class ImportService {
           exp = exp.copyWith(id: _uuid.v4());
         }
         expenses.add(exp);
-      } catch (_) {
+      } catch (error) {
         // Lewati item korup agar baris valid tetap dapat diimpor
+        AppLogger.debug('IMPORT', 'Item expense dilewati (korup)', error);
       }
     }
     return expenses;
@@ -198,7 +201,9 @@ class ImportService {
               ..['targetAmount'] = targetAmount
               ..['currentAmount'] = currentAmount;
         plans.add(PlanItem.fromMap(normalized));
-      } catch (_) {}
+      } catch (error) {
+        AppLogger.debug('IMPORT', 'Item plan dilewati (korup)', error);
+      }
     }
     return plans;
   }
@@ -236,7 +241,9 @@ class ImportService {
               ..['limitAmount'] = limitAmount
               ..['threshold'] = threshold;
         budgets.add(BudgetItem.fromMap(normalized));
-      } catch (_) {}
+      } catch (error) {
+        AppLogger.debug('IMPORT', 'Item budget dilewati (korup)', error);
+      }
     }
     return budgets;
   }

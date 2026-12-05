@@ -6,6 +6,8 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
+import '../utils/app_logger.dart';
+
 /// Status hasil pemindaian struk.
 enum ScanReceiptStatus {
   success,
@@ -133,7 +135,7 @@ class OcrService {
         try {
           await scanner.close();
         } catch (error) {
-          debugPrint('OcrService.close error type=${error.runtimeType}');
+          AppLogger.warn('OCR', 'Gagal menutup scanner', error);
         }
       }
       return imagePath;
@@ -151,7 +153,7 @@ class OcrService {
       }
       return ScanReceiptResult.success(path);
     } on PlatformException catch (error) {
-      debugPrint('OcrService.scanDocument code=${error.code}');
+      AppLogger.warn('OCR', 'scanDocument gagal code=${error.code}');
       if (_isPermissionCode(error.code)) {
         return const ScanReceiptResult.permissionDenied(
           'Izin kamera diperlukan untuk memindai struk. '
@@ -164,7 +166,7 @@ class OcrService {
         mapError(MissingPluginException('scanner')),
       );
     } catch (error) {
-      debugPrint('OcrService.scanDocument error type=${error.runtimeType}');
+      AppLogger.error('OCR', 'scanDocument gagal', error);
       return ScanReceiptResult.failure(mapError(error));
     }
   }
@@ -226,22 +228,31 @@ class OcrService {
         final inputImage = InputImage.fromFilePath(path);
         final recognizedText = await _textRecognizer.processImage(inputImage);
         final text = recognizedText.text.trim();
-        debugPrint("[OCR] Pass $attempt raw text:\n$text");
+        AppLogger.debug(
+          'OCR',
+          'Pass $attempt menerima ${text.length} karakter',
+        );
 
         if (_hasReadableText(text)) {
-          debugPrint("[OCR] Pass $attempt: ACCEPTED (${text.length} chars)");
+          AppLogger.debug(
+            'OCR',
+            'Pass $attempt diterima (${text.length} chars)',
+          );
           return text;
         }
-        debugPrint(
-          "[OCR] Pass $attempt: REJECTED (${text.length} chars, no digits)",
+        AppLogger.debug(
+          'OCR',
+          'Pass $attempt ditolak (${text.length} chars, tidak ada digit)',
         );
       } catch (e) {
-        debugPrint("OcrService.extractText attempt $attempt error: $e");
+        AppLogger.error('OCR', 'extractText pass $attempt gagal', e);
       } finally {
         if (tempPath != null) {
           try {
             await File(tempPath).delete();
-          } catch (_) {}
+          } catch (error) {
+            AppLogger.debug('OCR', 'Gagal menghapus file sementara', error);
+          }
         }
       }
     }

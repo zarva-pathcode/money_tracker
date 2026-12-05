@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Fase AI Gateway selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **408/408 lulus (0 failed)**. Riwayat: Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan. Fase AI: layar Asisten Keuangan 4-state + `GatewayAiService` HTTP asli (konfigurasi `--dart-define`, device ID persisten, `financialContext` lokal); `MockAiService` dipertahankan untuk test.
+- **Last Updated:** 2026-12-06
+- **Build Status:** ✅ Logging terpusat selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **411/411 lulus (0 failed)**. Riwayat: Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **Blocker eksternal:** worker `/v1/chat` mengembalikan `502 UPSTREAM_ERROR` karena Gemini upstream 404 (model/endpoint), bukan bug aplikasi.
 
 ## In Progress
 
@@ -17,6 +17,28 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Logging Terpusat & Diagnosis AI
+
+- **Diagnosis AI**: `GET /v1/health` → 200 (auth lolos); `POST /v1/chat` → 502 `UPSTREAM_ERROR`; `wrangler tail` mencatat `Gemini upstream status 404`. Artinya token/header/URL aplikasi benar; masalah ada di worker: `GEMINI_MODEL`/endpoint Gemini tidak ditemukan. UI sebelumnya menampilkan judul default karena kode `UPSTREAM_ERROR` belum dipetakan.
+- **`lib/utils/app_logger.dart` [NEW]**: logger debug terpusat dengan timestamp, level, dan tag (`[AI]`, `[STARTUP]`, `[OCR]`, `[SPEECH]`, `[SAVINGS]`, `[BACKUP]`, `[IMPORT]`, `[EXPORT]`, `[SETTINGS]`, `[FLUTTER]`, `[PLATFORM]`). `enabled = kDebugMode`; `_safePrint` menelan kegagalan sink agar logging tidak pernah mengganggu alur aplikasi.
+- **Handler global**: `main.dart` memasang `FlutterError.onError` dan `PlatformDispatcher.onError` untuk error yang tidak tertangkap, plus log startup/non-kritis.
+- **AI**: `GatewayAiService` mencatat status HTTP, kode, `retryable`, dan pesan worker; tidak mencatat token, header, body, atau device ID. `AiChatProvider` mencatat transisi `success/error/cancel/reset`. Error codes `UPSTREAM_ERROR`, `UPSTREAM_REJECTED`, `UPSTREAM_RATE_LIMITED`, `INVALID_UPSTREAM_RESPONSE`, `SERVER_ERROR`, `INTERNAL_ERROR`, `INVALID_REQUEST`, `PAYLOAD_TOO_LARGE`, `INVALID_DEVICE_ID`, `CLIENT_ERROR` dipetakan ke judul Indonesia yang ramah.
+- **Fitur lain**: log error ditambahkan ke `SpeechService`, `SavingsService` (mutasi + rollback), `BackupRestoreService`, `ImportService`, `ExportService`, `SettingsProvider`, dan `OcrService`. Log teks mentah OCR dihapus (privasi); hanya panjang teks yang dicatat.
+- **Test baru (3)**: `test/utils/app_logger_test.dart` (2: output log dan sink gagal), `test/services/gateway_ai_service_test.dart` (+1: log `UPSTREAM_ERROR`).
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **411/411 lulus**; `dart format` file baru/berubah.
+- **Chaos Note — Logging**:
+  1. Skenario: worker membalas 502 `UPSTREAM_ERROR`; UI harus tetap bisa menampilkan error dan debug console mencatat kode/pesan.
+     Titik gagal: `lib/services/gateway_ai_service.dart` (`_parseError`) dan `lib/features/ai/widgets/ai_error_view.dart`.
+     Perilaku lama: UI menampilkan "Asisten belum bisa menjawab" tanpa detail; penyebab hanya terlihat lewat `wrangler tail`.
+     Perbaikan: log `HTTP 502 code=UPSTREAM_ERROR retryable=true message=...`; judul UI menjadi "Layanan AI sedang bermasalah".
+     Bukti: `HTTP 502 UPSTREAM_ERROR tercatat di log debug` (lulus).
+  2. Skenario: sink `debugPrint` melempar error (lingkungan debug rusak).
+     Titik gagal: `lib/utils/app_logger.dart` (`_safePrint`).
+     Perilaku lama: exception logging bisa menggagalkan operasi bisnis.
+     Perbaikan: seluruh penulisan log dibungkus try/catch.
+     Bukti: `logger tidak melempar saat sink debugPrint gagal` (lulus).
+- **Next**: perbaiki worker `money_tracker_ai_proxy` — cek `GEMINI_MODEL` yang tersedia untuk `GEMINI_API_KEY` (404 dari Gemini), redeploy, lalu verifikasi lewat `wrangler tail` dan `/v1/chat`. Log aplikasi sekarang menunjukkan kode/pesan worker di debug console.
 
 ## Recently Completed (2026-12-05) — Fase AI Gateway (HTTP + financialContext)
 

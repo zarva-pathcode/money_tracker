@@ -51,3 +51,7 @@ AGENTS.md
 # ECC node dependencies
 .opencode/node_modules/
 .opencode/dist/
+
+# Local environment secrets (keep the example template)
+env/*.json
+!env/dev.example.json

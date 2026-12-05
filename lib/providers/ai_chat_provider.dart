@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/ai_chat.dart';
 import '../services/ai_service.dart';
+import '../utils/app_logger.dart';
 
 /// Empat state UI Asisten Keuangan.
 enum AiChatStatus { idle, loading, success, error }
@@ -70,15 +71,23 @@ class AiChatProvider extends ChangeNotifier {
           _error = null;
           _status = AiChatStatus.success;
           _history = _appendExchange(trimmed, success.reply);
+          AppLogger.info(
+            'AI',
+            'state=success replyLength=${success.reply.length}',
+          );
         case AiChatError error:
           _success = null;
           _error = error;
           _status = AiChatStatus.error;
+          AppLogger.warn(
+            'AI',
+            'state=error code=${error.code} retryable=${error.retryable}',
+          );
         case AiChatCancelled():
           return;
       }
       _notify();
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (_disposed || requestId != _requestId) return;
       _success = null;
       _error = const AiChatError(
@@ -87,6 +96,12 @@ class AiChatProvider extends ChangeNotifier {
         retryable: true,
       );
       _status = AiChatStatus.error;
+      AppLogger.error(
+        'AI',
+        'Provider gagal memproses request',
+        error,
+        stackTrace,
+      );
       _notify();
     }
   }
@@ -110,6 +125,7 @@ class AiChatProvider extends ChangeNotifier {
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
+    AppLogger.debug('AI', 'state=idle (cancel)');
     _notify();
   }
 
@@ -122,6 +138,7 @@ class AiChatProvider extends ChangeNotifier {
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
+    AppLogger.debug('AI', 'state=idle (reset)');
     _notify();
   }
 
@@ -131,7 +148,7 @@ class AiChatProvider extends ChangeNotifier {
     try {
       return builder();
     } catch (error) {
-      debugPrint('AiChatProvider: financialContext gagal: $error');
+      AppLogger.warn('AI', 'financialContext gagal', error);
       return const <String, dynamic>{};
     }
   }

@@ -27,6 +27,7 @@ import 'package:home_widget/home_widget.dart';
 import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
 import 'utils/ai_financial_context.dart';
+import 'utils/app_logger.dart';
 import 'utils/deep_link_router.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -35,6 +36,20 @@ void Function()? onWidgetVoiceTrigger;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (details) {
+    AppLogger.error(
+      'FLUTTER',
+      details.exceptionAsString(),
+      details.exception,
+      details.stack,
+    );
+    FlutterError.presentError(details);
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    AppLogger.error('PLATFORM', 'Uncaught async error', error, stack);
+    return false;
+  };
+  AppLogger.info('APP', 'Starting money_tracker');
   await bootstrapApp();
 }
 
@@ -47,8 +62,9 @@ Future<void> bootstrapApp({HiveService Function()? hiveServiceFactory}) async {
   final hiveService = (hiveServiceFactory ?? HiveService.new)();
   try {
     await hiveService.init();
-  } catch (error) {
-    debugPrint('[STARTUP] Inisialisasi Hive gagal: $error');
+    AppLogger.info('STARTUP', 'Hive siap');
+  } catch (error, stackTrace) {
+    AppLogger.error('STARTUP', 'Inisialisasi Hive gagal', error, stackTrace);
     runApp(StartupErrorApp(onRetry: bootstrapApp));
     return;
   }
@@ -73,8 +89,13 @@ Future<void> bootstrapApp({HiveService Function()? hiveServiceFactory}) async {
   bool isFirstTime;
   try {
     isFirstTime = hiveService.isFirstTime();
-  } catch (error) {
-    debugPrint('[STARTUP] Gagal membaca status onboarding: $error');
+  } catch (error, stackTrace) {
+    AppLogger.error(
+      'STARTUP',
+      'Gagal membaca status onboarding',
+      error,
+      stackTrace,
+    );
     runApp(StartupErrorApp(onRetry: bootstrapApp));
     return;
   }
@@ -88,8 +109,9 @@ Future<void> _runNonCriticalInit(
 ) async {
   try {
     await action();
-  } catch (error) {
-    debugPrint('[STARTUP] Inisialisasi non-kritis "$label" gagal: $error');
+  } catch (error, stackTrace) {
+    AppLogger.warn('STARTUP', 'Inisialisasi non-kritis "$label" gagal', error);
+    AppLogger.debug('STARTUP', stackTrace.toString());
   }
 }
 

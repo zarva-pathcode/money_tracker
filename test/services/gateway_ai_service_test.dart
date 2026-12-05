@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:money_tracker/models/ai_chat.dart';
@@ -206,6 +207,31 @@ void main() {
       expect(error.code, 'CLIENT_TIMEOUT');
       expect(error.retryable, isTrue);
       expect(error.retryAfterSeconds, 5);
+    });
+
+    test('HTTP 502 UPSTREAM_ERROR tercatat di log debug', () async {
+      final logs = <String>[];
+      final original = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+      addTearDown(() => debugPrint = original);
+
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          502,
+          '{"error":"UPSTREAM_ERROR","code":"UPSTREAM_ERROR",'
+          '"message":"Layanan AI gagal diproses.","retryable":true}',
+        ),
+      );
+
+      final result = await _service(client).send(_request);
+
+      expect(result, isA<AiChatError>());
+      expect((result as AiChatError).code, 'UPSTREAM_ERROR');
+      final joined = logs.join('\n');
+      expect(joined, contains('code=UPSTREAM_ERROR'));
+      expect(joined, contains('Layanan AI gagal diproses'));
     });
 
     test('konfigurasi kosong tidak memanggil HTTP', () async {

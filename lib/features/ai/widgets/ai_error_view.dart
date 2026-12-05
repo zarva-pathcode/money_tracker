@@ -149,6 +149,15 @@ class AiErrorView extends StatelessWidget {
       'UNAUTHORIZED' => 'Akses asisten ditolak',
       'CONFIG_ERROR' => 'Asisten belum aktif',
       'DEVICE_ID_ERROR' => 'Perangkat belum siap',
+      'UPSTREAM_ERROR' => 'Layanan AI sedang bermasalah',
+      'UPSTREAM_REJECTED' => 'Pertanyaan belum bisa diproses',
+      'UPSTREAM_RATE_LIMITED' => 'Layanan AI sedang sibuk',
+      'INVALID_UPSTREAM_RESPONSE' => 'Jawaban AI tidak valid',
+      'SERVER_ERROR' || 'INTERNAL_ERROR' => 'Server asisten bermasalah',
+      'INVALID_REQUEST' => 'Pertanyaan tidak valid',
+      'PAYLOAD_TOO_LARGE' => 'Pertanyaan terlalu panjang',
+      'INVALID_DEVICE_ID' => 'Perangkat tidak dikenali',
+      'CLIENT_ERROR' => 'Asisten tidak bisa dihubungi',
       _ => 'Asisten belum bisa menjawab',
     };
   }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../services/hive_service.dart';
 import '../services/notification_service.dart';
+import '../utils/app_logger.dart';
 import '../main.dart';
 
 class ReminderSetting {
@@ -86,7 +87,8 @@ class SettingsProvider with ChangeNotifier {
     bool granted;
     try {
       granted = await _notificationPermissionCheck();
-    } catch (_) {
+    } catch (error) {
+      AppLogger.warn('SETTINGS', 'Cek izin notifikasi gagal', error);
       granted = false;
     }
     _hasNotificationPermission = granted;

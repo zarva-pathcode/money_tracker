@@ -1,6 +1,7 @@
 import '../models/budget_item.dart';
 import '../models/expense.dart';
 import '../models/plan_item.dart';
+import '../utils/app_logger.dart';
 import 'hive_service.dart';
 import 'import_service.dart';
 
@@ -39,8 +40,10 @@ class BackupRestoreService {
       if (data.budgets.isNotEmpty) {
         await _hiveService.addAllBudgets(data.budgets);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       _hiveService.resetFailureInjection();
+      AppLogger.warn('BACKUP', 'Restore gagal; rollback dijalankan', error);
+      AppLogger.debug('BACKUP', stackTrace.toString());
       if (data.expenses.isNotEmpty) {
         await _rollbackExpenses(data.expenses, prevExpensesById);
       }
@@ -147,8 +150,14 @@ class BackupRestoreService {
       await _hiveService.clearAllSubscriptions();
       clearedSubs = true;
       await _hiveService.clearAllWordCorrections();
-    } catch (_) {
+    } catch (error, stackTrace) {
       _hiveService.resetFailureInjection();
+      AppLogger.warn(
+        'BACKUP',
+        'Clear all data gagal; rollback dijalankan',
+        error,
+      );
+      AppLogger.debug('BACKUP', stackTrace.toString());
       if (clearedSubs && oldSubscriptions.isNotEmpty) {
         for (final entry in oldSubscriptions.entries) {
           await _hiveService.saveSubscription(entry.key, entry.value);

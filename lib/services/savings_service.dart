@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/expense.dart';
 import '../models/plan_item.dart';
+import '../utils/app_logger.dart';
 import '../utils/single_flight_guard.dart';
 import 'cash_balance_service.dart';
 import 'hive_service.dart';
@@ -45,6 +46,7 @@ class SavingsService {
       try {
         completer.complete(await action());
       } catch (error, stackTrace) {
+        AppLogger.error('SAVINGS', 'Mutasi tabungan gagal', error, stackTrace);
         completer.completeError(error, stackTrace);
       }
     });
@@ -514,8 +516,14 @@ class SavingsService {
       if (writesSubscription) {
         await _hiveService.saveSubscription(subscriptionKey, subscriptionData);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       _hiveService.resetFailureInjection();
+      AppLogger.warn(
+        'SAVINGS',
+        'Rollback saveExpensesWithAllocations dijalankan',
+        error,
+      );
+      AppLogger.debug('SAVINGS', stackTrace.toString());
       for (final id in createdMainExpenseIds) {
         final previous = previousExpenses[id];
         if (previous != null) {
@@ -608,8 +616,14 @@ class SavingsService {
       }
 
       await _hiveService.updateExpense(updatedExpense);
-    } catch (_) {
+    } catch (error, stackTrace) {
       _hiveService.resetFailureInjection();
+      AppLogger.warn(
+        'SAVINGS',
+        'Rollback updateExpenseWithAllocations dijalankan',
+        error,
+      );
+      AppLogger.debug('SAVINGS', stackTrace.toString());
       for (final id in createdWithdrawalIds) {
         await _hiveService.deleteExpense(id);
       }

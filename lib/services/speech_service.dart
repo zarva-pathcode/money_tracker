@@ -1,5 +1,7 @@
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import '../utils/app_logger.dart';
+
 enum SpeechInitStatus { ready, permissionDenied, serviceUnavailable, error }
 
 class SpeechInitResult {
@@ -85,7 +87,8 @@ class SpeechService {
     bool permissionGranted;
     try {
       permissionGranted = await _permissionCheck();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      AppLogger.error('SPEECH', 'Cek izin mikrofon gagal', error, stackTrace);
       return SpeechInitResult.error;
     }
 
@@ -102,8 +105,9 @@ class SpeechService {
           _activeOnStatus?.call(status);
         },
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       _isInitialized = false;
+      AppLogger.error('SPEECH', 'Inisialisasi STT gagal', error, stackTrace);
       return permissionGranted
           ? SpeechInitResult.error
           : SpeechInitResult.permissionDenied;
@@ -150,8 +154,9 @@ class SpeechService {
           listenMode: stt.ListenMode.confirmation,
         ),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       _isListening = false;
+      AppLogger.error('SPEECH', 'Gagal memulai rekaman', error, stackTrace);
       onError?.call('Gagal memulai rekaman suara');
     }
   }

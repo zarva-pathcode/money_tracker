@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:csv/csv.dart';
-import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/budget_item.dart';
 import '../models/expense.dart';
 import '../models/plan_item.dart';
+import '../utils/app_logger.dart';
 
 class ExportService {
   /// Membangun string JSON envelope v2 (expenses + plans + budgets).
@@ -31,7 +31,16 @@ class ExportService {
   /// Membangun string CSV dengan kolom lengkap (termasuk Tipe & PlanId).
   static String buildCsvString(List<Expense> expenses) {
     final List<List<dynamic>> csvData = [
-      ['ID', 'Judul', 'Jumlah', 'Tanggal', 'Kategori', 'Waktu', 'Tipe', 'PlanId'],
+      [
+        'ID',
+        'Judul',
+        'Jumlah',
+        'Tanggal',
+        'Kategori',
+        'Waktu',
+        'Tipe',
+        'PlanId',
+      ],
       ...expenses.map(
         (expense) => [
           expense.id,
@@ -119,14 +128,13 @@ class ExportService {
       final exportDir = await _getOrCreateExportDirectory();
       if (await exportDir.exists()) {
         final files = exportDir.listSync();
-        return files.whereType<File>().toList()
-          ..sort(
-            (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
-          );
+        return files.whereType<File>().toList()..sort(
+          (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
+        );
       }
       return [];
     } catch (e) {
-      debugPrint('Gagal membaca daftar file ekspor: $e');
+      AppLogger.warn('EXPORT', 'Gagal membaca daftar file ekspor', e);
       return [];
     }
   }
@@ -140,7 +148,7 @@ class ExportService {
         }
       }
     } catch (e) {
-      debugPrint('Gagal membersihkan file ekspor lama: $e');
+      AppLogger.warn('EXPORT', 'Gagal membersihkan file ekspor lama', e);
     }
   }
 }
