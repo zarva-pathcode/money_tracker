@@ -1,20 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../models/expense.dart';
+import '../services/cash_balance_service.dart';
 import '../services/hive_service.dart';
 import '../utils/constants.dart';
 import '../services/dictionary_service.dart';
 import '../services/subscription_service.dart';
-import '../services/overspend_service.dart';
 import '../services/text_normalizer.dart';
-import '../utils/period_helper.dart';
-import 'plan_provider.dart';
-import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
-import 'package:money_tracker/shared/widgets/overspend_bottom_sheet.dart';
 import 'recent_widget_provider.dart';
 
 class ExpenseProvider with ChangeNotifier {
   final HiveService _hiveService;
+  final bool _syncRecentWidgetEnabled;
   List<Expense> _expenses = [];
   List<Expense> _filteredExpenses = [];
   List<SubscriptionInfo> _subscriptions = [];
@@ -65,8 +62,11 @@ class ExpenseProvider with ChangeNotifier {
     return totalIncome - totalExpenses;
   }
 
-  ExpenseProvider({required HiveService hiveService})
-      : _hiveService = hiveService {
+  ExpenseProvider({
+    required HiveService hiveService,
+    bool syncRecentWidget = true,
+  }) : _hiveService = hiveService,
+       _syncRecentWidgetEnabled = syncRecentWidget {
     loadExpenses();
   }
 
@@ -90,7 +90,7 @@ class ExpenseProvider with ChangeNotifier {
     _applyFilters();
     _detectSubscriptions();
     notifyListeners();
-    _syncRecentWidget();
+    if (_syncRecentWidgetEnabled) _syncRecentWidget();
   }
 
   void _detectSubscriptions() {
@@ -115,11 +115,14 @@ class ExpenseProvider with ChangeNotifier {
 
   void _syncRecentWidget() {
     final payDay = _hiveService.getSetting('period_start_day', 1).clamp(1, 31);
-    final payload = RecentWidgetProvider.buildPayload(_expenses, payDay: payDay);
+    final payload = RecentWidgetProvider.buildPayload(
+      _expenses,
+      payDay: payDay,
+    );
     RecentWidgetProvider.sync(
       balance: payload.balance,
       periodExpenses: payload.periodExpenses,
-      balanceLabel: payDay > 1 ? 'Periode Ini' : 'Bulan Ini',
+      balanceLabel: 'Kas Tersedia',
       recentExpenses: payload.recent,
     );
   }
@@ -193,9 +196,11 @@ class ExpenseProvider with ChangeNotifier {
     final ed = _endDate;
     if (sd == null || ed == null) return expenses;
     final start = DateTime(sd.year, sd.month, sd.day);
-    final end = DateTime(ed.year, ed.month, ed.day)
-        .add(const Duration(days: 1))
-        .subtract(const Duration(seconds: 1));
+    final end = DateTime(
+      ed.year,
+      ed.month,
+      ed.day,
+    ).add(const Duration(days: 1)).subtract(const Duration(seconds: 1));
     return expenses.where((expense) {
       return expense.date.isAfter(start.subtract(const Duration(seconds: 1))) &&
           expense.date.isBefore(end.add(const Duration(seconds: 1)));
@@ -205,10 +210,13 @@ class ExpenseProvider with ChangeNotifier {
   List<Expense> _filterBySearchQuery(List<Expense> expenses) {
     if (_searchQuery.isEmpty) return expenses;
     final query = _searchQuery.toLowerCase();
-    return expenses.where((e) =>
-      e.title.toLowerCase().contains(query) ||
-      e.category.toLowerCase().contains(query)
-    ).toList();
+    return expenses
+        .where(
+          (e) =>
+              e.title.toLowerCase().contains(query) ||
+              e.category.toLowerCase().contains(query),
+        )
+        .toList();
   }
 
   List<Expense> _filterByPrice(List<Expense> expenses) {
@@ -230,8 +238,10 @@ class ExpenseProvider with ChangeNotifier {
     final now = DateTime.now();
     final year = now.year;
     return expenses
-        .where((expense) =>
-            expense.date.year == year && expense.date.month == monthIndex)
+        .where(
+          (expense) =>
+              expense.date.year == year && expense.date.month == monthIndex,
+        )
         .toList();
   }
 
@@ -249,9 +259,11 @@ class ExpenseProvider with ChangeNotifier {
       case SortFilter.oldest:
         return List.from(expenses)..sort((a, b) => a.date.compareTo(b.date));
       case SortFilter.largest:
-        return List.from(expenses)..sort((a, b) => b.amount.compareTo(a.amount));
+        return List.from(expenses)
+          ..sort((a, b) => b.amount.compareTo(a.amount));
       case SortFilter.smallest:
-        return List.from(expenses)..sort((a, b) => a.amount.compareTo(b.amount));
+        return List.from(expenses)
+          ..sort((a, b) => a.amount.compareTo(b.amount));
     }
   }
 
@@ -287,9 +299,8 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<void> addAllExpenses(List<Expense> expenses) async {
     if (expenses.isEmpty) return;
-    final resolved = expenses
-        .map((e) => e.copyWith(title: _resolveTitle(e.title)))
-        .toList();
+    final resolved =
+        expenses.map((e) => e.copyWith(title: _resolveTitle(e.title))).toList();
     await _hiveService.addAllExpenses(resolved);
     loadExpenses();
   }
@@ -328,65 +339,47 @@ class ExpenseProvider with ChangeNotifier {
     await addExpense(expense);
   }
 
-  double checkShortfall(double amount, {int payDay = 1}) {
-    final periodExpenses = _expenses
-        .where((e) =>
-            e.type == 'expense' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, payDay))
-        .fold(0.0, (sum, e) => sum + e.amount);
-    final periodIncome = _expenses
-        .where((e) =>
-            e.type == 'income' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, payDay))
-        .fold(0.0, (sum, e) => sum + e.amount);
-    final available = periodIncome - periodExpenses;
-    if (amount > available) return amount - available;
-    return 0;
-  }
+  /// Kas riil dompet all-time, termasuk seluruh mutasi kategori `Tabungan`.
+  double get availableCash =>
+      CashBalanceService.calculateAvailableCash(_expenses);
 
-  /// Unified overspend handler: check shortfall → show bottom sheet → execute allocations.
-  /// Returns true jika boleh lanjut, false jika user batal.
-  Future<bool> handleOverspendIfNeeded({
+  /// Evaluasi kebutuhan kas untuk transaksi pengeluaran baru.
+  ///
+  /// Murni dan tidak menyentuh UI. [transactionDate] hanya konteks; kas yang
+  /// diuji adalah kas riil all-time agar carry-over/backdate tidak hilang.
+  ShortfallEvaluation evaluateNewExpenseShortfall({
     required double amount,
-    required int payDay,
-    required BuildContext context,
-    required PlanProvider planProvider,
-  }) async {
-    final shortfall = checkShortfall(amount, payDay: payDay);
-    if (shortfall <= 0) return true;
-
-    final plans = planProvider.plans.where((p) => p.currentAmount > 0).toList();
-    if (plans.isEmpty) return true;
-
-    final totalPlansBalance =
-        plans.fold<double>(0, (sum, p) => sum + p.currentAmount);
-
-    final allocations = await showModalBottomSheet<Map<String, double>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
-      builder: (_) => OverspendBottomSheet(
-        shortfall: shortfall,
-        plans: plans,
-        totalPlansBalance: totalPlansBalance,
-      ),
+    required DateTime transactionDate,
+    required double totalSavingsBalance,
+  }) {
+    return CashBalanceService.evaluateNewTransaction(
+      allExpenses: _expenses,
+      amount: amount,
+      type: 'expense',
+      transactionDate: transactionDate,
+      totalSavingsBalance: totalSavingsBalance,
     );
-
-    if (allocations == null) return false;
-
-    await OverspendService.executeAllocations(
-      allocations: allocations,
-      plans: planProvider.plans,
-      expenseProvider: this,
-      planProvider: planProvider,
-    );
-    return true;
   }
 
-  void _saveCorrectionIfNeeded(String? sttCategory, String finalCategory, String title) {
+  /// Evaluasi kas untuk edit transaksi (nominal/tipe/kategori/tanggal).
+  ShortfallEvaluation evaluateEditExpenseShortfall({
+    required Expense original,
+    required Expense updated,
+    required double totalSavingsBalance,
+  }) {
+    return CashBalanceService.evaluateEditTransaction(
+      allExpenses: _expenses,
+      original: original,
+      updated: updated,
+      totalSavingsBalance: totalSavingsBalance,
+    );
+  }
+
+  void _saveCorrectionIfNeeded(
+    String? sttCategory,
+    String finalCategory,
+    String title,
+  ) {
     if (sttCategory == null || sttCategory == finalCategory) return;
     if (sttCategory == 'Lainnya' && finalCategory != 'Lainnya') {
       final word = title.split(' ').first;
@@ -394,10 +387,17 @@ class ExpenseProvider with ChangeNotifier {
     }
   }
 
-  Future<void> editExpense(Expense updatedExpense, {String? sttCategory}) async {
+  Future<void> editExpense(
+    Expense updatedExpense, {
+    String? sttCategory,
+  }) async {
     final resolvedTitle = _resolveTitle(updatedExpense.title);
     final updated = updatedExpense.copyWith(title: resolvedTitle);
-    _saveCorrectionIfNeeded(sttCategory, updatedExpense.category, resolvedTitle);
+    _saveCorrectionIfNeeded(
+      sttCategory,
+      updatedExpense.category,
+      resolvedTitle,
+    );
     await _hiveService.updateExpense(updated);
     loadExpenses();
   }

@@ -2,7 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/overspend_service.dart';
+import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
 import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
 import 'package:money_tracker/features/plan/screens/plan_screen.dart';
@@ -55,9 +56,10 @@ class _MainScreenState extends State<MainScreen>
 
     _screens = [
       HomeScreen(
-        onAddExpenseTap: () => _push(
-          const AddExpenseScreen(initialTransactionType: 'expense'),
-        ),
+        onAddExpenseTap:
+            () => _push(
+              const AddExpenseScreen(initialTransactionType: 'expense'),
+            ),
         onScanTap: _startScanFromHome,
         onSavingsTap: () => _onNavItemSelected(2, goToGoals: true),
         onRecurringTap: () => _push(const SubscriptionScreen()),
@@ -83,9 +85,10 @@ class _MainScreenState extends State<MainScreen>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => AddExpenseScreen(
-              preSelectedCategory: category == 'empty' ? null : category,
-            ),
+            builder:
+                (context) => AddExpenseScreen(
+                  preSelectedCategory: category == 'empty' ? null : category,
+                ),
           ),
         );
       }
@@ -140,13 +143,16 @@ class _MainScreenState extends State<MainScreen>
                           isRecording: _isRecording,
                           onTap: () => _showAddTransactionBottomSheet(context),
                           onRecordStart: _startRecording,
-                          onRecordEnd: (cancelled) =>
-                              cancelled ? _cancelRecording() : _stopAndSave(),
-                          onCancelStateChanged: (progress, cancelling) =>
-                              setState(() {
-                            _cancelProgress = progress;
-                            _isCancelling = cancelling;
-                          }),
+                          onRecordEnd:
+                              (cancelled) =>
+                                  cancelled
+                                      ? _cancelRecording()
+                                      : _stopAndSave(),
+                          onCancelStateChanged:
+                              (progress, cancelling) => setState(() {
+                                _cancelProgress = progress;
+                                _isCancelling = cancelling;
+                              }),
                         ),
                       ),
                     ],
@@ -279,7 +285,9 @@ class _MainScreenState extends State<MainScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Gagal menyimpan transaksi suara. Silakan coba lagi.'),
+            content: Text(
+              'Gagal menyimpan transaksi suara. Silakan coba lagi.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -295,18 +303,25 @@ class _MainScreenState extends State<MainScreen>
       listen: false,
     );
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
-    final settingsProvider = Provider.of<SettingsProvider>(
-      context,
-      listen: false,
-    );
 
     if (mounted) setState(() => _isProcessing = false);
 
-    final proceed = await expenseProvider.handleOverspendIfNeeded(
+    final evaluation = expenseProvider.evaluateNewExpenseShortfall(
       amount: netAdditionalExpense,
-      payDay: settingsProvider.periodStartDay,
+      transactionDate: DateTime.now(),
+      totalSavingsBalance: planProvider.totalSavingsBalance,
+    );
+    final proceed = await handleOverspendFlow(
       context: context,
-      planProvider: planProvider,
+      evaluation: evaluation,
+      plans: planProvider.plans,
+      executeAllocations:
+          (allocations) => OverspendService.executeAllocations(
+            allocations: allocations,
+            plans: planProvider.plans,
+            expenseProvider: expenseProvider,
+            planProvider: planProvider,
+          ),
     );
 
     if (mounted) setState(() => _isProcessing = true);
@@ -343,12 +358,11 @@ class _MainScreenState extends State<MainScreen>
   void _showAddTransactionBottomSheet(BuildContext context) {
     showAddTransactionSheet(
       context: context,
-      onSelectExpense: () => _push(
-        const AddExpenseScreen(initialTransactionType: 'expense'),
-      ),
-      onSelectIncome: () => _push(
-        const AddExpenseScreen(initialTransactionType: 'income'),
-      ),
+      onSelectExpense:
+          () =>
+              _push(const AddExpenseScreen(initialTransactionType: 'expense')),
+      onSelectIncome:
+          () => _push(const AddExpenseScreen(initialTransactionType: 'income')),
       onScanReceipt: _startScanFlow,
       onManageSubscription: () => _push(const SubscriptionScreen()),
     );

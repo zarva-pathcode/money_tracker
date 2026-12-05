@@ -8,8 +8,9 @@ import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/overspend_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
@@ -108,8 +109,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (!mounted) return;
       FocusScope.of(context).requestFocus(_amountFocusNode);
       final plans = Provider.of<PlanProvider>(context, listen: false).plans;
-      final expenseProvider =
-          Provider.of<ExpenseProvider>(context, listen: false);
+      final expenseProvider = Provider.of<ExpenseProvider>(
+        context,
+        listen: false,
+      );
       setState(() {
         _plans = plans.where((p) => p.currentAmount > 0).toList();
         _isSubscription = SubscriptionService.isKnownSubscription(
@@ -121,9 +124,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   void _onTitleChanged() {
-    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
     final isSub = SubscriptionService.isKnownSubscription(
-      _titleController.text, expenseProvider.subscriptions,
+      _titleController.text,
+      expenseProvider.subscriptions,
     );
     if (isSub != _isSubscription) {
       setState(() => _isSubscription = isSub);
@@ -161,8 +168,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   /// Membalik mode transaksi antara Pengeluaran dan Pemasukan dengan 1 ketukan.
   void _toggleTransactionType() {
     setState(() {
-      _transactionType =
-          _transactionType == 'expense' ? 'income' : 'expense';
+      _transactionType = _transactionType == 'expense' ? 'income' : 'expense';
       _payFromSavings = false;
       _selectedGoal = null;
       if (_transactionType == 'income') {
@@ -275,7 +281,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           transactionType: _transactionType,
                           onTapAmount: () {
                             setState(() => _showCustomKeyboard = true);
-                            FocusScope.of(context).requestFocus(_amountFocusNode);
+                            FocusScope.of(
+                              context,
+                            ).requestFocus(_amountFocusNode);
                           },
                           onClear: () => _amountController.clear(),
                           onQuickAdd: _addQuickAmount,
@@ -288,8 +296,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         selectedCategory: _selectedCategory,
                         transactionType: _transactionType,
                         horizontalPadding: 20,
-                        onCategoryChanged: (cat) =>
-                            setState(() => _selectedCategory = cat),
+                        onCategoryChanged:
+                            (cat) => setState(() => _selectedCategory = cat),
                       ),
 
                       const SizedBox(height: 14),
@@ -315,20 +323,22 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             plans: _plans,
                             payFromSavings: _payFromSavings,
                             selectedGoal: _selectedGoal,
-                            onPayFromSavingsChanged: (val) => setState(() {
-                              _payFromSavings = val;
-                              if (val &&
-                                  _plans.isNotEmpty &&
-                                  _selectedGoal == null) {
-                                _selectedGoal = _plans.first;
-                              }
-                            }),
-                            onGoalChanged: (plan) => setState(() {
-                              _selectedGoal = plan;
-                            }),
+                            onPayFromSavingsChanged:
+                                (val) => setState(() {
+                                  _payFromSavings = val;
+                                  if (val &&
+                                      _plans.isNotEmpty &&
+                                      _selectedGoal == null) {
+                                    _selectedGoal = _plans.first;
+                                  }
+                                }),
+                            onGoalChanged:
+                                (plan) => setState(() {
+                                  _selectedGoal = plan;
+                                }),
                             isSubscription: _isSubscription,
-                            onSubscriptionChanged: (v) =>
-                                setState(() => _isSubscription = v),
+                            onSubscriptionChanged:
+                                (v) => setState(() => _isSubscription = v),
                           ),
                         ),
                       ],
@@ -342,16 +352,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               height: _showCustomKeyboard ? 224 : 0,
-              child: _showCustomKeyboard
-                  ? NumericKeyboard(
-                      showToolbar: false,
-                      transparentContainer: true,
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-                      onKeyPressed: _handleKeyPress,
-                      onBackspace: _handleBackspace,
-                      onSubmit: _handleKeyboardSubmit,
-                    )
-                  : const SizedBox.shrink(),
+              child:
+                  _showCustomKeyboard
+                      ? NumericKeyboard(
+                        showToolbar: false,
+                        transparentContainer: true,
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                        onKeyPressed: _handleKeyPress,
+                        onBackspace: _handleBackspace,
+                        onSubmit: _handleKeyboardSubmit,
+                      )
+                      : const SizedBox.shrink(),
             ),
 
             // Action Button
@@ -455,9 +466,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
-    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
-    final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
 
     final newExpense = Expense(
       id: const Uuid().v4(),
@@ -490,11 +503,22 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         );
       } else {
         if (_transactionType == 'expense') {
-          final proceed = await expenseProvider.handleOverspendIfNeeded(
+          final evaluation = expenseProvider.evaluateNewExpenseShortfall(
             amount: amount,
-            payDay: settingsProvider.periodStartDay,
+            transactionDate: _selectedDate,
+            totalSavingsBalance: planProvider.totalSavingsBalance,
+          );
+          final proceed = await handleOverspendFlow(
             context: context,
-            planProvider: planProvider,
+            evaluation: evaluation,
+            plans: planProvider.plans,
+            executeAllocations:
+                (allocations) => OverspendService.executeAllocations(
+                  allocations: allocations,
+                  plans: planProvider.plans,
+                  expenseProvider: expenseProvider,
+                  planProvider: planProvider,
+                ),
           );
           if (!proceed) return;
         }
@@ -505,18 +529,16 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       }
 
       if (_isSubscription && _transactionType == 'expense') {
-        expenseProvider.saveSubscriptionData(
-          _titleController.text.toLowerCase().trim(),
-          {
-            'key': _titleController.text.toLowerCase().trim(),
-            'title': _titleController.text,
-            'category': _selectedCategory,
-            'amount': amount,
-            'dayOfMonth': _selectedDate.day,
-            'isAutoDetected': false,
-            'isActive': true,
-          },
-        );
+        expenseProvider
+            .saveSubscriptionData(_titleController.text.toLowerCase().trim(), {
+              'key': _titleController.text.toLowerCase().trim(),
+              'title': _titleController.text,
+              'category': _selectedCategory,
+              'amount': amount,
+              'dayOfMonth': _selectedDate.day,
+              'isAutoDetected': false,
+              'isActive': true,
+            });
       }
       if (mounted) Navigator.pop(context);
     } catch (_) {

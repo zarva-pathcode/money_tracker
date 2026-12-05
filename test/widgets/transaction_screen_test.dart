@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
 import 'package:money_tracker/features/transaction/widgets/transaction_options_card.dart';
+import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
@@ -11,10 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../helpers/fake_hive_service.dart';
 
-Widget _buildTestApp({
-  required FakeHiveService hive,
-  required Widget home,
-}) {
+Widget _buildTestApp({required FakeHiveService hive, required Widget home}) {
   final expenseProvider = ExpenseProvider(hiveService: hive);
   final planProvider = PlanProvider(hiveService: hive);
   final settingsProvider = SettingsProvider(hiveService: hive);
@@ -25,10 +23,7 @@ Widget _buildTestApp({
       ChangeNotifierProvider.value(value: planProvider),
       ChangeNotifierProvider.value(value: settingsProvider),
     ],
-    child: MaterialApp(
-      theme: ThemeData(useMaterial3: true),
-      home: home,
-    ),
+    child: MaterialApp(theme: ThemeData(useMaterial3: true), home: home),
   );
 }
 
@@ -63,10 +58,7 @@ void main() {
         );
 
         await tester.pumpWidget(
-          _buildTestApp(
-            hive: hive,
-            home: const AddExpenseScreen(),
-          ),
+          _buildTestApp(hive: hive, home: const AddExpenseScreen()),
         );
         await tester.pumpAndSettle();
 
@@ -116,9 +108,7 @@ void main() {
         await tester.pumpWidget(
           _buildTestApp(
             hive: hive,
-            home: const AddExpenseScreen(
-              preFilledAmount: 999999999999,
-            ),
+            home: const AddExpenseScreen(preFilledAmount: 999999999999),
           ),
         );
         await tester.pumpAndSettle();
@@ -144,12 +134,19 @@ void main() {
       (tester) async {
         _setViewport(tester, const Size(390, 844));
         final hive = FakeHiveService();
+        await hive.addExpense(
+          Expense(
+            id: 'saldo-awal',
+            title: 'Saldo awal',
+            amount: 100000,
+            date: DateTime(2026, 12, 1),
+            category: 'Gaji',
+            type: 'income',
+          ),
+        );
 
         await tester.pumpWidget(
-          _buildTestApp(
-            hive: hive,
-            home: const AddExpenseScreen(),
-          ),
+          _buildTestApp(hive: hive, home: const AddExpenseScreen()),
         );
         await tester.pumpAndSettle();
 

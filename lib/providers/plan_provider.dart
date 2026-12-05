@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
 import '../models/plan_item.dart';
@@ -14,12 +14,17 @@ class PlanProvider with ChangeNotifier {
   List<PlanItem> get plans => _plans;
   SavingsService get savingsService => _savingsService;
 
+  /// Total saldo plan yang bisa ditarik (hanya saldo positif).
+  double get totalSavingsBalance => _plans
+      .where((plan) => plan.currentAmount > 0)
+      .fold<double>(0, (sum, plan) => sum + plan.currentAmount);
+
   PlanProvider({
     required HiveService hiveService,
     SavingsService? savingsService,
-  })  : _hiveService = hiveService,
-        _savingsService =
-            savingsService ?? SavingsService(hiveService: hiveService) {
+  }) : _hiveService = hiveService,
+       _savingsService =
+           savingsService ?? SavingsService(hiveService: hiveService) {
     _loadPlans();
   }
 
@@ -143,8 +148,10 @@ class PlanProvider with ChangeNotifier {
     final index = _plans.indexWhere((p) => p.id == id);
     if (index != -1) {
       final plan = _plans[index];
-      final newCurrentAmount =
-          (plan.currentAmount - amount).clamp(0.0, plan.currentAmount);
+      final newCurrentAmount = (plan.currentAmount - amount).clamp(
+        0.0,
+        plan.currentAmount,
+      );
       final updatedPlan = plan.copyWith(currentAmount: newCurrentAmount);
       await updatePlan(updatedPlan);
     }

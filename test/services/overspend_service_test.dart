@@ -55,9 +55,7 @@ void main() {
     });
 
     test('shortfall 0 — semua alokasi 0', () {
-      final plans = [
-        makePlan('1', 'A', 50000, 100000),
-      ];
+      final plans = [makePlan('1', 'A', 50000, 100000)];
       final result = OverspendService.calculateProportionalAllocation(
         plans: plans,
         shortfall: 0,
@@ -67,9 +65,7 @@ void main() {
     });
 
     test('satu plan dengan balance cukup', () {
-      final plans = [
-        makePlan('1', 'A', 100000, 100000),
-      ];
+      final plans = [makePlan('1', 'A', 100000, 100000)];
       final result = OverspendService.calculateProportionalAllocation(
         plans: plans,
         shortfall: 25000,
@@ -79,9 +75,7 @@ void main() {
     });
 
     test('totalPlansBalance 0 — semua alokasi 0', () {
-      final plans = [
-        makePlan('1', 'A', 0, 50000),
-      ];
+      final plans = [makePlan('1', 'A', 0, 50000)];
       final result = OverspendService.calculateProportionalAllocation(
         plans: plans,
         shortfall: 10000,
@@ -104,20 +98,23 @@ void main() {
       expect(total, closeTo(15000, 100));
     });
 
-    test('sisa pembulatan 3 plan identik tetap tepat sama dengan shortfall', () {
-      final plans = [
-        makePlan('1', 'A', 10000, 50000),
-        makePlan('2', 'B', 10000, 50000),
-        makePlan('3', 'C', 10000, 50000),
-      ];
-      final result = OverspendService.calculateProportionalAllocation(
-        plans: plans,
-        shortfall: 10000,
-        totalPlansBalance: 30000,
-      );
-      final total = result.values.fold<double>(0, (s, v) => s + v);
-      expect(total, closeTo(10000, 0.01));
-    });
+    test(
+      'sisa pembulatan 3 plan identik tetap tepat sama dengan shortfall',
+      () {
+        final plans = [
+          makePlan('1', 'A', 10000, 50000),
+          makePlan('2', 'B', 10000, 50000),
+          makePlan('3', 'C', 10000, 50000),
+        ];
+        final result = OverspendService.calculateProportionalAllocation(
+          plans: plans,
+          shortfall: 10000,
+          totalPlansBalance: 30000,
+        );
+        final total = result.values.fold<double>(0, (s, v) => s + v);
+        expect(total, closeTo(10000, 0.01));
+      },
+    );
   });
 
   group('OverspendService.calculateEditCashImpact', () {
@@ -181,13 +178,17 @@ void main() {
       expect(impact, 0);
     });
 
-    test('kategori Tabungan -> 0', () {
+    test('kategori Tabungan tidak lagi di-bypass menjadi 0', () {
       final impact = OverspendService.calculateEditCashImpact(
-        original: baseExpense(type: 'expense', amount: 100000, category: 'Tabungan'),
+        original: baseExpense(
+          type: 'expense',
+          amount: 100000,
+          category: 'Tabungan',
+        ),
         newType: 'expense',
         newAmount: 500000,
       );
-      expect(impact, 0);
+      expect(impact, 400000);
     });
   });
 
@@ -209,24 +210,26 @@ void main() {
       expenseProvider = ExpenseProvider(hiveService: hive);
     });
 
-    test('sukses menyinkronkan PlanProvider dan ExpenseProvider dengan planId',
-        () async {
-      await OverspendService.executeAllocations(
-        allocations: {'p1': 200000, 'p2': 100000},
-        plans: planProvider.plans,
-        expenseProvider: expenseProvider,
-        planProvider: planProvider,
-      );
+    test(
+      'sukses menyinkronkan PlanProvider dan ExpenseProvider dengan planId',
+      () async {
+        await OverspendService.executeAllocations(
+          allocations: {'p1': 200000, 'p2': 100000},
+          plans: planProvider.plans,
+          expenseProvider: expenseProvider,
+          planProvider: planProvider,
+        );
 
-      final plansById = {for (final p in planProvider.plans) p.id: p};
-      expect(plansById['p1']!.currentAmount, 300000);
-      expect(plansById['p2']!.currentAmount, 200000);
-      expect(expenseProvider.allExpenses.length, 2);
-      expect(
-        expenseProvider.allExpenses.map((e) => e.planId).toSet(),
-        {'p1', 'p2'},
-      );
-    });
+        final plansById = {for (final p in planProvider.plans) p.id: p};
+        expect(plansById['p1']!.currentAmount, 300000);
+        expect(plansById['p2']!.currentAmount, 200000);
+        expect(expenseProvider.allExpenses.length, 2);
+        expect(expenseProvider.allExpenses.map((e) => e.planId).toSet(), {
+          'p1',
+          'p2',
+        });
+      },
+    );
 
     test('rollback penuh saat gagal menulis goal ke-2', () async {
       hive.failAfterWrites = 2;

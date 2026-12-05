@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-09-06
-- **Build Status:** ✅ dart analyze 0 error (34 issues = 2 warnings + 32 info, semua pre-existing, hanya pindah path). `flutter test` 112 passed, 0 failed. Migrasi Opsi B feature-first: 66 file UI → `lib/features/{home,shell,transaction,plan,report,scan,settings}/{screens,widgets}` + `lib/shared/widgets` (8 cross-feature); `lib/screens/` & `lib/widgets/` kosong & terhapus. Konvensi: relative dalam 1 fitur, `package:` absolut antar-fitur. Insiden encoding (script PS merusak UTF-8 → `uri_does_not_exist` palsu di 4 file) diperbaiki via recovery cp1252→UTF-8, byte-perfect. Sebelumnya: ekstraksi settings/monthly/scan, hardening print/deps, ekstraksi home & main_screen, fix CastError deletePlan.
-- **App Status:** Functional — all core features working
+- **Last Updated:** 2026-12-05
+- **Build Status:** ✅ Batch 1 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **249/249 lulus (0 failed)**. Sebelumnya: migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
+- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time untuk validasi transaksi.
 
 ## In Progress
 
@@ -17,6 +17,40 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-05)
+
+- **Batch 1 — Satu Definisi Kas, Validasi Murni, Decoupling UI**:
+  - `lib/services/cash_balance_service.dart` [NEW]: kas riil all-time (termasuk seluruh mutasi `Tabungan`), `PeriodOperationalFlow`, `ShortfallEvaluation`, `evaluateNewTransaction`, `evaluateEditTransaction`; murni tanpa Flutter.
+  - `lib/providers/expense_provider.dart`: hapus `showModalBottomSheet`, import widget, `PlanProvider`, `PeriodHelper`; tambah `availableCash` + evaluator murni; label widget `Kas Tersedia`; opsi test `syncRecentWidget`.
+  - `lib/providers/analysis_provider.dart`: `availableCash`/`allTimeBalance` memakai `CashBalanceService`; flow periode memakai service yang sama.
+  - `lib/shared/widgets/overspend_flow_coordinator.dart` [NEW]: dialog defisit eksplisit (tanpa plan) atau `OverspendBottomSheet`.
+  - `lib/shared/widgets/overspend_bottom_sheet.dart`: `currentCash`/`cashNeeded`, aksi `Tarik & Tetap Minus Rp X` dan `Catat Tanpa Tarik Tabungan`, proyeksi kas.
+  - `lib/features/{transaction,shell,home}`: Add/Edit/voice memakai evaluator + coordinator; hero `Saldo Tersedia` (kas all-time), arus periode berlabel terpisah.
+  - `lib/services/overspend_service.dart`: `calculateEditCashImpact` memakai kontribusi lama/baru tanpa bypass `Tabungan`.
+  - Test baru: `cash_balance_service_test.dart` (14), `expense_provider_cash_test.dart` (3), `overspend_flow_coordinator_test.dart` (4), dan 1 test sheet eksplisit.
+  - **Verifikasi**: `flutter analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **249/249 lulus (0 failed)**.
+  - **Chaos Note — Batch 1**:
+    1. Skenario: carry-over periode lalu (`payDay=1`, `FixedClock(2026-12-01)`), November income 8.000.000/expense 6.500.000, Desember kosong, expense 50.000.
+       Titik gagal: `lib/providers/expense_provider.dart` (`checkShortfall` lama).
+       Perilaku lama: validasi arus Desember 0 → shortfall 50.000 walau kas 1.500.000.
+       Perbaikan: kas riil all-time; hero/validator sama.
+       Bukti: `evaluateNewTransaction carry-over lintas periode tidak memicu shortfall` (lulus).
+    2. Skenario: penarikan `Tabungan` 500.000 lalu expense 600.000.
+       Titik gagal: `CashBalanceService`/`ExpenseProvider` (asimetri `Tabungan`).
+       Perilaku lama: `income Tabungan` dikecualikan → shortfall 400.000.
+       Perbaikan: seluruh mutasi `Tabungan` dihitung simetris.
+       Bukti: `penarikan Tabungan menambah kas riil` (lulus).
+    3. Skenario: kas riil `-700.000`, expense 100.000.
+       Titik gagal: `CashBalanceService.evaluateNewTransaction`.
+       Perilaku lama: shortfall 800.000.
+       Perbaikan: `effectiveAvailable = max(0, currentCash)` → shortfall 100.000.
+       Bukti: `defisit lama tidak ditagih ulang` (lulus).
+    4. Skenario: shortfall 500.000, plan 100.000, alokasi parsial 1; serta tanpa plan.
+       Titik gagal: `OverspendBottomSheet`/`handleOverspendFlow`.
+       Perilaku lama: alokasi parsial dianggap lunas; `plans.isEmpty` lolos diam-diam.
+       Perbaikan: status evaluasi + aksi eksplisit + dialog defisit.
+       Bukti: `alokasi parsial mengeksekusi callback dan tetap lanjut`, `tanpa plan bersaldo meminta konfirmasi defisit eksplisit` (lulus).
 
 ## Recently Completed (2026-11-28)
 

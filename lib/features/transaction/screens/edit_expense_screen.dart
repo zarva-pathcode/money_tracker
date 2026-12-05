@@ -7,9 +7,9 @@ import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/services/overspend_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
@@ -107,8 +107,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   /// Membalik mode transaksi antara Pengeluaran dan Pemasukan dengan 1 ketukan.
   void _toggleTransactionType() {
     setState(() {
-      _transactionType =
-          _transactionType == 'expense' ? 'income' : 'expense';
+      _transactionType = _transactionType == 'expense' ? 'income' : 'expense';
       if (_transactionType == 'income') {
         if (!Constants.incomeCategories.contains(_selectedCategory)) {
           _selectedCategory = Constants.incomeCategories.first;
@@ -219,7 +218,9 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                           transactionType: _transactionType,
                           onTapAmount: () {
                             setState(() => _showCustomKeyboard = true);
-                            FocusScope.of(context).requestFocus(_amountFocusNode);
+                            FocusScope.of(
+                              context,
+                            ).requestFocus(_amountFocusNode);
                           },
                           onClear: () => _amountController.clear(),
                           onQuickAdd: _addQuickAmount,
@@ -232,8 +233,8 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                         selectedCategory: _selectedCategory,
                         transactionType: _transactionType,
                         horizontalPadding: 20,
-                        onCategoryChanged: (cat) =>
-                            setState(() => _selectedCategory = cat),
+                        onCategoryChanged:
+                            (cat) => setState(() => _selectedCategory = cat),
                       ),
 
                       const SizedBox(height: 14),
@@ -259,16 +260,17 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               height: _showCustomKeyboard ? 224 : 0,
-              child: _showCustomKeyboard
-                  ? NumericKeyboard(
-                      showToolbar: false,
-                      transparentContainer: true,
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-                      onKeyPressed: _handleKeyPress,
-                      onBackspace: _handleBackspace,
-                      onSubmit: _handleKeyboardSubmit,
-                    )
-                  : const SizedBox.shrink(),
+              child:
+                  _showCustomKeyboard
+                      ? NumericKeyboard(
+                        showToolbar: false,
+                        transparentContainer: true,
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                        onKeyPressed: _handleKeyPress,
+                        onBackspace: _handleBackspace,
+                        onSubmit: _handleKeyboardSubmit,
+                      )
+                      : const SizedBox.shrink(),
             ),
 
             // Action Button
@@ -312,7 +314,10 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                     ),
                     label: const Text(
                       'Update Transaksi',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -368,24 +373,6 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     }
 
     try {
-      final cashImpact = OverspendService.calculateEditCashImpact(
-        original: widget.expense,
-        newType: _transactionType,
-        newAmount: amount,
-      );
-      if (cashImpact > 0) {
-        final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
-        final planProvider = Provider.of<PlanProvider>(context, listen: false);
-        final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
-        final proceed = await expenseProvider.handleOverspendIfNeeded(
-          amount: cashImpact,
-          payDay: settingsProvider.periodStartDay,
-          context: context,
-          planProvider: planProvider,
-        );
-        if (!proceed) return;
-      }
-
       final updatedExpense = widget.expense.copyWith(
         title: _titleController.text,
         amount: amount,
@@ -393,6 +380,31 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         category: _selectedCategory,
         type: _transactionType,
       );
+
+      final expenseProvider = Provider.of<ExpenseProvider>(
+        context,
+        listen: false,
+      );
+      final planProvider = Provider.of<PlanProvider>(context, listen: false);
+      final evaluation = expenseProvider.evaluateEditExpenseShortfall(
+        original: widget.expense,
+        updated: updatedExpense,
+        totalSavingsBalance: planProvider.totalSavingsBalance,
+      );
+      final proceed = await handleOverspendFlow(
+        context: context,
+        evaluation: evaluation,
+        plans: planProvider.plans,
+        executeAllocations:
+            (allocations) => OverspendService.executeAllocations(
+              allocations: allocations,
+              plans: planProvider.plans,
+              expenseProvider: expenseProvider,
+              planProvider: planProvider,
+            ),
+      );
+      if (!proceed) return;
+
       await Future.sync(() => widget.onSave(updatedExpense));
       if (mounted) Navigator.pop(context);
     } catch (_) {

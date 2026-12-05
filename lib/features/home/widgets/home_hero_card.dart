@@ -9,7 +9,6 @@ import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'package:money_tracker/themes/app_theme.dart';
-import 'package:money_tracker/utils/period_helper.dart';
 
 /// Hero Home bergaya Clean Open Glass (60-30-10 Electric Cobalt):
 /// Mode switcher kaca, tombol sembunyikan saldo, nominal utama tnum,
@@ -44,21 +43,29 @@ class HomeHeroCard extends StatelessWidget {
       PlanProvider,
       SettingsProvider
     >(
-      builder: (context, provider, analysisProvider, planProvider, settings, _) {
+      builder: (
+        context,
+        provider,
+        analysisProvider,
+        planProvider,
+        settings,
+        _,
+      ) {
         final showKekayaan = showKekayaanMode;
         final hideAmount = settings.hideAmount;
         final payDay = settings.periodStartDay;
 
-        final flowIncome = analysisProvider.getPeriodIncome(payDay);
-        final flowExpenses = analysisProvider.getPeriodExpenses(payDay);
-        final flowBalance = flowIncome - flowExpenses;
+        final periodFlow = analysisProvider.getPeriodOperationalFlow(payDay);
+        final flowIncome = periodFlow.income;
+        final flowExpenses = periodFlow.expenses;
+        final flowBalance = periodFlow.net;
 
-        final allTimeBal = analysisProvider.allTimeBalance;
+        final availableCash = analysisProvider.availableCash;
         final totalGoals = planProvider.plans.fold<double>(
           0,
           (sum, p) => sum + p.currentAmount,
         );
-        final totalWealth = allTimeBal + totalGoals;
+        final totalWealth = availableCash + totalGoals;
 
         final currencyFormat = NumberFormat.currency(
           locale: 'id_ID',
@@ -71,256 +78,267 @@ class HomeHeroCard extends StatelessWidget {
           decimalDigits: 0,
         );
 
-        final heroLabel = showKekayaan
-            ? 'Total Kekayaan'
-            : (payDay > 1
-                ? 'Tersedia (${PeriodHelper.formatPeriodRange(payDay)})'
-                : 'Tersedia Periode Ini');
+        final heroLabel = showKekayaan ? 'Total Kekayaan' : 'Saldo Tersedia';
 
-        final displayAmount = hideAmount
-            ? 'Rp •••••'
-            : currencyFormat.format(showKekayaan ? totalWealth : allTimeBal);
+        final displayAmount =
+            hideAmount
+                ? 'Rp •••••'
+                : currencyFormat.format(
+                  showKekayaan ? totalWealth : availableCash,
+                );
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Mode Switcher Kaca + Tombol Filter (rata kanan)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 236),
-                    child: Container(
-                      height: 42,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.56),
-                        borderRadius: BorderRadius.circular(21),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.9),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          _HeroModeItem(
-                            selected: !showKekayaan,
-                            label: 'Uang Saya',
-                            onTap: () => onModeChanged(false),
-                          ),
-                          _HeroModeItem(
-                            selected: showKekayaan,
-                            label: 'Total Kekayaan',
-                            onTap: () => onModeChanged(true),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  key: const Key('home_filter_toggle'),
-                  onTap: onFilterTap,
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: hasActiveFilter
-                          ? AppTheme.cobaltTint
-                          : Colors.white.withValues(alpha: 0.72),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: hasActiveFilter
-                            ? AppTheme.electricCobalt.withValues(alpha: 0.4)
-                            : AppTheme.white,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.deepInk.withValues(alpha: 0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedFilterHorizontal,
-                          color: hasActiveFilter
-                              ? AppTheme.electricCobalt
-                              : AppTheme.deepInk,
-                          size: 18,
-                          strokeWidth: 1.8,
-                        ),
-                        if (hasActiveFilter)
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.electricCobalt,
-                                shape: BoxShape.circle,
-                              ),
+                // Mode Switcher Kaca + Tombol Filter (rata kanan)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 236),
+                        child: Container(
+                          height: 42,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.56),
+                            borderRadius: BorderRadius.circular(21),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.9),
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-
-            // Label & Nominal Hero + Tombol Visibility Responsif
-            Text(
-              heroLabel,
-              style: const TextStyle(
-                color: AppTheme.slateText,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      displayAmount,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        color: AppTheme.deepInk,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1.1,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  key: const Key('home_visibility_toggle'),
-                  onTap: () => settings.setHideAmount(!hideAmount),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.72),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppTheme.white),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.deepInk.withValues(alpha: 0.04),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                          child: Row(
+                            children: [
+                              _HeroModeItem(
+                                selected: !showKekayaan,
+                                label: 'Uang Saya',
+                                onTap: () => onModeChanged(false),
+                              ),
+                              _HeroModeItem(
+                                selected: showKekayaan,
+                                label: 'Total Kekayaan',
+                                onTap: () => onModeChanged(true),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                    child: Center(
-                      child: HugeIcon(
-                        icon: hideAmount
-                            ? HugeIcons.strokeRoundedViewOffSlash
-                            : HugeIcons.strokeRoundedView,
-                        color: AppTheme.slateText,
-                        size: 17,
-                        strokeWidth: 1.8,
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const Key('home_filter_toggle'),
+                      onTap: onFilterTap,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color:
+                              hasActiveFilter
+                                  ? AppTheme.cobaltTint
+                                  : Colors.white.withValues(alpha: 0.72),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color:
+                                hasActiveFilter
+                                    ? AppTheme.electricCobalt.withValues(
+                                      alpha: 0.4,
+                                    )
+                                    : AppTheme.white,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.deepInk.withValues(alpha: 0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedFilterHorizontal,
+                              color:
+                                  hasActiveFilter
+                                      ? AppTheme.electricCobalt
+                                      : AppTheme.deepInk,
+                              size: 18,
+                              strokeWidth: 1.8,
+                            ),
+                            if (hasActiveFilter)
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                    color: AppTheme.electricCobalt,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
+                const SizedBox(height: 18),
 
-            // 2 Pil Kaca Arus Kas Operasional
-            Row(
-              children: showKekayaan
-                  ? [
-                      _FlowPill(
-                        dotColor: flowBalance >= 0
-                            ? AppTheme.emeraldPositive
-                            : AppTheme.redDanger,
-                        label: 'Arus Kas',
-                        value: hideAmount
-                            ? 'Rp •••'
-                            : compactFormat.format(flowBalance),
+                // Label & Nominal Hero + Tombol Visibility Responsif
+                Text(
+                  heroLabel,
+                  style: const TextStyle(
+                    color: AppTheme.slateText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          displayAmount,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppTheme.deepInk,
+                            fontSize: 38,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.1,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const Key('home_visibility_toggle'),
+                      onTap: () => settings.setHideAmount(!hideAmount),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppTheme.white),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.deepInk.withValues(alpha: 0.04),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: HugeIcon(
+                            icon:
+                                hideAmount
+                                    ? HugeIcons.strokeRoundedViewOffSlash
+                                    : HugeIcons.strokeRoundedView,
+                            color: AppTheme.slateText,
+                            size: 17,
+                            strokeWidth: 1.8,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 2 Pil Kaca Arus Kas Operasional
+                Row(
+                  children:
+                      showKekayaan
+                          ? [
+                            _FlowPill(
+                              dotColor:
+                                  flowBalance >= 0
+                                      ? AppTheme.emeraldPositive
+                                      : AppTheme.redDanger,
+                              label: 'Arus Kas Periode',
+                              value:
+                                  hideAmount
+                                      ? 'Rp •••'
+                                      : compactFormat.format(flowBalance),
+                            ),
+                            const SizedBox(width: 10),
+                            _FlowPill(
+                              dotColor: AppTheme.electricCobalt,
+                              label: 'Ditabung',
+                              value:
+                                  hideAmount
+                                      ? 'Rp •••'
+                                      : compactFormat.format(totalGoals),
+                            ),
+                          ]
+                          : [
+                            _FlowPill(
+                              dotColor: AppTheme.emeraldPositive,
+                              label: 'Masuk Periode',
+                              value:
+                                  hideAmount
+                                      ? 'Rp •••'
+                                      : '+${compactFormat.format(flowIncome)}',
+                            ),
+                            const SizedBox(width: 10),
+                            _FlowPill(
+                              dotColor: AppTheme.deepInk,
+                              label: 'Keluar Periode',
+                              value:
+                                  hideAmount
+                                      ? 'Rp •••'
+                                      : '-${compactFormat.format(flowExpenses)}',
+                            ),
+                          ],
+                ),
+
+                // 4 Glass Quick Action Squircles
+                if (onAddExpenseTap != null ||
+                    onScanTap != null ||
+                    onSavingsTap != null ||
+                    onRecurringTap != null) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _QuickActionSquircle(
+                        key: const Key('home_add_expense_action'),
+                        icon: HugeIcons.strokeRoundedAdd01,
+                        label: 'Catat',
+                        onTap: onAddExpenseTap,
                       ),
                       const SizedBox(width: 10),
-                      _FlowPill(
-                        dotColor: AppTheme.electricCobalt,
-                        label: 'Ditabung',
-                        value: hideAmount
-                            ? 'Rp •••'
-                            : compactFormat.format(totalGoals),
-                      ),
-                    ]
-                  : [
-                      _FlowPill(
-                        dotColor: AppTheme.emeraldPositive,
-                        label: 'Masuk',
-                        value: hideAmount
-                            ? 'Rp •••'
-                            : '+${compactFormat.format(flowIncome)}',
+                      _QuickActionSquircle(
+                        icon: HugeIcons.strokeRoundedScan,
+                        label: 'Scan',
+                        onTap: onScanTap,
                       ),
                       const SizedBox(width: 10),
-                      _FlowPill(
-                        dotColor: AppTheme.deepInk,
-                        label: 'Keluar',
-                        value: hideAmount
-                            ? 'Rp •••'
-                            : '-${compactFormat.format(flowExpenses)}',
+                      _QuickActionSquircle(
+                        icon: HugeIcons.strokeRoundedWallet01,
+                        label: 'Tabung',
+                        onTap: onSavingsTap,
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickActionSquircle(
+                        icon: HugeIcons.strokeRoundedRepeat,
+                        label: 'Rutin',
+                        onTap: onRecurringTap,
                       ),
                     ],
-            ),
-
-            // 4 Glass Quick Action Squircles
-            if (onAddExpenseTap != null ||
-                onScanTap != null ||
-                onSavingsTap != null ||
-                onRecurringTap != null) ...[
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  _QuickActionSquircle(
-                    key: const Key('home_add_expense_action'),
-                    icon: HugeIcons.strokeRoundedAdd01,
-                    label: 'Catat',
-                    onTap: onAddExpenseTap,
-                  ),
-                  const SizedBox(width: 10),
-                  _QuickActionSquircle(
-                    icon: HugeIcons.strokeRoundedScan,
-                    label: 'Scan',
-                    onTap: onScanTap,
-                  ),
-                  const SizedBox(width: 10),
-                  _QuickActionSquircle(
-                    icon: HugeIcons.strokeRoundedWallet01,
-                    label: 'Tabung',
-                    onTap: onSavingsTap,
-                  ),
-                  const SizedBox(width: 10),
-                  _QuickActionSquircle(
-                    icon: HugeIcons.strokeRoundedRepeat,
-                    label: 'Rutin',
-                    onTap: onRecurringTap,
                   ),
                 ],
-              ),
-            ],
-          ],
-        )
+              ],
+            )
             .animate()
             .fadeIn(duration: 360.ms, curve: Curves.easeOut)
             .slideY(
@@ -355,15 +373,16 @@ class _HeroModeItem extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? AppTheme.white : Colors.transparent,
             borderRadius: BorderRadius.circular(17),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppTheme.deepInk.withValues(alpha: 0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            boxShadow:
+                selected
+                    ? [
+                      BoxShadow(
+                        color: AppTheme.deepInk.withValues(alpha: 0.06),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                    : null,
           ),
           alignment: Alignment.center,
           child: Padding(

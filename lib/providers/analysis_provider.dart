@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../models/expense.dart';
+import '../services/cash_balance_service.dart';
 import '../utils/constants.dart';
-import '../utils/period_helper.dart';
 import 'expense_provider.dart';
 
 class AnalysisProvider with ChangeNotifier {
   final ExpenseProvider _expenseProvider;
 
   AnalysisProvider({required ExpenseProvider expenseProvider})
-      : _expenseProvider = expenseProvider {
+    : _expenseProvider = expenseProvider {
     expenseProvider.addListener(notifyListeners);
   }
 
@@ -29,9 +29,11 @@ class AnalysisProvider with ChangeNotifier {
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 
-  double get allTimeBalance {
-    return allTimeIncome - allTimeExpenses;
-  }
+  /// Satu sumber kebenaran kas: seluruh income dikurangi seluruh expense,
+  /// termasuk mutasi `Tabungan`.
+  double get availableCash => CashBalanceService.calculateAvailableCash(_all);
+
+  double get allTimeBalance => availableCash;
 
   double get totalNonSavingsExpenses {
     return _filtered
@@ -41,33 +43,30 @@ class AnalysisProvider with ChangeNotifier {
 
   // --- Period-based getters (custom pay cycle) ---
 
-  double getPeriodIncome(int payDay) {
-    return _all
-        .where((e) =>
-            e.type == 'income' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, payDay))
-        .fold(0.0, (sum, e) => sum + e.amount);
+  PeriodOperationalFlow getPeriodOperationalFlow(
+    int payDay, {
+    DateTime? referenceDate,
+  }) {
+    return CashBalanceService.calculatePeriodOperationalFlow(
+      _all,
+      payDay: payDay,
+      referenceDate: referenceDate ?? DateTime.now(),
+    );
   }
 
-  double getPeriodExpenses(int payDay) {
-    return _all
-        .where((e) =>
-            e.type == 'expense' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, payDay))
-        .fold(0.0, (sum, e) => sum + e.amount);
-  }
+  double getPeriodIncome(int payDay) => getPeriodOperationalFlow(payDay).income;
 
-  double getPeriodBalance(int payDay) => getPeriodIncome(payDay) - getPeriodExpenses(payDay);
+  double getPeriodExpenses(int payDay) =>
+      getPeriodOperationalFlow(payDay).expenses;
+
+  double getPeriodBalance(int payDay) => getPeriodOperationalFlow(payDay).net;
 
   Map<String, double> getRunningBalances() {
-    final sorted = List<Expense>.from(_all)
-      ..sort((a, b) {
-        final cmp = a.date.compareTo(b.date);
-        if (cmp != 0) return cmp;
-        return a.id.compareTo(b.id);
-      });
+    final sorted = List<Expense>.from(_all)..sort((a, b) {
+      final cmp = a.date.compareTo(b.date);
+      if (cmp != 0) return cmp;
+      return a.id.compareTo(b.id);
+    });
 
     double running = 0;
     final map = <String, double>{};
@@ -128,10 +127,12 @@ class AnalysisProvider with ChangeNotifier {
     final now = DateTime.now();
     final lastMonthDate = DateTime(now.year, now.month - 1, 1);
     return _all
-        .where((e) =>
-            e.type == 'income' &&
-            e.date.year == lastMonthDate.year &&
-            e.date.month == lastMonthDate.month)
+        .where(
+          (e) =>
+              e.type == 'income' &&
+              e.date.year == lastMonthDate.year &&
+              e.date.month == lastMonthDate.month,
+        )
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 
@@ -148,11 +149,13 @@ class AnalysisProvider with ChangeNotifier {
     final selectedMonth = _expenseProvider.selectedMonthFilter.index + 1;
     final prevDate = DateTime(now.year, selectedMonth - 1, 1);
     final total = _all
-        .where((e) =>
-            e.type == 'expense' &&
-            e.category != 'Tabungan' &&
-            e.date.year == prevDate.year &&
-            e.date.month == prevDate.month)
+        .where(
+          (e) =>
+              e.type == 'expense' &&
+              e.category != 'Tabungan' &&
+              e.date.year == prevDate.year &&
+              e.date.month == prevDate.month,
+        )
         .fold<double>(0.0, (sum, e) => sum + e.amount);
     return total > 0 ? total : null;
   }
@@ -249,13 +252,15 @@ class AnalysisProvider with ChangeNotifier {
   // --- Date/period helpers ---
 
   String get currentMonthYear {
-    final hasCustom = _expenseProvider.startDate != null && _expenseProvider.endDate != null;
+    final hasCustom =
+        _expenseProvider.startDate != null && _expenseProvider.endDate != null;
     if (hasCustom) return "Filter Custom";
     final now = DateTime.now();
     if (_expenseProvider.selectedMonthFilter == MonthFilter.all) {
       return 'Semua Bulan ${now.year}';
     }
-    final monthName = Constants.months[_expenseProvider.selectedMonthFilter.index];
+    final monthName =
+        Constants.months[_expenseProvider.selectedMonthFilter.index];
     return '$monthName ${now.year}';
   }
 
@@ -263,10 +268,12 @@ class AnalysisProvider with ChangeNotifier {
     final now = DateTime.now();
     final lastMonthDate = DateTime(now.year, now.month - 1, 1);
     return _all
-        .where((e) =>
-            e.type == 'expense' &&
-            e.date.year == lastMonthDate.year &&
-            e.date.month == lastMonthDate.month)
+        .where(
+          (e) =>
+              e.type == 'expense' &&
+              e.date.year == lastMonthDate.year &&
+              e.date.month == lastMonthDate.month,
+        )
         .fold(0.0, (sum, e) => sum + e.amount);
   }
 

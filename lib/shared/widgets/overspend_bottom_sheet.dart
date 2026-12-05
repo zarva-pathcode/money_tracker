@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/services/overspend_service.dart';
@@ -11,11 +13,20 @@ class OverspendBottomSheet extends StatefulWidget {
   final List<PlanItem> plans;
   final double totalPlansBalance;
 
+  /// Kas riil saat evaluasi; dipakai untuk proyeksi saldo akhir.
+  final double currentCash;
+
+  /// Nominal yang perlu dibayar. Nilai negatif berarti warisan test/lama dan
+  /// akan memakai [shortfall] sebagai fallback.
+  final double cashNeeded;
+
   const OverspendBottomSheet({
     super.key,
     required this.shortfall,
     required this.plans,
     required this.totalPlansBalance,
+    this.currentCash = 0,
+    this.cashNeeded = -1,
   });
 
   @override
@@ -42,9 +53,10 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
       final amount = _allocations[plan.id] ?? 0;
       _selected[plan.id] = amount > 0;
       _controllers[plan.id] = TextEditingController(
-        text: amount > 0
-            ? Formatters.formatNumberInput(amount.toStringAsFixed(0))
-            : '',
+        text:
+            amount > 0
+                ? Formatters.formatNumberInput(amount.toStringAsFixed(0))
+                : '',
       );
     }
   }
@@ -60,16 +72,19 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
     final rebalanced = OverspendService.calculateProportionalAllocation(
       plans: selectedPlans,
       shortfall: widget.shortfall,
-      totalPlansBalance:
-          selectedPlans.fold<double>(0, (sum, p) => sum + p.currentAmount),
+      totalPlansBalance: selectedPlans.fold<double>(
+        0,
+        (sum, p) => sum + p.currentAmount,
+      ),
     );
 
     for (final id in selectedIds) {
       _allocations[id] = rebalanced[id] ?? 0;
       final amount = _allocations[id]!;
-      _controllers[id]?.text = amount > 0
-          ? Formatters.formatNumberInput(amount.toStringAsFixed(0))
-          : '';
+      _controllers[id]?.text =
+          amount > 0
+              ? Formatters.formatNumberInput(amount.toStringAsFixed(0))
+              : '';
     }
   }
 
@@ -81,12 +96,14 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
         _controllers[id]?.text = '';
       } else {
         final plan = widget.plans.firstWhere((p) => p.id == id);
-        final autoAmount = plan.currentAmount > widget.shortfall
-            ? widget.shortfall
-            : plan.currentAmount;
+        final autoAmount =
+            plan.currentAmount > widget.shortfall
+                ? widget.shortfall
+                : plan.currentAmount;
         _allocations[id] = autoAmount;
-        _controllers[id]?.text =
-            Formatters.formatNumberInput(autoAmount.toStringAsFixed(0));
+        _controllers[id]?.text = Formatters.formatNumberInput(
+          autoAmount.toStringAsFixed(0),
+        );
         _rebalance();
       }
     });
@@ -98,9 +115,10 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
     final clamped = amount.clamp(0.0, plan.currentAmount);
     setState(() {
       _allocations[id] = clamped;
-      _controllers[id]?.text = clamped > 0
-          ? Formatters.formatNumberInput(clamped.toStringAsFixed(0))
-          : '';
+      _controllers[id]?.text =
+          clamped > 0
+              ? Formatters.formatNumberInput(clamped.toStringAsFixed(0))
+              : '';
       _selected[id] = clamped > 0;
     });
   }
@@ -121,16 +139,50 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
     final totalAllocated = _totalAllocated;
     final isInsufficientTotalSavings =
         widget.totalPlansBalance < widget.shortfall;
-    final targetAmount =
-        isInsufficientTotalSavings ? widget.totalPlansBalance : widget.shortfall;
-    final isMatch = isInsufficientTotalSavings
-        ? (totalAllocated > 0 &&
-            totalAllocated <= widget.totalPlansBalance + 0.01)
-        : (totalAllocated > 0 &&
-            (totalAllocated - widget.shortfall).abs() < 1);
-    final diff = targetAmount - totalAllocated;
+    final remainingDeficit = math.max(0.0, widget.shortfall - totalAllocated);
+    final isOverAllocated = totalAllocated > widget.shortfall + 0.01;
+    final isFullCoverage =
+        !isOverAllocated && (widget.shortfall - totalAllocated).abs() <= 0.01;
+    final isPartial =
+        !isFullCoverage &&
+        !isOverAllocated &&
+        totalAllocated > 0.01 &&
+        remainingDeficit > 0.01;
+    final isNoAllocation = totalAllocated <= 0.01;
+    final canConfirm =
+        !isOverAllocated && (isFullCoverage || isPartial || isNoAllocation);
     final statusColor =
-        isMatch ? AppTheme.emeraldPositive : AppTheme.redDanger;
+        isFullCoverage ? AppTheme.emeraldPositive : AppTheme.redDanger;
+    final effectiveCashNeeded =
+        widget.cashNeeded >= 0 ? widget.cashNeeded : widget.shortfall;
+    final projectedCash =
+        widget.currentCash - effectiveCashNeeded + totalAllocated;
+
+    final String actionLabel;
+    if (isOverAllocated) {
+      actionLabel = 'Alokasi Melebihi Kekurangan';
+    } else if (isFullCoverage) {
+      actionLabel = 'Tarik & Simpan Transaksi';
+    } else if (isPartial) {
+      actionLabel =
+          'Tarik & Tetap Minus ${Formatters.formatCurrency(remainingDeficit)}';
+    } else {
+      actionLabel = 'Catat Tanpa Tarik Tabungan';
+    }
+
+    final String allocationLabel;
+    if (isFullCoverage) {
+      allocationLabel =
+          'Alokasi pas ${Formatters.formatCurrency(totalAllocated)}';
+    } else if (isOverAllocated) {
+      allocationLabel =
+          'Alokasi ${Formatters.formatCurrency(totalAllocated)} (lebih ${Formatters.formatCurrency(totalAllocated - widget.shortfall)})';
+    } else if (isPartial) {
+      allocationLabel =
+          'Alokasi ${Formatters.formatCurrency(totalAllocated)} (kurang ${Formatters.formatCurrency(remainingDeficit)})';
+    } else {
+      allocationLabel = 'Belum ada tabungan dipilih';
+    }
 
     return AppGlassSheet(
       child: SingleChildScrollView(
@@ -187,7 +239,7 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
             const SizedBox(height: 4),
             Text(
               isInsufficientTotalSavings
-                  ? 'Total tabungan lebih kecil dari kekurangan; sisa membuat saldo periode negatif'
+                  ? 'Total tabungan lebih kecil dari kekurangan; sisa akan membuat kas minus'
                   : 'ambil dari tabungan untuk menutup selisih',
               style: const TextStyle(
                 fontSize: 12.5,
@@ -195,6 +247,18 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                 color: AppTheme.slateText,
               ),
             ),
+            if (widget.cashNeeded >= 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Kas tersedia ${Formatters.formatCurrency(widget.currentCash)}'
+                ' · proyeksi setelah tarik ${Formatters.formatCurrency(projectedCash)}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.slateText,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             AppGlassSheet.hairlineDivider(),
             if (widget.plans.isEmpty)
@@ -233,11 +297,7 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isMatch
-                        ? 'Alokasi pas ${Formatters.formatCurrency(totalAllocated)}'
-                        : (diff > 1
-                            ? 'Alokasi ${Formatters.formatCurrency(totalAllocated)} (kurang ${Formatters.formatCurrency(diff)})'
-                            : 'Alokasi ${Formatters.formatCurrency(totalAllocated)} (lebih ${Formatters.formatCurrency(diff.abs())})'),
+                    allocationLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -255,9 +315,16 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                onPressed: isMatch
-                    ? () => Navigator.pop(context, _allocations)
-                    : null,
+                onPressed:
+                    canConfirm
+                        ? () {
+                          final positiveAllocations = <String, double>{
+                            for (final entry in _allocations.entries)
+                              if (entry.value > 0.01) entry.key: entry.value,
+                          };
+                          Navigator.pop(context, positiveAllocations);
+                        }
+                        : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.electricCobalt,
                   foregroundColor: AppTheme.white,
@@ -265,9 +332,12 @@ class _OverspendBottomSheetState extends State<OverspendBottomSheet> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-                child: const Text(
-                  'Tarik & Simpan Transaksi',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                child: Text(
+                  actionLabel,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.white,
+                  ),
                 ),
               ),
             ),
@@ -321,9 +391,7 @@ class _GoalAllocationRow extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
-                      color: isSelected
-                          ? AppTheme.deepInk
-                          : AppTheme.mutedText,
+                      color: isSelected ? AppTheme.deepInk : AppTheme.mutedText,
                     ),
                   ),
                   const SizedBox(height: 2),
