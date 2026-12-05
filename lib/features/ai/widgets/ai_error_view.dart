@@ -142,7 +142,13 @@ class AiErrorView extends StatelessWidget {
   static String _titleFor(String code) {
     return switch (code) {
       'GATEWAY_TIMEOUT' => 'Asisten sedang padat',
+      'CLIENT_TIMEOUT' => 'Asisten sedang padat',
       'RATE_LIMITED' => 'Batas permintaan tercapai',
+      'NETWORK_ERROR' => 'Koneksi terputus',
+      'INVALID_RESPONSE' => 'Jawaban tidak valid',
+      'UNAUTHORIZED' => 'Akses asisten ditolak',
+      'CONFIG_ERROR' => 'Asisten belum aktif',
+      'DEVICE_ID_ERROR' => 'Perangkat belum siap',
       _ => 'Asisten belum bisa menjawab',
     };
   }

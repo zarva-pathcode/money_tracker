@@ -13,6 +13,8 @@ Aplikasi pencatatan keuangan pribadi berbasis Flutter. Data disimpan lokal
 - Laporan bulanan dan tahunan: grafik, kategori, minggu, dan ekspor PDF.
 - Home widget Android: saldo, arus periode, dan maksimal 10 transaksi terakhir.
 - Import/export CSV dan backup/restore JSON dengan validasi ketat.
+- Asisten Keuangan AI: tanya kondisi keuangan, insight card, dan aksi lanjutan
+  lewat gateway Cloudflare Worker.
 - Onboarding, tema Soft Glassmorphism, font Plus Jakarta Sans, dan dukungan text scaling.
 
 ## Arsitektur
@@ -22,7 +24,7 @@ lib/
 ├── models/       # Model Hive + file *.g.dart (hasil codegen)
 ├── providers/    # State ChangeNotifier, DI via constructor
 ├── services/     # Hive, kas, tabungan, notifikasi, OCR/STT, import/export
-├── features/     # UI feature-first: home, shell, transaction, plan, report, scan, settings
+├── features/     # UI feature-first: home, shell, transaction, plan, report, scan, settings, ai
 ├── shared/       # Widget lintas fitur
 ├── themes/       # AppTheme (token warna & tipografi)
 └── utils/        # Helper murni: periode, minggu, parser, validator, formatter
@@ -61,6 +63,22 @@ Build Android:
 ```bash
 flutter build apk --debug
 ```
+
+## AI Gateway
+
+Layar Asisten Keuangan memakai worker `money_tracker_ai_proxy`. Isi konfigurasi
+lewat `--dart-define` (jangan simpan token di source):
+
+```bash
+flutter run \
+  --dart-define=AI_GATEWAY_BASE_URL=https://<worker>.workers.dev \
+  --dart-define=AI_GATEWAY_APP_TOKEN=<APP_CLIENT_TOKEN>
+```
+
+`X-Device-Id` dibuat sekali sebagai UUID v4 dan disimpan di box settings Hive
+dengan key `ai_device_id`. Tanpa kedua define tersebut, layar Asisten menampilkan
+error konfigurasi yang ramah, bukan crash. `MockAiService` tetap tersedia untuk
+unit dan widget test.
 
 ## Catatan
 

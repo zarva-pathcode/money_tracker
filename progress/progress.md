@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Fase AI (Mock Layer) selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **393/393 lulus (0 failed)**. Riwayat: Batch 7 368 test; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan. Fase AI menambahkan layar Asisten Keuangan 4-state dengan mock lokal (belum terhubung gateway).
+- **Build Status:** ✅ Fase AI Gateway selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **408/408 lulus (0 failed)**. Riwayat: Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan. Fase AI: layar Asisten Keuangan 4-state + `GatewayAiService` HTTP asli (konfigurasi `--dart-define`, device ID persisten, `financialContext` lokal); `MockAiService` dipertahankan untuk test.
 
 ## In Progress
 
@@ -17,6 +17,48 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-05) — Fase AI Gateway (HTTP + financialContext)
+
+- **Konfigurasi**: tidak ada konfigurasi worker/HTTP di `lib/` sebelumnya (OCR masih MLKit lokal; `http` hanya dependency transitif). Dibuat satu sumber `lib/services/ai_gateway_config.dart` (`AI_GATEWAY_BASE_URL`, `AI_GATEWAY_APP_TOKEN`, timeout 30 dtk) — tanpa duplikasi karena belum ada yang bisa dipakai ulang.
+- **`lib/services/gateway_ai_service.dart`**: `POST {base}/v1/chat`, header `Content-Type`, `Accept`, `X-App-Token`, `X-Device-Id`; body `AiChatRequest.toJson()`; `AbortableRequest` + `cancel()` benar-benar menghentikan request; timeout 30 dtk. Mapping: 200 → `AiChatSuccess.fromJson` (reply kosong → `INVALID_RESPONSE`), 4xx/5xx → normalisasi `{error, message}` worker lalu `AiChatError.fromJson` (`retryable` diturunkan dari status bila tidak ada; `Retry-After` dibaca), Socket/ClientException → `NETWORK_ERROR`, timeout → `CLIENT_TIMEOUT`, config kosong → `CONFIG_ERROR`.
+- **`lib/services/device_identity_service.dart`**: UUID v4 sekali, disimpan di settings Hive key `ai_device_id`, dipakai ulang; ID <8/>128 karakter diganti.
+- **`lib/utils/ai_financial_context.dart`**: `periodStartDay`, `periodLabel`, `availableCash`, `periodIncome`, `periodExpense`, dan maks 5 `topCategories` (nama + nominal Rupiah); nilai NaN/negatif disaring; payload diuji jauh <100 KiB.
+- **`lib/providers/analysis_provider.dart`**: `activePeriodTransactions(payDay)` untuk periode aktif, tidak bergantung filter laporan.
+- **`lib/providers/ai_chat_provider.dart`**: `financialContextBuilder` dipanggil setiap `ask`; builder gagal → konteks kosong, request tetap dikirim.
+- **`lib/main.dart`**: `MockAiService` diganti `GatewayAiService` (mock tetap ada untuk test); wiring `DeviceIdentityService` + builder konteks dari `AnalysisProvider`/`SettingsProvider`.
+- **UI**: judul error untuk `NETWORK_ERROR`, `CLIENT_TIMEOUT`, `INVALID_RESPONSE`, `UNAUTHORIZED`, `CONFIG_ERROR`, `DEVICE_ID_ERROR`.
+- **Dokumentasi**: README bagian AI Gateway (`--dart-define` + device ID).
+- **Test baru (15)**: `test/services/gateway_ai_service_test.dart` (8), `test/services/device_identity_service_test.dart` (3), `test/utils/ai_financial_context_test.dart` (2), `test/providers/ai_chat_provider_test.dart` (+2); total suite **408/408 lulus**.
+- **Verifikasi**: `dart analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` 408/408 lulus; `dart format` file baru/berubah.
+- **Chaos Note — Fase AI Gateway**:
+  1. Skenario: Stop ditekan saat HTTP request masih berjalan.
+     Titik gagal: `lib/services/gateway_ai_service.dart` (`cancel`/`AbortableRequest`).
+     Perilaku lama: request tetap berjalan dan respons bisa menimpa state idle.
+     Perbaikan: abort trigger diselesaikan; `send` menangkap `RequestAbortedException` → `AiChatCancelled`; provider juga membuang hasil dengan token lama.
+     Bukti: `cancel menghentikan request yang sedang berjalan` (lulus).
+  2. Skenario: worker membalas 504/429 dengan format `{error, message}` tanpa `retryable`.
+     Titik gagal: `GatewayAiService._parseError`.
+     Perilaku lama: `AiChatError.fromJson` menganggap code `UNKNOWN_ERROR` dan `retryable: false` untuk semua error.
+     Perbaikan: `error` dinormalisasi menjadi `code`; `retryable` diturunkan dari status (504/5xx true, 429/4xx false); `Retry-After` dibaca.
+     Bukti: `HTTP 504 timeout menjadi GATEWAY_TIMEOUT retryable` dan `HTTP 429 rate limit menjadi retryable: false` (lulus).
+  3. Skenario: HTTP 200 tetapi `reply` kosong / body bukan JSON.
+     Titik gagal: `GatewayAiService._parseSuccess`.
+     Perilaku lama: UI bisa menampilkan kartu jawaban kosong.
+     Perbaikan: `reply.trim().isEmpty` atau parse gagal → `INVALID_RESPONSE` retryable.
+     Bukti: `HTTP 200 dengan reply kosong menjadi INVALID_RESPONSE` (lulus).
+  4. Skenario: builder `financialContext` melempar error saat mengirim pesan.
+     Titik gagal: `lib/providers/ai_chat_provider.dart` (`_buildFinancialContext`).
+     Perilaku lama: request tidak terkirim / provider crash.
+     Perbaikan: builder dibungkus try/catch; konteks kosong dipakai dan request tetap berjalan.
+     Bukti: `builder gagal tetap mengirim request dengan konteks kosong` (lulus).
+  5. Skenario: `X-Device-Id` belum ada / tersimpan terlalu pendek.
+     Titik gagal: `lib/services/device_identity_service.dart`.
+     Perilaku lama: worker menolak dengan 400 `INVALID_DEVICE_ID`.
+     Perbaikan: UUID v4 dibuat dan disimpan; ID valid dipakai ulang.
+     Bukti: 3 test `DeviceIdentityService` (lulus).
+- **Catatan worker**: schema sukses worker saat ini masih `{reply, draftTransaction}`; `insight_card` dan `suggested_actions` belum dikirim. Client sudah siap menampilkannya jika ada, dan mengabaikan `draftTransaction`.
+- **Next**: samakan schema sukses worker (`insight_card`, `suggested_actions`); pertimbangkan menyimpan token di secure storage/remote config bila distribusi production.
 
 ## Recently Completed (2026-12-05) — Fase AI (Slicing UI + Mock Layer)
 

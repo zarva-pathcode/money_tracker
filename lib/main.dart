@@ -14,9 +14,11 @@ import 'providers/budget_provider.dart';
 import 'features/shell/screens/main_screen.dart';
 import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
+import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
+import 'services/device_identity_service.dart';
+import 'services/gateway_ai_service.dart';
 import 'services/hive_service.dart';
-import 'services/mock_ai_service.dart';
 import 'services/savings_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
@@ -24,6 +26,7 @@ import 'providers/widget_provider.dart';
 import 'package:home_widget/home_widget.dart';
 import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
+import 'utils/ai_financial_context.dart';
 import 'utils/deep_link_router.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -201,7 +204,32 @@ class _MyAppState extends State<MyApp> {
               ),
         ),
         ChangeNotifierProvider(
-          create: (_) => AiChatProvider(aiService: MockAiService()),
+          create: (ctx) {
+            final identity = DeviceIdentityService(hiveService: hs);
+            return AiChatProvider(
+              aiService: GatewayAiService(
+                baseUrl: AiGatewayConfig.baseUrl,
+                appToken: AiGatewayConfig.appToken,
+                deviceIdProvider: identity.getOrCreate,
+                timeout: AiGatewayConfig.timeout,
+              ),
+              financialContextBuilder: () {
+                final analysis = ctx.read<AnalysisProvider>();
+                final settings = ctx.read<SettingsProvider>();
+                final payDay = settings.periodStartDay;
+                final flow = analysis.getPeriodOperationalFlow(payDay);
+                return buildAiFinancialContext(
+                  periodStartDay: payDay,
+                  availableCash: analysis.availableCash,
+                  periodIncome: flow.income,
+                  periodExpense: flow.expenses,
+                  categoryTotals: analysis.getCategoryTotals(
+                    transactions: analysis.activePeriodTransactions(payDay),
+                  ),
+                );
+              },
+            );
+          },
         ),
         ChangeNotifierProvider(
           create: (_) => WidgetProvider(hiveService: hs)..initialSync(),

@@ -6,15 +6,23 @@ import '../services/ai_service.dart';
 /// Empat state UI Asisten Keuangan.
 enum AiChatStatus { idle, loading, success, error }
 
+/// Sumber `financialContext` yang dipanggil setiap kali mengirim pesan.
+typedef AiFinancialContextBuilder = Map<String, dynamic> Function();
+
 /// Menyimpan state percakapan Asisten Keuangan.
 ///
 /// Provider hanya menjembatani UI dan [AiService]; tidak ada I/O atau
 /// perhitungan bisnis di sini. Request yang sudah dibatalkan tidak boleh
 /// menimpa state terbaru, sehingga setiap request memakai token urut.
 class AiChatProvider extends ChangeNotifier {
-  AiChatProvider({required AiService aiService}) : _aiService = aiService;
+  AiChatProvider({
+    required AiService aiService,
+    AiFinancialContextBuilder? financialContextBuilder,
+  }) : _aiService = aiService,
+       _financialContextBuilder = financialContextBuilder;
 
   final AiService _aiService;
+  final AiFinancialContextBuilder? _financialContextBuilder;
 
   AiChatStatus _status = AiChatStatus.idle;
   AiChatSuccess? _success;
@@ -45,7 +53,11 @@ class AiChatProvider extends ChangeNotifier {
 
     try {
       final response = await _aiService.send(
-        AiChatRequest(message: trimmed, history: _history),
+        AiChatRequest(
+          message: trimmed,
+          history: _history,
+          financialContext: _buildFinancialContext(),
+        ),
       );
 
       // Request lama, hasil yang dibatalkan, atau provider sudah dibuang:
@@ -111,6 +123,17 @@ class AiChatProvider extends ChangeNotifier {
     _success = null;
     _error = null;
     _notify();
+  }
+
+  Map<String, dynamic> _buildFinancialContext() {
+    final builder = _financialContextBuilder;
+    if (builder == null) return const <String, dynamic>{};
+    try {
+      return builder();
+    } catch (error) {
+      debugPrint('AiChatProvider: financialContext gagal: $error');
+      return const <String, dynamic>{};
+    }
   }
 
   List<AiChatMessage> _appendExchange(String prompt, String reply) {

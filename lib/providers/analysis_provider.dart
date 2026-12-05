@@ -84,6 +84,17 @@ class AnalysisProvider with ChangeNotifier {
         .toList();
   }
 
+  /// Transaksi dalam periode gajian aktif (bukan bulan laporan yang dipilih).
+  ///
+  /// Dipakai untuk menyusun konteks AI tanpa bergantung pada filter tampilan.
+  List<Expense> activePeriodTransactions(int payDay, {DateTime? now}) {
+    return _all
+        .where(
+          (expense) => PeriodHelper.isInPeriod(expense.date, payDay, now: now),
+        )
+        .toList(growable: false);
+  }
+
   /// Label rentang periode terpilih; eksplisit saat payDay > 1.
   String periodLabelForSelection(int payDay) {
     final selectedMonth = _expenseProvider.selectedMonthFilter;

@@ -142,5 +142,49 @@ void main() {
 
       expect(provider.history, hasLength(2));
     });
+
+    test('financialContext disusun ulang setiap kali mengirim pesan', () async {
+      final fake = FakeAiService();
+      var calls = 0;
+      final provider = AiChatProvider(
+        aiService: fake,
+        financialContextBuilder:
+            () => <String, dynamic>{'call': ++calls, 'availableCash': 1000},
+      );
+      addTearDown(provider.dispose);
+
+      final first = provider.ask('pertama');
+      fake.completeLast(_success);
+      await first;
+
+      final second = provider.ask('kedua');
+      fake.completeLast(_success);
+      await second;
+
+      expect(calls, 2);
+      expect(fake.requests[0].financialContext['call'], 1);
+      expect(fake.requests[1].financialContext['call'], 2);
+      expect(fake.requests[1].financialContext['availableCash'], 1000);
+    });
+
+    test(
+      'builder gagal tetap mengirim request dengan konteks kosong',
+      () async {
+        final fake = FakeAiService();
+        final provider = AiChatProvider(
+          aiService: fake,
+          financialContextBuilder: () => throw StateError('gagal'),
+        );
+        addTearDown(provider.dispose);
+
+        final future = provider.ask('halo');
+        expect(fake.requests.single.financialContext, isEmpty);
+
+        fake.completeLast(_success);
+        await future;
+
+        expect(provider.status, AiChatStatus.success);
+      },
+    );
   });
 }
