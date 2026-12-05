@@ -8,7 +8,7 @@
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
 - **Build Status:** ✅ Logging terpusat selesai. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **411/411 lulus (0 failed)**. Riwayat: Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **Blocker eksternal:** worker `/v1/chat` mengembalikan `502 UPSTREAM_ERROR` karena Gemini upstream 404 (model/endpoint), bukan bug aplikasi.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **AI Agent berjalan dengan aman setelah worker diperbaiki** (dikonfirmasi user, 2026-12-06).
 
 ## In Progress
 
@@ -39,6 +39,7 @@
      Perbaikan: seluruh penulisan log dibungkus try/catch.
      Bukti: `logger tidak melempar saat sink debugPrint gagal` (lulus).
 - **Next**: perbaiki worker `money_tracker_ai_proxy` — cek `GEMINI_MODEL` yang tersedia untuk `GEMINI_API_KEY` (404 dari Gemini), redeploy, lalu verifikasi lewat `wrangler tail` dan `/v1/chat`. Log aplikasi sekarang menunjukkan kode/pesan worker di debug console.
+- **Update (2026-12-06)**: worker sudah diperbaiki; AI Agent berjalan dengan aman (dikonfirmasi user). Jika worker sudah mengirim `insight_card`/`suggested_actions`, UI akan merendernya otomatis; jika belum, tinggal samakan schema sukses worker.
 
 ## Recently Completed (2026-12-05) — Fase AI Gateway (HTTP + financialContext)
 
