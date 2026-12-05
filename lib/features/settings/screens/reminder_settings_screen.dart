@@ -6,12 +6,19 @@ import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import '../widgets/notification_permission_banner.dart';
 
 class ReminderSettingsScreen extends StatelessWidget {
   const ReminderSettingsScreen({super.key});
 
-  void _showReminderSheet(BuildContext context, SettingsProvider provider, {ReminderSetting? existingRem}) {
-    final labelController = TextEditingController(text: existingRem?.label ?? '');
+  void _showReminderSheet(
+    BuildContext context,
+    SettingsProvider provider, {
+    ReminderSetting? existingRem,
+  }) {
+    final labelController = TextEditingController(
+      text: existingRem?.label ?? '',
+    );
     TimeOfDay selectedTime = existingRem?.time ?? TimeOfDay.now();
     const primary = AppTheme.electricCobalt;
 
@@ -49,8 +56,14 @@ class ReminderSettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    existingRem == null ? 'Tambah Pengingat Baru' : 'Edit Pengingat',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                    existingRem == null
+                        ? 'Tambah Pengingat Baru'
+                        : 'Edit Pengingat',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -63,13 +76,19 @@ class ReminderSettingsScreen extends StatelessWidget {
                   TextField(
                     controller: labelController,
                     autofocus: existingRem == null,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'Nama Pengingat',
                       hintText: 'Misal: Catat pengeluaran malam',
                       filled: true,
                       fillColor: Colors.grey[50],
-                      prefixIcon: Icon(Icons.label_outline_rounded, color: Colors.grey[400]),
+                      prefixIcon: Icon(
+                        Icons.label_outline_rounded,
+                        color: Colors.grey[400],
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(color: Colors.grey.shade200),
@@ -82,7 +101,10 @@ class ReminderSettingsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(color: primary, width: 1.4),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -103,7 +125,10 @@ class ReminderSettingsScreen extends StatelessWidget {
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.grey[50],
                           borderRadius: BorderRadius.circular(16),
@@ -118,23 +143,41 @@ class ReminderSettingsScreen extends StatelessWidget {
                                 color: primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(Icons.access_time_rounded, color: primary, size: 22),
+                              child: Icon(
+                                Icons.access_time_rounded,
+                                color: primary,
+                                size: 22,
+                              ),
                             ),
                             const SizedBox(width: 14),
                             const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Waktu Pengingat',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
+                                  Text(
+                                    'Waktu Pengingat',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
                                   SizedBox(height: 2),
-                                  Text('Tap untuk memilih jam',
-                                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                  Text(
+                                    'Tap untuk memilih jam',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: primary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
@@ -149,7 +192,11 @@ class ReminderSettingsScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: Colors.grey[300]),
+                            FaIcon(
+                              FontAwesomeIcons.chevronRight,
+                              size: 12,
+                              color: Colors.grey[300],
+                            ),
                           ],
                         ),
                       ),
@@ -171,7 +218,11 @@ class ReminderSettingsScreen extends StatelessWidget {
                         final text = labelController.text.trim();
                         if (text.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Label pengingat tidak boleh kosong')),
+                            const SnackBar(
+                              content: Text(
+                                'Label pengingat tidak boleh kosong',
+                              ),
+                            ),
                           );
                           return;
                         }
@@ -179,12 +230,21 @@ class ReminderSettingsScreen extends StatelessWidget {
                         if (existingRem == null) {
                           provider.addReminder(text, selectedTime);
                         } else {
-                          provider.updateReminder(existingRem.id, existingRem.isActive, selectedTime, newLabel: text);
+                          provider.updateReminder(
+                            existingRem.id,
+                            existingRem.isActive,
+                            selectedTime,
+                            newLabel: text,
+                          );
                         }
                       },
                       child: const Text(
                         'Simpan Pengingat',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -197,69 +257,108 @@ class ReminderSettingsScreen extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, SettingsProvider provider, ReminderSetting rem) {
+  void _confirmDelete(
+    BuildContext context,
+    SettingsProvider provider,
+    ReminderSetting rem,
+  ) {
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 28),
-              ),
-              const SizedBox(height: 16),
-              const Text('Hapus Pengingat?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-              const SizedBox(height: 8),
-              Text('Apakah kamu yakin ingin menghapus pengingat "${rem.label}"? Notifikasi terkait akan dimatikan.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600], height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
+      builder:
+          (ctx) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            backgroundColor: Colors.white,
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: BorderSide(color: Colors.grey.shade300),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Batal', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: Colors.red,
+                      size: 28,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        provider.deleteReminder(rem.id);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Hapus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Hapus Pengingat?',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Apakah kamu yakin ingin menghapus pengingat "${rem.label}"? Notifikasi terkait akan dimatikan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey[600],
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: BorderSide(color: Colors.grey.shade300),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'Batal',
+                            style: TextStyle(
+                              color: Colors.black87,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            provider.deleteReminder(rem.id);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'Hapus',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 
@@ -277,65 +376,85 @@ class ReminderSettingsScreen extends StatelessWidget {
               backgroundColor: Colors.transparent,
               elevation: 0,
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.deepInk, size: 22),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppTheme.deepInk,
+                  size: 22,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
               title: const Text(
                 'Pengingat Harian',
-                style: TextStyle(color: AppTheme.deepInk, fontWeight: FontWeight.w800, fontSize: 20),
+                style: TextStyle(
+                  color: AppTheme.deepInk,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20,
+                ),
               ),
             ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  NotificationPermissionBanner(
+                    settingsProvider: settingsProvider,
+                  ),
                   // Info banner — modern glass
                   Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.cobaltTint,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: primary.withValues(alpha: 0.16)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.white,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.lightbulb_outline_rounded, color: primary, size: 18),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Jangan sampai lupa mencatat',
-                                style: TextStyle(
-                                  color: AppTheme.deepInk,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Aktifkan pengingat harian agar kamu konsisten mencatat transaksi dan keuangan tetap terkontrol.',
-                                style: TextStyle(
-                                  color: AppTheme.slateText,
-                                  fontSize: 12,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cobaltTint,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: primary.withValues(alpha: 0.16),
                           ),
                         ),
-                      ],
-                    ),
-                  ).animate().fadeIn(duration: 400.ms, curve: Curves.easeOut).slideY(begin: 0.06, end: 0, duration: 400.ms),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.lightbulb_outline_rounded,
+                                color: primary,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Jangan sampai lupa mencatat',
+                                    style: TextStyle(
+                                      color: AppTheme.deepInk,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Aktifkan pengingat harian agar kamu konsisten mencatat transaksi dan keuangan tetap terkontrol.',
+                                    style: TextStyle(
+                                      color: AppTheme.slateText,
+                                      fontSize: 12,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      .animate()
+                      .fadeIn(duration: 400.ms, curve: Curves.easeOut)
+                      .slideY(begin: 0.06, end: 0, duration: 400.ms),
 
                   const SizedBox(height: 20),
 
@@ -357,10 +476,13 @@ class ReminderSettingsScreen extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         side: const BorderSide(color: primary),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
                         backgroundColor: AppTheme.white,
                       ),
-                      onPressed: () => _showReminderSheet(context, settingsProvider),
+                      onPressed:
+                          () => _showReminderSheet(context, settingsProvider),
                       icon: const Icon(Icons.add_rounded, color: primary),
                       label: const Text(
                         'Tambah Pengingat',
@@ -376,16 +498,26 @@ class ReminderSettingsScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   // Tip footer
                   GlassCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     borderRadius: 14,
                     child: const Row(
                       children: [
-                        FaIcon(FontAwesomeIcons.circleInfo, size: 12, color: AppTheme.mutedText),
+                        FaIcon(
+                          FontAwesomeIcons.circleInfo,
+                          size: 12,
+                          color: AppTheme.mutedText,
+                        ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Tap pengingat untuk mengedit • Geser switch untuk mengaktifkan',
-                            style: TextStyle(fontSize: 11, color: AppTheme.slateText),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.slateText,
+                            ),
                           ),
                         ),
                       ],
@@ -400,7 +532,11 @@ class ReminderSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, Color primary, SettingsProvider provider) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    Color primary,
+    SettingsProvider provider,
+  ) {
     return GlassCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       borderRadius: 24,
@@ -413,27 +549,56 @@ class ReminderSettingsScreen extends StatelessWidget {
               color: AppTheme.scaffoldBg,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.alarm_off_rounded, color: AppTheme.mutedText, size: 32),
+            child: const Icon(
+              Icons.alarm_off_rounded,
+              color: AppTheme.mutedText,
+              size: 32,
+            ),
           ),
           const SizedBox(height: 16),
-          const Text('Belum ada pengingat',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.deepInk)),
+          const Text(
+            'Belum ada pengingat',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.deepInk,
+            ),
+          ),
           const SizedBox(height: 6),
-          const Text('Buat pengingat harian agar tidak lupa\nmencatat transaksi pentingmu.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppTheme.slateText, height: 1.5)),
+          const Text(
+            'Buat pengingat harian agar tidak lupa\nmencatat transaksi pentingmu.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.slateText,
+              height: 1.5,
+            ),
+          ),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => _showReminderSheet(context, provider),
-              icon: const Icon(Icons.add_rounded, size: 18, color: AppTheme.white),
-              label: const Text('Buat Pengingat Pertama',
-                  style: TextStyle(color: AppTheme.white, fontWeight: FontWeight.w700, fontSize: 14)),
+              icon: const Icon(
+                Icons.add_rounded,
+                size: 18,
+                color: AppTheme.white,
+              ),
+              label: const Text(
+                'Buat Pengingat Pertama',
+                style: TextStyle(
+                  color: AppTheme.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
               ),
             ),
           ),
@@ -443,13 +608,24 @@ class ReminderSettingsScreen extends StatelessWidget {
   }
 
   Widget _buildReminderList(BuildContext context, SettingsProvider provider) {
-    final tiles = provider.reminders.map((rem) => _buildReminderTile(context, provider, rem)).toList();
+    final tiles =
+        provider.reminders
+            .map((rem) => _buildReminderTile(context, provider, rem))
+            .toList();
     // Intersperse dividers
     final List<Widget> children = [];
     for (int i = 0; i < tiles.length; i++) {
       children.add(tiles[i]);
       if (i != tiles.length - 1) {
-        children.add(Divider(height: 1, thickness: 1, color: AppTheme.deepInk.withValues(alpha: 0.05), indent: 68, endIndent: 16));
+        children.add(
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: AppTheme.deepInk.withValues(alpha: 0.05),
+            indent: 68,
+            endIndent: 16,
+          ),
+        );
       }
     }
     return GlassCard(
@@ -459,7 +635,11 @@ class ReminderSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildReminderTile(BuildContext context, SettingsProvider provider, ReminderSetting rem) {
+  Widget _buildReminderTile(
+    BuildContext context,
+    SettingsProvider provider,
+    ReminderSetting rem,
+  ) {
     return _ReminderTileItem(
       rem: rem,
       provider: provider,
@@ -491,21 +671,35 @@ class _ReminderTileItem extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        contentPadding: const EdgeInsets.only(left: 16, right: 8, top: 6, bottom: 6),
+        contentPadding: const EdgeInsets.only(
+          left: 16,
+          right: 8,
+          top: 6,
+          bottom: 6,
+        ),
         leading: Container(
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: (isActive ? primary : Colors.grey.shade400).withValues(alpha: 0.12),
+            color: (isActive ? primary : Colors.grey.shade400).withValues(
+              alpha: 0.12,
+            ),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(Icons.alarm_rounded, color: isActive ? primary : Colors.grey[500], size: 22),
+          child: Icon(
+            Icons.alarm_rounded,
+            color: isActive ? primary : Colors.grey[500],
+            size: 22,
+          ),
         ),
-        title: Text(rem.label,
-            style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: isActive ? Colors.black87 : Colors.grey[600])),
+        title: Text(
+          rem.label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: isActive ? Colors.black87 : Colors.grey[600],
+          ),
+        ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(
@@ -513,7 +707,10 @@ class _ReminderTileItem extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isActive ? primary.withValues(alpha: 0.1) : Colors.grey[100],
+                  color:
+                      isActive
+                          ? primary.withValues(alpha: 0.1)
+                          : Colors.grey[100],
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -535,8 +732,14 @@ class _ReminderTileItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Text(isActive ? 'Aktif' : 'Nonaktif',
-                  style: TextStyle(fontSize: 11, color: Colors.grey[500], fontWeight: FontWeight.w600)),
+              Text(
+                isActive ? 'Aktif' : 'Nonaktif',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey[500],
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
@@ -545,12 +748,17 @@ class _ReminderTileItem extends StatelessWidget {
           children: [
             Switch.adaptive(
               value: isActive,
-              onChanged: (val) => provider.updateReminder(rem.id, val, rem.time),
+              onChanged:
+                  (val) => provider.updateReminder(rem.id, val, rem.time),
               activeThumbColor: primary,
               activeTrackColor: primary.withValues(alpha: 0.35),
             ),
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.redAccent,
+                size: 20,
+              ),
               onPressed: onDelete,
               tooltip: 'Hapus Pengingat',
               visualDensity: VisualDensity.compact,

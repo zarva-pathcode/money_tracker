@@ -74,50 +74,54 @@ class PlanScreenState extends State<PlanScreen>
       listen: false,
     );
     final messenger = ScaffoldMessenger.of(context);
-    final message = plan.currentAmount > 0
-        ? 'Yakin ingin menghapus target "${plan.title}"? Saldo terkumpul sebesar ${Formatters.formatRupiah(plan.currentAmount)} akan dikembalikan ke saldo dompet.'
-        : 'Yakin ingin menghapus target "${plan.title}"?';
+    final message =
+        plan.currentAmount > 0
+            ? 'Yakin ingin menghapus target "${plan.title}"? Saldo terkumpul sebesar ${Formatters.formatRupiah(plan.currentAmount)} akan dikembalikan ke saldo dompet.'
+            : 'Yakin ingin menghapus target "${plan.title}"?';
 
     showDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Hapus Target?'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(dialogCtx);
-              try {
-                await planProvider.deletePlan(
-                  plan.id,
-                  returnFundsToWallet: true,
-                  expenseProvider: expenseProvider,
-                );
-              } catch (_) {
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Gagal menghapus target tabungan. Silakan coba lagi.',
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text(
-              'Hapus',
-              style: TextStyle(
-                color: AppTheme.redDanger,
-                fontWeight: FontWeight.bold,
-              ),
+      builder:
+          (dialogCtx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
+            title: const Text('Hapus Target?'),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(dialogCtx);
+                  try {
+                    await planProvider.deletePlan(
+                      plan.id,
+                      returnFundsToWallet: true,
+                      expenseProvider: expenseProvider,
+                    );
+                  } catch (_) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Gagal menghapus target tabungan. Silakan coba lagi.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: const Text(
+                  'Hapus',
+                  style: TextStyle(
+                    color: AppTheme.redDanger,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -127,58 +131,62 @@ class PlanScreenState extends State<PlanScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.trackNeutral,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: ListTile(
-                leading: const FaIcon(FontAwesomeIcons.penToSquare, size: 18),
-                title: const Text('Edit Target Impian'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AddPlanScreen(planToEdit: plan),
+      builder:
+          (context) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.trackNeutral,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    leading: const FaIcon(
+                      FontAwesomeIcons.penToSquare,
+                      size: 18,
                     ),
-                  );
-                },
-              ),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: ListTile(
-                leading: const FaIcon(
-                  FontAwesomeIcons.trashCan,
-                  size: 18,
-                  color: AppTheme.redDanger,
+                    title: const Text('Edit Target Impian'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AddPlanScreen(planToEdit: plan),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-                title: const Text(
-                  'Hapus Target',
-                  style: TextStyle(color: AppTheme.redDanger),
+                Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    leading: const FaIcon(
+                      FontAwesomeIcons.trashCan,
+                      size: 18,
+                      color: AppTheme.redDanger,
+                    ),
+                    title: const Text(
+                      'Hapus Target',
+                      style: TextStyle(color: AppTheme.redDanger),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _confirmDeletePlan(context, plan);
+                    },
+                  ),
                 ),
-                onTap: () {
-                  Navigator.pop(context);
-                  _confirmDeletePlan(context, plan);
-                },
-              ),
+                const SizedBox(height: 16),
+              ],
             ),
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -197,24 +205,24 @@ class PlanScreenState extends State<PlanScreen>
                 pinned: true,
                 floating: true,
                 automaticallyImplyLeading: false,
-                title: const Text(
+                title: Text(
                   'Rencana',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: AppTheme.deepInk,
                     fontWeight: FontWeight.w800,
-                    fontSize: 22,
                   ),
                 ),
                 actions: [
                   Padding(
                     padding: const EdgeInsets.only(right: 18),
                     child: Tooltip(
-                      message: _tabController.index == 0
-                          ? 'Buat Anggaran'
-                          : 'Buat Target',
+                      message:
+                          _tabController.index == 0
+                              ? 'Buat Anggaran'
+                              : 'Buat Target',
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.85),
+                          color: AppTheme.white.withValues(alpha: 0.85),
                           shape: BoxShape.circle,
                           border: Border.all(color: AppTheme.white),
                           boxShadow: [
@@ -267,10 +275,10 @@ class PlanScreenState extends State<PlanScreen>
                     margin: const EdgeInsets.fromLTRB(20, 4, 20, 14),
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.60),
+                      color: AppTheme.white.withValues(alpha: 0.60),
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: AppTheme.white.withValues(alpha: 0.9),
                       ),
                     ),
                     child: TabBar(
@@ -290,10 +298,8 @@ class PlanScreenState extends State<PlanScreen>
                       ),
                       labelColor: AppTheme.deepInk,
                       unselectedLabelColor: AppTheme.slateText,
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
+                      labelStyle: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                       tabs: const [
                         Tab(text: 'Anggaran'),
                         Tab(text: 'Target Impian'),
@@ -306,10 +312,7 @@ class PlanScreenState extends State<PlanScreen>
           },
           body: TabBarView(
             controller: _tabController,
-            children: [
-              const BudgetTab(),
-              _buildGoalsTab(context),
-            ],
+            children: [const BudgetTab(), _buildGoalsTab(context)],
           ),
         ),
       ),
@@ -341,18 +344,19 @@ class PlanScreenState extends State<PlanScreen>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text(
+                  Text(
                     'Belum ada target tabungan',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: AppTheme.deepInk,
-                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Mulai rencanakan masa depanmu sekarang.',
-                    style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppTheme.mutedText),
                   ),
                   const SizedBox(height: 22),
                   ElevatedButton.icon(
@@ -424,8 +428,7 @@ class PlanScreenState extends State<PlanScreen>
                             child: Text(
                               'Total Dana Tersimpan',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.65),
-                                fontSize: 12,
+                                color: AppTheme.white.withValues(alpha: 0.65),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -441,10 +444,9 @@ class PlanScreenState extends State<PlanScreen>
                             ),
                             child: Text(
                               '${plans.length} Target',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.white,
                                 fontWeight: FontWeight.w800,
-                                fontSize: 10,
                                 fontFeatures: AppTheme.tabularFigures,
                               ),
                             ),
@@ -459,9 +461,8 @@ class PlanScreenState extends State<PlanScreen>
                           currencyFormat.format(totalCollected),
                           maxLines: 1,
                           softWrap: false,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.white,
-                            fontSize: 30,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.6,
                             fontFeatures: AppTheme.tabularFigures,
@@ -472,44 +473,48 @@ class PlanScreenState extends State<PlanScreen>
                       SegmentedSplitBar(
                         segments: segments,
                         height: 12,
-                        emptyColor: Colors.white.withValues(alpha: 0.16),
+                        emptyColor: AppTheme.white.withValues(alpha: 0.16),
                       ),
                       if (totalCollected > 0) ...[
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 14,
                           runSpacing: 6,
-                          children: plans.take(3).toList().asMap().entries.map((
-                            entry,
-                          ) {
-                            final idx = entry.key;
-                            final p = entry.value;
-                            final pct = ((p.currentAmount / totalCollected) * 100)
-                                .round();
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: segColors[idx % segColors.length],
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  '${p.title} $pct%',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: AppTheme.tabularFigures,
-                                  ),
-                                ),
-                              ],
-                            );
-                          }).toList(),
+                          children:
+                              plans.take(3).toList().asMap().entries.map((
+                                entry,
+                              ) {
+                                final idx = entry.key;
+                                final p = entry.value;
+                                final pct =
+                                    ((p.currentAmount / totalCollected) * 100)
+                                        .round();
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            segColors[idx % segColors.length],
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      '${p.title} $pct%',
+                                      style: TextStyle(
+                                        color: AppTheme.white.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: AppTheme.tabularFigures,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }).toList(),
                         ),
                       ],
                     ],
@@ -524,15 +529,14 @@ class PlanScreenState extends State<PlanScreen>
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final plan = plans[index];
-                  final ringColor =
-                      segColors[index % segColors.length];
+                  final ringColor = segColors[index % segColors.length];
                   return _buildGoalCard(
-                    context,
-                    plan,
-                    ringColor,
-                    currencyFormat,
-                    compactFormat,
-                  )
+                        context,
+                        plan,
+                        ringColor,
+                        currencyFormat,
+                        compactFormat,
+                      )
                       .animate(delay: (index * 45).ms)
                       .fadeIn(duration: 320.ms)
                       .slideY(begin: 0.08, end: 0, duration: 320.ms);
@@ -554,8 +558,10 @@ class PlanScreenState extends State<PlanScreen>
     NumberFormat compactFormat,
   ) {
     final isCompleted = plan.progressPercentage >= 1.0;
-    final shortage =
-        (plan.targetAmount - plan.currentAmount).clamp(0.0, double.infinity);
+    final shortage = (plan.targetAmount - plan.currentAmount).clamp(
+      0.0,
+      double.infinity,
+    );
     final pct = (plan.progressPercentage * 100).clamp(0, 100).round();
 
     return GlassCard(
@@ -578,8 +584,7 @@ class PlanScreenState extends State<PlanScreen>
                   children: [
                     Text(
                       plan.title,
-                      style: const TextStyle(
-                        fontSize: 16,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: AppTheme.deepInk,
                       ),
@@ -594,8 +599,7 @@ class PlanScreenState extends State<PlanScreen>
                         '${currencyFormat.format(plan.currentAmount)} / ${currencyFormat.format(plan.targetAmount)}',
                         maxLines: 1,
                         softWrap: false,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: AppTheme.slateText,
                           fontWeight: FontWeight.w600,
                           fontFeatures: AppTheme.tabularFigures,
@@ -609,9 +613,10 @@ class PlanScreenState extends State<PlanScreen>
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: isCompleted
-                            ? AppTheme.emeraldTint
-                            : AppTheme.cobaltTint,
+                        color:
+                            isCompleted
+                                ? AppTheme.emeraldTint
+                                : AppTheme.cobaltTint,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -619,11 +624,11 @@ class PlanScreenState extends State<PlanScreen>
                             ? 'Target Tercapai'
                             : 'Kurang ${compactFormat.format(shortage)}',
                         style: TextStyle(
-                          fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: isCompleted
-                              ? AppTheme.emeraldPositive
-                              : AppTheme.electricCobalt,
+                          color:
+                              isCompleted
+                                  ? AppTheme.emeraldPositive
+                                  : AppTheme.electricCobalt,
                           fontFeatures: AppTheme.tabularFigures,
                         ),
                       ),
@@ -657,10 +662,9 @@ class PlanScreenState extends State<PlanScreen>
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       '+ Setor',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -672,13 +676,15 @@ class PlanScreenState extends State<PlanScreen>
                 child: SizedBox(
                   height: 40,
                   child: OutlinedButton(
-                    onPressed: plan.currentAmount > 0
-                        ? () => _showWithdrawDialog(context, plan)
-                        : null,
+                    onPressed:
+                        plan.currentAmount > 0
+                            ? () => _showWithdrawDialog(context, plan)
+                            : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.slateText,
-                      disabledForegroundColor:
-                          AppTheme.mutedText.withValues(alpha: 0.5),
+                      disabledForegroundColor: AppTheme.mutedText.withValues(
+                        alpha: 0.5,
+                      ),
                       backgroundColor: AppTheme.scaffoldBg,
                       side: const BorderSide(color: AppTheme.trackNeutral),
                       padding: EdgeInsets.zero,
@@ -686,10 +692,9 @@ class PlanScreenState extends State<PlanScreen>
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       '− Tarik',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),

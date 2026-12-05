@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -58,14 +59,47 @@ class ReminderSetting {
 class SettingsProvider with ChangeNotifier {
   final HiveService _hiveService;
   final VoidCallback? onPeriodStartDayChanged;
+  final Future<bool> Function() _notificationPermissionCheck;
+
+  bool _hasNotificationPermission = true;
+  String? _notificationWarningReason;
 
   late List<ReminderSetting> reminders;
+
+  bool get hasNotificationPermission => _hasNotificationPermission;
+  String? get notificationWarningReason => _notificationWarningReason;
+  bool get hasActiveNotification =>
+      budgetAlertsEnabled || reminders.any((reminder) => reminder.isActive);
 
   SettingsProvider({
     required HiveService hiveService,
     this.onPeriodStartDayChanged,
-  }) : _hiveService = hiveService {
+    Future<bool> Function()? notificationPermissionCheck,
+  }) : _hiveService = hiveService,
+       _notificationPermissionCheck =
+           notificationPermissionCheck ?? NotificationService.hasPermission {
     _loadSettings();
+    unawaited(refreshNotificationPermission());
+  }
+
+  Future<void> refreshNotificationPermission() async {
+    bool granted;
+    try {
+      granted = await _notificationPermissionCheck();
+    } catch (_) {
+      granted = false;
+    }
+    _hasNotificationPermission = granted;
+    _notificationWarningReason =
+        granted ? null : 'Izin notifikasi belum diberikan';
+    notifyListeners();
+  }
+
+  void _setNotificationStatus(bool granted, {String? warning}) {
+    _hasNotificationPermission = granted;
+    _notificationWarningReason =
+        granted ? warning : 'Izin notifikasi belum diberikan';
+    notifyListeners();
   }
 
   void _loadSettings() {
@@ -172,11 +206,16 @@ class SettingsProvider with ChangeNotifier {
 
   Future<void> setBudgetAlertsEnabled(bool value) async {
     await _hiveService.setSetting('budget_alerts_enabled', value);
-    notifyListeners();
+    if (value) {
+      await refreshNotificationPermission();
+    } else {
+      notifyListeners();
+    }
   }
 
   // --- Period Start Day ---
-  int get periodStartDay => _hiveService.getSetting('period_start_day', 1);
+  int get periodStartDay =>
+      _hiveService.getIntSetting('period_start_day', defaultValue: 1);
 
   Future<void> setPeriodStartDay(int day) async {
     await _hiveService.setSetting('period_start_day', day.clamp(1, 31));
@@ -203,6 +242,7 @@ class SettingsProvider with ChangeNotifier {
     await _saveReminders();
 
     final hasPerm = await NotificationService.requestAndCheckPermission();
+    _setNotificationStatus(hasPerm);
     if (!hasPerm) {
       _showSnackBar(
         'Izin notifikasi belum diberikan. Pengingat dibuat tanpa notifikasi aktif.',
@@ -226,8 +266,10 @@ class SettingsProvider with ChangeNotifier {
     );
 
     if (!result.isSuccess) {
+      _setNotificationStatus(true, warning: result.message);
       _showSnackBar(result.message);
     } else {
+      _setNotificationStatus(true);
       final h = time.hour.toString().padLeft(2, '0');
       final m = time.minute.toString().padLeft(2, '0');
       _showSnackBar(
@@ -271,6 +313,7 @@ class SettingsProvider with ChangeNotifier {
     // Update notification
     if (isActive) {
       final hasPerm = await NotificationService.requestAndCheckPermission();
+      _setNotificationStatus(hasPerm);
       if (!hasPerm) {
         _showSnackBar(
           'Izin notifikasi belum diberikan. Buka Pengaturan > Notifikasi > Money Tracker untuk mengaktifkan.',
@@ -294,8 +337,10 @@ class SettingsProvider with ChangeNotifier {
       );
 
       if (!result.isSuccess) {
+        _setNotificationStatus(true, warning: result.message);
         _showSnackBar(result.message);
       } else {
+        _setNotificationStatus(true);
         final label = reminders[index].label;
         final h = newTime.hour.toString().padLeft(2, '0');
         final m = newTime.minute.toString().padLeft(2, '0');
@@ -323,6 +368,7 @@ class SettingsProvider with ChangeNotifier {
 
   Future<void> rescheduleAll() async {
     final hasPerm = await NotificationService.hasPermission();
+    _setNotificationStatus(hasPerm);
     if (!hasPerm) return;
 
     // Batalkan semua reminder notifikasi (ID 100-199) saja

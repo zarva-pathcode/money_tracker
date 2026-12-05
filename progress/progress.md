@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Batch 3 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **292/292 lulus (0 failed)**. Sebelumnya: Batch 2 279 test; Batch 1 249 test; migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
-- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time, Batch 2 mengunci atomisitas transaksi + ledger tabungan, Batch 3 mengunci double-submit dan serialisasi mutasi uang.
+- **Build Status:** ✅ Batch 7 selesai. `flutter analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **368/368 lulus (0 failed)**. Riwayat: Batch 6 359 test; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — audit Batch 1–7 ditutup. Kas riil all-time, atomisitas tabungan, single-flight, parser OCR/STT, anggaran/notifikasi, periode laporan, dan hardening startup/lifecycle sudah diterapkan.
 
 ## In Progress
 
@@ -17,6 +17,54 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-05) — Batch 7 (Penutup)
+
+- **Batch 7 — Hardening Startup, Lifecycle, Aksesibilitas, dan Dokumentasi**:
+  - `lib/main.dart`: `bootstrapApp()` memisahkan init kritis (Hive) vs non-kritis (notifikasi, kamus, locale, orientasi); kegagalan kritis merender `StartupErrorApp` dengan tombol “Coba Lagi”. Listener `HomeWidget.widgetClicked` disimpan dan dibatalkan saat `dispose`. `TextScaler.noScaling` diganti clamp `1.0..2.0`.
+  - `lib/features/shell/screens/startup_error_app.dart` [NEW]: layar error startup ramah tanpa stack trace.
+  - `lib/services/hive_service.dart`: guard `Hive.isAdapterRegistered`; `getIntSetting()` toleran `int`/`double`/`String`/NaN.
+  - `lib/providers/{analysis,budget}_provider.dart`: `removeListener` saat dispose.
+  - `lib/features/shell/screens/main_screen.dart`: callback global `onWidgetVoiceTrigger` dinull-kan saat dispose.
+  - Dead code: getter `balance` dan `PlanProvider.addFundToPlan`/`withdrawFromPlan` dihapus; `category_detail_budget_card.dart` yatim dihapus.
+  - `notification_service.dart`: `resolveOffsetLocation()` memetakan offset menit termasuk `+5:30`, `+9:30`, `+5:45`, `-3:30`.
+  - `settings_provider.dart`: status izin runtime + warning; toggle tetap ON walau izin ditolak (sesuai AGENTS.md). Banner `notification_permission_banner.dart` + aksi buka pengaturan di Settings/Reminder.
+  - `add_plan_screen.dart` + `plan_amount_validator.dart`: tolak saldo awal > target dengan pesan Indonesia.
+  - Migrasi hardcode UI di `monthly_report_detail_screen.dart`, `add_expense_screen.dart`, `plan_screen.dart` ke `AppTheme`/`TextTheme`.
+  - Test baru 9: getIntSetting, offset, validator, startup error, lifecycle, status izin, TextScaler 2.0 HomeHero/AddPlan.
+  - **Verifikasi**: `flutter analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **368/368 lulus**; `AndroidManifest.xml` tetap tanpa `MANAGE_EXTERNAL_STORAGE`, `<queries>` STT ada.
+  - **Chaos Note — Batch 7**:
+    1. Skenario: `HiveService.init()` gagal (box korup/data tidak terbaca).
+       Titik gagal: `lib/main.dart` bootstrap.
+       Perilaku lama: exception sebelum `runApp` -> layar blank/putih.
+       Perbaikan: `StartupErrorApp` + tombol Coba Lagi; error mentah hanya `debugPrint`.
+       Bukti: `StartupErrorApp menampilkan pesan ramah dan tombol Coba Lagi` (lulus).
+    2. Skenario: setting legacy `period_start_day` tersimpan sebagai `25.0` atau `"25"`.
+       Titik gagal: `HiveService.getIntSetting()`.
+       Perilaku lama: cast `int` melempar `TypeError`.
+       Perbaikan: normalisasi tipe + fallback aman.
+       Bukti: `HiveService.getIntSetting toleran tipe` (lulus).
+    3. Skenario: izin notifikasi ditolak saat toggle diaktifkan.
+       Titik gagal: `SettingsProvider`.
+       Perilaku lama: toggle tersimpan tetapi UI tidak jujur.
+       Perbaikan: persistence tetap ON + `notificationWarningReason` + banner.
+       Bukti: `toggle tetap ON walau izin ditolak dan warning aktif` (lulus).
+    4. Skenario: `AnalysisProvider`/`BudgetProvider` di-dispose lalu `ExpenseProvider` notify.
+       Titik gagal: listener lifecycle.
+       Perilaku lama: listener yatim memanggil provider mati.
+       Perbaikan: `removeListener` eksplisit.
+       Bukti: `dispose AnalysisProvider dan BudgetProvider melepas listener` (lulus).
+    5. Skenario: pengguna memakai text scale 2.0 pada layar sempit.
+       Titik gagal: `HomeHeroCard`, `AddPlanScreen`.
+       Perilaku lama: `TextScaler.noScaling` memblokir aksesibilitas.
+       Perbaikan: clamp 1.0–2.0 + layout FittedBox/Wrap/scroll.
+       Bukti: `HomeHeroCard/AddPlanScreen tidak overflow pada TextScaler 2.0` (lulus).
+
+## Riwayat Batch 4–6 (ringkas)
+
+- **Batch 6 (359 test)**: periode gajian di Statistik, `WeekBucketHelper` 5 bucket, yearly net saving per tahun terpilih, widget sync saat `period_start_day` berubah, validasi tanggal impor + pembulatan Rupiah.
+- **Batch 5 (341 test)**: konversi budget simetris, anti-duplikasi kategori, evaluasi alert O(N+B) berbasis `dataVersion`, namespace ID notifikasi.
+- **Batch 4 (313 test)**: parsing nominal OCR/STT, filter tahun struk, error mapping OCR, whitelist deep link, audit manifest.
 
 ## Recently Completed (2026-12-05) — Batch 3
 

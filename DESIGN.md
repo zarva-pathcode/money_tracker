@@ -10,7 +10,7 @@ Gaya desain ini menggabungkan estetika minimalis khas finansial modern (*neobank
 
 * **Luminous & Airy (Terang & Lega):** Tidak menggunakan latar belakang putih polos yang kaku, melainkan *pastel mesh gradient* yang halus agar antarmuka terasa hidup, tenang, dan premium.
 * **Tactile Frosted Glass:** Elemen permukaan (kartu, tombol sekunder, *numpad*) menggunakan lapisan putih transparan (*glassmorphism*) dengan *blur* halus sehingga warna gradasi latar belakang tetap merembes secara elegan.
-* **High-Contrast Charcoal Anchors:** Untuk menjaga keterbacaan dan hierarki aksi di atas permukaan pastel yang lembut, elemen aksi utama (*Primary CTA*, tombol aktif, *badge* kurs) menggunakan warna *Deep Charcoal* (`#222325`) yang solid dan tegas.
+* **High-Contrast Charcoal Anchors:** Untuk menjaga keterbacaan dan hierarki aksi di atas permukaan pastel yang lembut, elemen aksi utama (*Primary CTA*, tombol aktif, *badge* kurs) menggunakan warna *Deep Ink* (`#141824`) yang solid dan tegas.
 * **Squircle & Pill Geometry:** Hampir seluruh sudut komponen menggunakan *border-radius* yang sangat membulat (*squircle* `20px–24px` untuk kartu dan *full pill* `9999px` untuk tombol utama/filter) guna menciptakan kesan ramah dan sentuhan modern.
 
 ---
@@ -22,11 +22,11 @@ Latar belakang layar dibangun menggunakan komposisi beberapa titik warna pastel 
 
 | Token | Hex | Peran Visual |
 | :--- | :--- | :--- |
-| `--bg-canvas-base` | `#F4F5F8` | Warna dasar kanvas (*fallback*) |
-| `--bg-mesh-blue` | `#DDE8F8` | Pendaran biru es (*top-right* & *bottom-right*) |
-| `--bg-mesh-lilac` | `#EAE2F3` | Pendaran ungu pastel (*top-left* & *center-left*) |
-| `--bg-mesh-mint` | `#E4F0E9` | Pendaran hijau *mint* lembut (*upper-center*) |
-| `--bg-mesh-blush` | `#F5E9E6` | Pendaran krem/merah muda hangat (*mid-right*) |
+| `--bg-canvas-base` | `#F6F7FA` | Warna dasar kanvas (*fallback*) |
+| `--bg-mesh-blue` | `#E1EAFF` | Pendaran biru es (*top-right* & *bottom-right*) |
+| `--bg-mesh-lilac` | `#ECEAF7` | Pendaran ungu pastel (*top-left* & *center-left*) |
+| `--bg-mesh-mint` | `#D1FAE5` | Pendaran hijau *mint* lembut (*upper-center*) |
+| `--bg-mesh-blush` | `#FEE2E2` | Pendaran krem/merah muda hangat (*mid-right*) |
 
 ### 2.2. Surface & Glass Tokens
 Hierarki kedalaman dibedakan berdasarkan tingkat opasitas warna putih, bukan dengan bayangan gelap yang berat.
@@ -36,8 +36,8 @@ Hierarki kedalaman dibedakan berdasarkan tingkat opasitas warna putih, bukan den
 | `--surface-solid-active` | `#FFFFFF` (Opacity 95–100%) | Elemen terpilih (contoh: *pill* akun USD aktif, wadah ikon transaksi) |
 | `--surface-glass-medium` | `rgba(255, 255, 255, 0.58)` | Kartu transaksi, kartu konversi, tombol aksi sekunder, *numpad keys* |
 | `--surface-glass-subtle` | `rgba(255, 255, 255, 0.42)` | *Pill* mata uang non-aktif, tombol ikon *header*, wadah pasif |
-| `--surface-dark-anchor` | `#222325` | Tombol utama (`Continue`, `Add`), tombol *swap*, *badge* kurs, *tab* aktif |
-| `--surface-dark-pressed` | `#161719` | *Pressed/hover state* untuk elemen gelap |
+| `--surface-dark-anchor` | `#141824` | Tombol utama (`Continue`, `Add`), tombol *swap*, *badge* kurs, *tab* aktif |
+| `--surface-dark-pressed` | `#0E111A` | *Pressed/hover state* untuk elemen gelap |
 
 ### 2.3. Border & Divider Tokens
 | Token | Nilai Warna | Kegunaan |
@@ -48,11 +48,11 @@ Hierarki kedalaman dibedakan berdasarkan tingkat opasitas warna putih, bukan den
 ### 2.4. Typography & Semantic Colors
 | Token | Hex | Kegunaan |
 | :--- | :--- | :--- |
-| `--text-primary` | `#1A1B1E` | Judul layar, nominal saldo utama, angka input, label utama |
-| `--text-secondary` | `#6E727A` | Sub-judul (`Balance`, `No commission`), waktu transaksi (`16:35 PM`) |
+| `--text-primary` | `#141824` | Judul layar, nominal saldo utama, angka input, label utama |
+| `--text-secondary` | `#586074` | Sub-judul (`Balance`, `No commission`), waktu transaksi (`16:35 PM`) |
 | `--text-inverse` | `#FFFFFF` | Teks dan ikon di atas `--surface-dark-anchor` |
-| `--semantic-positive` | `#16A34A` | Transaksi masuk / penambahan saldo (`+ ¥1014.902`, `+ $100.00`) |
-| `--semantic-negative` | `#D9383A` | Transaksi keluar / pengurangan saldo (`– $140.00`, `– ¥253.62`) |
+| `--semantic-positive` | `#10B981` | Transaksi masuk / penambahan saldo (`+ ¥1014.902`, `+ $100.00`) |
+| `--semantic-negative` | `#EF4444` | Transaksi keluar / pengurangan saldo (`– $140.00`, `– ¥253.62`) |
 
 ---
 
@@ -61,7 +61,7 @@ Hierarki kedalaman dibedakan berdasarkan tingkat opasitas warna putih, bukan den
 ### 3.1. Font Family
 Gunakan jenis huruf *Geometric/Neo-Grotesque Sans-Serif* yang bersih dengan keterbacaan angka tinggi:
 * **Primary (iOS/Native):** `SF Pro Display` / `SF Pro Text`
-* **Cross-Platform / Web:** `Inter`, `Plus Jakarta Sans`, atau `DM Sans`
+* **Cross-Platform / Web:** `Plus Jakarta Sans` (aktual di `AppTheme.lightTheme`)
 
 > **Aturan Wajib Finansial:** Aktifkan fitur OpenType `font-variant-numeric: tabular-nums;` pada semua tampilan saldo, nominal transaksi, kurs, dan *numpad* agar lebar setiap digit seragam dan angka tidak bergeser saat berubah secara dinamis.
 
@@ -183,29 +183,29 @@ Berikut adalah potongan kode CSS Variables dan kelas utilitas yang siap disalin 
 ```css
 :root {
   /* Canvas & Mesh Colors */
-  --bg-canvas-base: #F4F5F8;
-  --bg-mesh-blue: #DDE8F8;
-  --bg-mesh-lilac: #EAE2F3;
-  --bg-mesh-mint: #E4F0E9;
-  --bg-mesh-blush: #F5E9E6;
+  --bg-canvas-base: #F6F7FA;
+  --bg-mesh-blue: #E1EAFF;
+  --bg-mesh-lilac: #ECEAF7;
+  --bg-mesh-mint: #D1FAE5;
+  --bg-mesh-blush: #FEE2E2;
 
   /* Surfaces */
   --surface-solid-active: #FFFFFF;
   --surface-glass-medium: rgba(255, 255, 255, 0.58);
   --surface-glass-subtle: rgba(255, 255, 255, 0.42);
-  --surface-dark-anchor: #222325;
-  --surface-dark-pressed: #161719;
+  --surface-dark-anchor: #141824;
+  --surface-dark-pressed: #0E111A;
 
   /* Borders */
   --border-glass: rgba(255, 255, 255, 0.72);
   --border-outline-subtle: rgba(26, 27, 30, 0.14);
 
   /* Text & Semantics */
-  --text-primary: #1A1B1E;
-  --text-secondary: #6E727A;
+  --text-primary: #141824;
+  --text-secondary: #586074;
   --text-inverse: #FFFFFF;
-  --semantic-positive: #16A34A;
-  --semantic-negative: #D9383A;
+  --semantic-positive: #10B981;
+  --semantic-negative: #EF4444;
 
   /* Radii */
   --radius-md: 16px;
@@ -214,7 +214,7 @@ Berikut adalah potongan kode CSS Variables dan kelas utilitas yang siap disalin 
   --radius-full: 9999px;
 
   /* Typography */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* Latar Belakang Pastel Mesh Gradient */
@@ -254,7 +254,7 @@ Berikut adalah potongan kode CSS Variables dan kelas utilitas yang siap disalin 
 
 ### ✅ Do's (Lakukan)
 * **Jaga saturasi latar tetap rendah:** Pastikan warna *mesh gradient* selalu berada di rentang pastel terang agar teks gelap tetap memenuhi rasio kontras aksesibilitas (WCAG AA/AAA).
-* **Batasi warna aksen gelap (`#222325`):** Gunakan hanya untuk 1 aksi terpenting per area (misal: hanya tombol `Add` di baris aksi cepat, dan hanya tombol `Continue` di layar konversi) agar fokus pengguna langsung terarah.
+* **Batasi warna aksen gelap (`#141824`):** Gunakan hanya untuk 1 aksi terpenting per area (misal: hanya tombol `Add` di baris aksi cepat, dan hanya tombol `Continue` di layar konversi) agar fokus pengguna langsung terarah.
 * **Gunakan `tabular-nums` secara konsisten:** Terutama pada daftar transaksi dan layar kalkulator/konversi.
 
 ### ❌ Don'ts (Hindari)

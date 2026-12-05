@@ -17,10 +17,15 @@ class HiveService {
         await path_provider.getApplicationDocumentsDirectory();
     Hive.init(appDocumentDirectory.path);
 
-    Hive.registerAdapter(ExpenseAdapter());
-    Hive.registerAdapter(PlanItemAdapter());
-    Hive.registerAdapter(BudgetItemAdapter());
-
+    if (!Hive.isAdapterRegistered(ExpenseAdapter().typeId)) {
+      Hive.registerAdapter(ExpenseAdapter());
+    }
+    if (!Hive.isAdapterRegistered(PlanItemAdapter().typeId)) {
+      Hive.registerAdapter(PlanItemAdapter());
+    }
+    if (!Hive.isAdapterRegistered(BudgetItemAdapter().typeId)) {
+      Hive.registerAdapter(BudgetItemAdapter());
+    }
     await Hive.openBox<Expense>(expenseBoxName);
     await Hive.openBox(settingsBoxName);
     await Hive.openBox<PlanItem>(planBoxName);
@@ -46,6 +51,29 @@ class HiveService {
   T getSetting<T>(String key, T defaultValue) {
     final box = Hive.box(settingsBoxName);
     return box.get(key, defaultValue: defaultValue);
+  }
+
+  /// Membaca setting integer secara toleran terhadap data legacy.
+  ///
+  /// Nilai bisa tersimpan sebagai [int], [double] (mis. 25.0), atau [String]
+  /// numerik ("25"). Nilai tidak valid dikembalikan sebagai [defaultValue]
+  /// tanpa pernah melempar [TypeError].
+  int getIntSetting(String key, {required int defaultValue}) {
+    final dynamic raw = getSetting<dynamic>(key, defaultValue);
+    if (raw is int) return raw;
+    if (raw is double) {
+      return raw.isFinite ? raw.round() : defaultValue;
+    }
+    if (raw is num) {
+      return raw.isFinite ? raw.round() : defaultValue;
+    }
+    if (raw is String) {
+      final direct = int.tryParse(raw.trim());
+      if (direct != null) return direct;
+      final parsed = double.tryParse(raw.trim().replaceAll(',', '.'));
+      if (parsed != null && parsed.isFinite) return parsed.round();
+    }
+    return defaultValue;
   }
 
   Future<void> setSetting<T>(String key, T value) async {
@@ -239,6 +267,7 @@ class HiveService {
   Future<void> clearAllSubscriptions() async {
     await Hive.box(subscriptionsBoxName).clear();
   }
+
   /// Hook untuk chaos test: implementasi asli no-op.
   void resetFailureInjection() {}
 }

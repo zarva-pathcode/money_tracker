@@ -66,10 +66,6 @@ class ExpenseProvider with ChangeNotifier {
         .fold(0, (sum, expense) => sum + expense.amount);
   }
 
-  double get balance {
-    return totalIncome - totalExpenses;
-  }
-
   ExpenseProvider({
     required HiveService hiveService,
     SavingsService? savingsService,
@@ -146,7 +142,9 @@ class ExpenseProvider with ChangeNotifier {
   }
 
   void _syncRecentWidget() {
-    final payDay = _hiveService.getSetting('period_start_day', 1).clamp(1, 31);
+    final payDay = _hiveService
+        .getIntSetting('period_start_day', defaultValue: 1)
+        .clamp(1, 31);
     final payload = RecentWidgetProvider.buildPayload(
       _expenses,
       payDay: payDay,

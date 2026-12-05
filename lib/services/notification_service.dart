@@ -164,19 +164,59 @@ class NotificationService {
     }
   }
 
-  /// Last resort: gunakan offset hours dari DateTime.now()
+  /// Mapping offset menit ke IANA untuk zona tanpa representasi Etc/GMT.
+  static const Map<int, String> _offsetMinutesToIana = {
+    0: 'UTC',
+    420: 'Asia/Jakarta', // UTC+7
+    480: 'Asia/Makassar', // UTC+8
+    540: 'Asia/Jayapura', // UTC+9
+    330: 'Asia/Kolkata', // UTC+5:30
+    570: 'Australia/Adelaide', // UTC+9:30
+    345: 'Asia/Kathmandu', // UTC+5:45
+    270: 'Asia/Kabul', // UTC+4:30
+    210: 'Asia/Tehran', // UTC+3:30
+    390: 'Asia/Yangon', // UTC+6:30
+    630: 'Australia/Lord_Howe', // UTC+10:30
+    765: 'Pacific/Chatham', // UTC+12:45
+    -210: 'America/St_Johns', // UTC-3:30
+    -570: 'Pacific/Marquesas', // UTC-9:30
+  };
+
+  /// Mengembalikan nama IANA yang aman untuk offset waktu perangkat.
+  ///
+  /// Offset non-bulat (mis. +5:30) tidak boleh dibulatkan ke jam penuh.
+  /// Zona tanpa pemetaan eksplisit dan bukan jam penuh jatuh ke `UTC`.
+  static String resolveOffsetLocation(Duration offset) {
+    final totalMinutes = offset.inMinutes;
+    final mapped = _offsetMinutesToIana[totalMinutes];
+    if (mapped != null) return mapped;
+
+    if (totalMinutes % 60 == 0) {
+      final hours = totalMinutes ~/ 60;
+      // IANA Etc/GMT memakai tanda terbalik: Etc/GMT-7 = UTC+7.
+      final etcName = 'Etc/GMT${hours >= 0 ? '-' : '+'}${hours.abs()}';
+      if (_isValidIANATimezone(etcName)) return etcName;
+    }
+    return 'UTC';
+  }
+
+  /// Last resort: gunakan offset dari DateTime.now()
   static bool _fallbackToOffset() {
     try {
       final offset = DateTime.now().timeZoneOffset;
-      final hours = offset.inHours;
-      // IANA Etc/GMT uses INVERTED sign: Etc/GMT-7 = UTC+7
-      final locationName = 'Etc/GMT${hours >= 0 ? '-' : '+'}${hours.abs()}';
+      final locationName = resolveOffsetLocation(offset);
 
       if (_isValidIANATimezone(locationName)) {
         tz.setLocalLocation(tz.getLocation(locationName));
-        debugPrint(
-          '[NOTIF] ✅ Fallback (offset) → $locationName (UTC${hours >= 0 ? '+' : ''}$hours)',
-        );
+        final sign = offset.inMinutes >= 0 ? '+' : '-';
+        final absMinutes = offset.inMinutes.abs();
+        final hours = absMinutes ~/ 60;
+        final minutes = absMinutes % 60;
+        final label =
+            minutes == 0
+                ? 'UTC$sign$hours'
+                : 'UTC$sign$hours:${minutes.toString().padLeft(2, '0')}';
+        debugPrint('[NOTIF] ✅ Fallback (offset) → $locationName ($label)');
         return true;
       }
       debugPrint('[NOTIF] ⚠️ Offset fallback "$locationName" not valid');

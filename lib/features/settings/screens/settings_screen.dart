@@ -17,6 +17,7 @@ import 'package:money_tracker/services/export_service.dart';
 import 'package:money_tracker/services/import_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import '../widgets/export_import_sheet.dart';
+import '../widgets/notification_permission_banner.dart';
 import '../widgets/pdf_range_dialog.dart';
 import '../widgets/period_start_picker_sheet.dart';
 import '../widgets/settings_dialogs.dart';
@@ -33,12 +34,16 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _launchPrivacyPolicy(BuildContext context) async {
     try {
       final Uri url = Uri.parse(_privacyPolicyUrl);
-      final launched =
-          await launchUrl(url, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Tidak dapat membuka halaman kebijakan privasi saat ini.'),
+            content: Text(
+              'Tidak dapat membuka halaman kebijakan privasi saat ini.',
+            ),
           ),
         );
       }
@@ -46,7 +51,9 @@ class SettingsScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Tidak dapat membuka halaman kebijakan privasi saat ini.'),
+            content: Text(
+              'Tidak dapat membuka halaman kebijakan privasi saat ini.',
+            ),
           ),
         );
       }
@@ -85,79 +92,102 @@ class SettingsScreen extends StatelessWidget {
           const SettingsHeroCard()
               .animate()
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
+              .slideY(
+                begin: 0.1,
+                end: 0,
+                duration: 400.ms,
+                curve: Curves.easeOutQuad,
+              ),
 
           const SizedBox(height: 24),
+
+          NotificationPermissionBanner(settingsProvider: settingsProvider),
 
           // 1. Preferensi
           const SettingsSectionHeader(title: 'Preferensi')
               .animate()
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
-          SettingsSection(children: [
-            SettingsTile(
-              icon: FontAwesomeIcons.calendarDay,
-              iconColor: AppTheme.electricCobalt,
-              title: 'Periode Gajian',
-              trailingText: 'Tgl ${settingsProvider.periodStartDay}',
-              onTap: () => showPeriodStartPickerSheet(context),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.bell,
-              iconColor: AppTheme.deepInk,
-              title: 'Pengingat Harian',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ReminderSettingsScreen(),
-                  ),
-                );
-              },
-            ),
-            const SettingsDivider(),
-            SettingsToggleTile(
-              icon: FontAwesomeIcons.triangleExclamation,
-              iconColor: AppTheme.amberWarning,
-              title: 'Peringatan Anggaran',
-              subtitle: settingsProvider.budgetAlertsEnabled ? 'Aktif' : 'Nonaktif',
-              value: settingsProvider.budgetAlertsEnabled,
-              onChanged: (val) => settingsProvider.setBudgetAlertsEnabled(val),
-            ),
-            const SettingsDivider(),
-            SettingsToggleTile(
-              icon: settingsProvider.hideAmount ? FontAwesomeIcons.eyeSlash : FontAwesomeIcons.eye,
-              iconColor: AppTheme.deepInk,
-              title: 'Sembunyikan Saldo',
-              subtitle:
-                  settingsProvider.hideAmount ? 'Privasi aktif' : 'Saldo terlihat',
-              value: settingsProvider.hideAmount,
-              onChanged: (val) => settingsProvider.setHideAmount(val),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.repeat,
-              iconColor: AppTheme.emeraldPositive,
-              title: 'Langganan Rutin',
-              trailingText: '$activeSubs aktif',
-              trailingColor: AppTheme.emeraldPositive,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
-                );
-              },
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.shapes,
-              iconColor: AppTheme.deepInk,
-              title: 'Widget Android',
-              trailingText: 'Recent',
-              onTap: () => showWidgetSettingsSheet(context),
-            ),
-          ]),
+              .slideY(
+                begin: 0.1,
+                end: 0,
+                duration: 400.ms,
+                curve: Curves.easeOutQuad,
+              ),
+          SettingsSection(
+            children: [
+              SettingsTile(
+                icon: FontAwesomeIcons.calendarDay,
+                iconColor: AppTheme.electricCobalt,
+                title: 'Periode Gajian',
+                trailingText: 'Tgl ${settingsProvider.periodStartDay}',
+                onTap: () => showPeriodStartPickerSheet(context),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.bell,
+                iconColor: AppTheme.deepInk,
+                title: 'Pengingat Harian',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ReminderSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SettingsDivider(),
+              SettingsToggleTile(
+                icon: FontAwesomeIcons.triangleExclamation,
+                iconColor: AppTheme.amberWarning,
+                title: 'Peringatan Anggaran',
+                subtitle:
+                    settingsProvider.budgetAlertsEnabled ? 'Aktif' : 'Nonaktif',
+                value: settingsProvider.budgetAlertsEnabled,
+                onChanged:
+                    (val) => settingsProvider.setBudgetAlertsEnabled(val),
+              ),
+              const SettingsDivider(),
+              SettingsToggleTile(
+                icon:
+                    settingsProvider.hideAmount
+                        ? FontAwesomeIcons.eyeSlash
+                        : FontAwesomeIcons.eye,
+                iconColor: AppTheme.deepInk,
+                title: 'Sembunyikan Saldo',
+                subtitle:
+                    settingsProvider.hideAmount
+                        ? 'Privasi aktif'
+                        : 'Saldo terlihat',
+                value: settingsProvider.hideAmount,
+                onChanged: (val) => settingsProvider.setHideAmount(val),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.repeat,
+                iconColor: AppTheme.emeraldPositive,
+                title: 'Langganan Rutin',
+                trailingText: '$activeSubs aktif',
+                trailingColor: AppTheme.emeraldPositive,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SubscriptionScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.shapes,
+                iconColor: AppTheme.deepInk,
+                title: 'Widget Android',
+                trailingText: 'Recent',
+                onTap: () => showWidgetSettingsSheet(context),
+              ),
+            ],
+          ),
 
           const SizedBox(height: 24),
 
@@ -165,116 +195,163 @@ class SettingsScreen extends StatelessWidget {
           const SettingsSectionHeader(title: 'Data & Laporan')
               .animate(delay: 120.ms)
               .fadeIn(duration: 400.ms, curve: Curves.easeOut)
-              .slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
-          SettingsSection(children: [
-            SettingsTile(
-              icon: FontAwesomeIcons.fileExport,
-              iconColor: AppTheme.emeraldPositive,
-              title: 'Ekspor Data (JSON·CSV)',
-              onTap: () => showExportOptionsSheet(
-                context: context,
-                onExportJson: () => _exportToJson(context, expenseProvider, planProvider, budgetProvider),
-                onExportCsv: () => _exportToCsv(context, expenseProvider),
-                onExportPdf: () => _exportToPdf(
-                    context, expenseProvider, planProvider, analysisProvider, settingsProvider),
+              .slideY(
+                begin: 0.1,
+                end: 0,
+                duration: 400.ms,
+                curve: Curves.easeOutQuad,
               ),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.fileImport,
-              iconColor: AppTheme.electricCobalt,
-              title: 'Impor Data (JSON·CSV)',
-              onTap: () => showImportOptionsSheet(
-                context: context,
-                onImportJson: () => _importFromJson(context, expenseProvider, planProvider, budgetProvider),
-                onImportCsv: () => _importFromCsv(context, expenseProvider),
+          SettingsSection(
+            children: [
+              SettingsTile(
+                icon: FontAwesomeIcons.fileExport,
+                iconColor: AppTheme.emeraldPositive,
+                title: 'Ekspor Data (JSON·CSV)',
+                onTap:
+                    () => showExportOptionsSheet(
+                      context: context,
+                      onExportJson:
+                          () => _exportToJson(
+                            context,
+                            expenseProvider,
+                            planProvider,
+                            budgetProvider,
+                          ),
+                      onExportCsv: () => _exportToCsv(context, expenseProvider),
+                      onExportPdf:
+                          () => _exportToPdf(
+                            context,
+                            expenseProvider,
+                            planProvider,
+                            analysisProvider,
+                            settingsProvider,
+                          ),
+                    ),
               ),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.filePdf,
-              iconColor: AppTheme.deepInk,
-              title: 'Laporan PDF',
-              onTap: () => _exportToPdf(
-                context,
-                expenseProvider,
-                planProvider,
-                analysisProvider,
-                settingsProvider,
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.fileImport,
+                iconColor: AppTheme.electricCobalt,
+                title: 'Impor Data (JSON·CSV)',
+                onTap:
+                    () => showImportOptionsSheet(
+                      context: context,
+                      onImportJson:
+                          () => _importFromJson(
+                            context,
+                            expenseProvider,
+                            planProvider,
+                            budgetProvider,
+                          ),
+                      onImportCsv:
+                          () => _importFromCsv(context, expenseProvider),
+                    ),
               ),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.shieldHalved,
-              iconColor: AppTheme.slateText,
-              title: 'Kebijakan Privasi',
-              onTap: () => _launchPrivacyPolicy(context),
-            ),
-            const SettingsDivider(),
-            SettingsTile(
-              icon: FontAwesomeIcons.trashCan,
-              iconColor: AppTheme.redDanger,
-              title: 'Hapus Semua Data',
-              textColor: AppTheme.redDanger,
-              onTap: () => _clearAllData(
-                context,
-                expenseProvider,
-                planProvider,
-                budgetProvider,
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.filePdf,
+                iconColor: AppTheme.deepInk,
+                title: 'Laporan PDF',
+                onTap:
+                    () => _exportToPdf(
+                      context,
+                      expenseProvider,
+                      planProvider,
+                      analysisProvider,
+                      settingsProvider,
+                    ),
               ),
-            ),
-          ]),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.shieldHalved,
+                iconColor: AppTheme.slateText,
+                title: 'Kebijakan Privasi',
+                onTap: () => _launchPrivacyPolicy(context),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: FontAwesomeIcons.trashCan,
+                iconColor: AppTheme.redDanger,
+                title: 'Hapus Semua Data',
+                textColor: AppTheme.redDanger,
+                onTap:
+                    () => _clearAllData(
+                      context,
+                      expenseProvider,
+                      planProvider,
+                      budgetProvider,
+                    ),
+              ),
+            ],
+          ),
 
           const SizedBox(height: 40),
 
           Center(
-            child: Column(
-              children: [
-                const Text(
-                  "Money Tracker v1.0.0",
-                  style: TextStyle(color: AppTheme.mutedText, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  "Dibuat oleh Zarvaism",
-                  style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.emeraldTint,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppTheme.emeraldPositive.withValues(alpha: 0.25),
+                child: Column(
+                  children: [
+                    const Text(
+                      "Money Tracker v1.0.0",
+                      style: TextStyle(
+                        color: AppTheme.mutedText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.emeraldPositive,
-                          shape: BoxShape.circle,
+                    const SizedBox(height: 4),
+                    const Text(
+                      "Dibuat oleh Zarvaism",
+                      style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.emeraldTint,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppTheme.emeraldPositive.withValues(
+                            alpha: 0.25,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'Penyimpanan Lokal Aktif',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.emeraldPositive,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: AppTheme.emeraldPositive,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Penyimpanan Lokal Aktif',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.emeraldPositive,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ).animate(delay: 400.ms).fadeIn(duration: 400.ms, curve: Curves.easeOut).slideY(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuad),
+              )
+              .animate(delay: 400.ms)
+              .fadeIn(duration: 400.ms, curve: Curves.easeOut)
+              .slideY(
+                begin: 0.1,
+                end: 0,
+                duration: 400.ms,
+                curve: Curves.easeOutQuad,
+              ),
           const SizedBox(height: 16),
         ],
       ),
@@ -366,10 +443,11 @@ class SettingsScreen extends StatelessWidget {
         if (picked == null) return;
         start = picked.start;
         end = picked.end;
-        targetExpenses = expenseProvider.allExpenses.where((e) {
-          return e.date.isAfter(start!.subtract(const Duration(days: 1))) &&
-              e.date.isBefore(end!.add(const Duration(days: 1)));
-        }).toList();
+        targetExpenses =
+            expenseProvider.allExpenses.where((e) {
+              return e.date.isAfter(start!.subtract(const Duration(days: 1))) &&
+                  e.date.isBefore(end!.add(const Duration(days: 1)));
+            }).toList();
       }
 
       if (!context.mounted) return;
@@ -443,9 +521,15 @@ class SettingsScreen extends StatelessWidget {
 
       if (context.mounted) {
         final parts = <String>[];
-        if (imported.expenses.isNotEmpty) parts.add('${imported.expenses.length} transaksi');
-        if (imported.plans.isNotEmpty) parts.add('${imported.plans.length} tabungan');
-        if (imported.budgets.isNotEmpty) parts.add('${imported.budgets.length} anggaran');
+        if (imported.expenses.isNotEmpty) {
+          parts.add('${imported.expenses.length} transaksi');
+        }
+        if (imported.plans.isNotEmpty) {
+          parts.add('${imported.plans.length} tabungan');
+        }
+        if (imported.budgets.isNotEmpty) {
+          parts.add('${imported.budgets.length} anggaran');
+        }
         showSuccessDialog(
           context,
           'Berhasil Impor',

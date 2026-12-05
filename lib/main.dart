@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'providers/expense_provider.dart';
 import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
 import 'features/shell/screens/main_screen.dart';
+import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
 import 'services/backup_restore_service.dart';
 import 'services/hive_service.dart';
@@ -25,22 +28,64 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Uri? pendingWidgetUri;
 void Function()? onWidgetVoiceTrigger;
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await bootstrapApp();
+}
 
-  final hiveService = HiveService();
-  await hiveService.init();
-  await NotificationService.init();
-  await NotificationService.requestAndCheckPermission();
-  await initializeDateFormatting('id_ID', null);
-  DictionaryService.instance.setHiveService(hiveService);
-  await DictionaryService.instance.init();
+/// Inisialisasi aplikasi dengan pemisahan kegagalan kritis dan non-kritis.
+///
+/// Hive bersifat kritis: bila gagal, tampilkan [StartupErrorApp]. Notifikasi,
+/// kamus, locale, dan orientasi bersifat best-effort agar aplikasi tetap bisa
+/// dibuka saat plugin sedang bermasalah.
+Future<void> bootstrapApp({HiveService Function()? hiveServiceFactory}) async {
+  final hiveService = (hiveServiceFactory ?? HiveService.new)();
+  try {
+    await hiveService.init();
+  } catch (error) {
+    debugPrint('[STARTUP] Inisialisasi Hive gagal: $error');
+    runApp(StartupErrorApp(onRetry: bootstrapApp));
+    return;
+  }
 
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await _runNonCriticalInit('notifikasi', () async {
+    await NotificationService.init();
+    await NotificationService.requestAndCheckPermission();
+  });
+  await _runNonCriticalInit(
+    'locale Indonesia',
+    () => initializeDateFormatting('id_ID', null),
+  );
+  await _runNonCriticalInit('kamus', () async {
+    DictionaryService.instance.setHiveService(hiveService);
+    await DictionaryService.instance.init();
+  });
+  await _runNonCriticalInit(
+    'orientasi layar',
+    () => SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+  );
 
-  final bool isFirstTime = hiveService.isFirstTime();
+  bool isFirstTime;
+  try {
+    isFirstTime = hiveService.isFirstTime();
+  } catch (error) {
+    debugPrint('[STARTUP] Gagal membaca status onboarding: $error');
+    runApp(StartupErrorApp(onRetry: bootstrapApp));
+    return;
+  }
 
   runApp(MyApp(isFirstTime: isFirstTime, hiveService: hiveService));
+}
+
+Future<void> _runNonCriticalInit(
+  String label,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } catch (error) {
+    debugPrint('[STARTUP] Inisialisasi non-kritis "$label" gagal: $error');
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -58,6 +103,8 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  StreamSubscription<Uri?>? _widgetClickSubscription;
+
   @override
   void initState() {
     super.initState();
@@ -65,8 +112,17 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _setupHomeWidget() {
-    HomeWidget.widgetClicked.listen(_handleWidgetClick);
+    _widgetClickSubscription = HomeWidget.widgetClicked.listen(
+      _handleWidgetClick,
+    );
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetClick);
+  }
+
+  @override
+  void dispose() {
+    _widgetClickSubscription?.cancel();
+    _widgetClickSubscription = null;
+    super.dispose();
   }
 
   void _handleWidgetClick(Uri? uri) {
@@ -174,9 +230,11 @@ class _MyAppState extends State<MyApp> {
               }
             });
             return MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.noScaling),
+              data: MediaQuery.of(context).copyWith(
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(minScaleFactor: 1.0, maxScaleFactor: 2.0),
+              ),
               child:
                   widget.isFirstTime
                       ? const OnboardingScreen()

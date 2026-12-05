@@ -150,30 +150,4 @@ class PlanProvider with ChangeNotifier {
     await _hiveService.addAllPlans(plans);
     _loadPlans();
   }
-
-  Future<void> addFundToPlan(
-    String id,
-    double amount, {
-    String? idempotencyKey,
-  }) async {
-    await _savingsService.adjustPlanBalance(
-      planId: id,
-      delta: amount,
-      idempotencyKey: idempotencyKey,
-    );
-    _loadPlans();
-  }
-
-  Future<void> withdrawFromPlan(
-    String id,
-    double amount, {
-    String? idempotencyKey,
-  }) async {
-    await _savingsService.adjustPlanBalance(
-      planId: id,
-      delta: -amount,
-      idempotencyKey: idempotencyKey,
-    );
-    _loadPlans();
-  }
 }

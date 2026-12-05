@@ -106,6 +106,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void dispose() {
+    onWidgetVoiceTrigger = null;
     _pulseController.dispose();
     _speechService.dispose();
     super.dispose();

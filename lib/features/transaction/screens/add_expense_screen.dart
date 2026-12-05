@@ -217,7 +217,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: AppTheme.white.withValues(alpha: 0.85),
                         shape: BoxShape.circle,
                         border: Border.all(color: AppTheme.white),
                       ),
@@ -233,14 +233,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   ),
                 ),
               ),
-              title: const FittedBox(
+              title: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Catat Transaksi',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: AppTheme.deepInk,
-                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -263,9 +262,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             'd MMM yyyy',
                             'id_ID',
                           ).format(_selectedDate),
-                          style: const TextStyle(
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(
                             color: AppTheme.deepInk,
-                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
@@ -421,8 +421,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           : _transactionType == 'expense'
                           ? 'Simpan Pengeluaran'
                           : 'Simpan Pemasukan',
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppTheme.white,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -447,8 +447,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.light(
               primary: Theme.of(context).primaryColor,
-              onPrimary: Colors.white,
-              onSurface: Colors.black87,
+              onPrimary: AppTheme.white,
+              onSurface: AppTheme.deepInk,
             ),
           ),
           child: child!,

@@ -8,10 +8,22 @@ import 'expense_provider.dart';
 
 class AnalysisProvider with ChangeNotifier {
   final ExpenseProvider _expenseProvider;
+  late final VoidCallback _expenseListener;
+  bool _disposed = false;
 
   AnalysisProvider({required ExpenseProvider expenseProvider})
     : _expenseProvider = expenseProvider {
-    expenseProvider.addListener(notifyListeners);
+    _expenseListener = notifyListeners;
+    expenseProvider.addListener(_expenseListener);
+  }
+
+  @override
+  void dispose() {
+    if (!_disposed) {
+      _disposed = true;
+      _expenseProvider.removeListener(_expenseListener);
+    }
+    super.dispose();
   }
 
   List<Expense> get _all => _expenseProvider.allExpenses;

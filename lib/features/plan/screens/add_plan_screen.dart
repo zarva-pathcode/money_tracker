@@ -12,6 +12,7 @@ import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
+import 'package:money_tracker/utils/plan_amount_validator.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 import 'package:money_tracker/features/transaction/widgets/modern_input_field.dart';
 
@@ -231,6 +232,19 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
         ),
       );
       return false;
+    }
+
+    if (widget.planToEdit == null) {
+      final validationError = PlanAmountValidator.validateInitialAmount(
+        initialAmount: initialAmount,
+        targetAmount: targetAmount,
+      );
+      if (validationError != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(validationError)));
+        return false;
+      }
     }
 
     final planProvider = Provider.of<PlanProvider>(context, listen: false);

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/week_bucket_helper.dart';
 import '../widgets/category_detail_bottom_sheet.dart';
@@ -120,7 +121,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: Colors.black87,
+            color: AppTheme.deepInk,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
@@ -128,7 +129,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         title: Text(
           "Laporan $periodLabel",
           style: const TextStyle(
-            color: Colors.black87,
+            color: AppTheme.deepInk,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -155,36 +156,34 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
 
                 // C. TOP TRANSACTIONS
                 if (topExpenses.isNotEmpty) ...[
-                  const Text(
+                  Text(
                     "Pengeluaran Terbesar",
-                    style: TextStyle(
-                      fontSize: 16,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: Colors.black87,
+                      color: AppTheme.deepInk,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _buildTopList(
                     topExpenses.take(3).toList(),
                     currencyFormat,
-                    Colors.red,
+                    AppTheme.redDanger,
                   ),
                   const SizedBox(height: 20),
                 ],
                 if (topIncomes.isNotEmpty) ...[
-                  const Text(
+                  Text(
                     "Pemasukan Terbesar",
-                    style: TextStyle(
-                      fontSize: 16,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: Colors.black87,
+                      color: AppTheme.deepInk,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _buildTopList(
                     topIncomes.take(3).toList(),
                     currencyFormat,
-                    Colors.green,
+                    AppTheme.emeraldPositive,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -193,17 +192,18 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Distribusi Kategori",
-                      style: TextStyle(
-                        fontSize: 16,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: Colors.black87,
+                        color: AppTheme.deepInk,
                       ),
                     ),
                     Text(
                       "${categoryTotals.length} kategori",
-                      style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppTheme.mutedText,
+                      ),
                     ),
                   ],
                 ),
@@ -236,7 +236,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                         _showIncome
                             ? 'Belum ada pemasukan bulan ini'
                             : 'Belum ada pengeluaran bulan ini',
-                        style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                        style: TextStyle(color: AppTheme.mutedText),
                       ),
                     ),
                   ),
@@ -261,7 +261,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey[100],
+        color: AppTheme.trackNeutral,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -270,14 +270,14 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             selected: !_showIncome,
             icon: FontAwesomeIcons.arrowUp,
             label: 'Pengeluaran',
-            activeColor: Colors.red.shade700,
+            activeColor: AppTheme.redDanger,
             onTap: () => setState(() => _showIncome = false),
           ),
           _buildToggleItem(
             selected: _showIncome,
             icon: FontAwesomeIcons.arrowDown,
             label: 'Pemasukan',
-            activeColor: Colors.green.shade700,
+            activeColor: AppTheme.emeraldPositive,
             onTap: () => setState(() => _showIncome = true),
           ),
         ],
@@ -299,13 +299,13 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
+            color: selected ? AppTheme.white : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             boxShadow:
                 selected
                     ? [
                       BoxShadow(
-                        color: Colors.grey.withValues(alpha: 0.15),
+                        color: AppTheme.slateText.withValues(alpha: 0.15),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -318,15 +318,14 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
               FaIcon(
                 icon,
                 size: 12,
-                color: selected ? activeColor : Colors.grey[500],
+                color: selected ? activeColor : AppTheme.mutedText,
               ),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.black87 : Colors.grey[500],
+                  color: selected ? AppTheme.deepInk : AppTheme.mutedText,
                 ),
               ),
             ],
@@ -345,18 +344,19 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
     NumberFormat compactFmt,
   ) {
     final isSurplus = saving >= 0;
-    final badgeColor = isSurplus ? Colors.green.shade700 : Colors.red.shade700;
-    final badgeBg = isSurplus ? Colors.green.shade50 : Colors.red.shade50;
+    final badgeColor =
+        isSurplus ? AppTheme.emeraldPositive : AppTheme.redDanger;
+    final badgeBg = isSurplus ? AppTheme.emeraldTint : AppTheme.redTint;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: AppTheme.trackNeutral),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
+            color: AppTheme.slateText.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -371,27 +371,27 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   icon: FontAwesomeIcons.arrowDown,
                   label: 'Pemasukan',
                   value: '+ ${compactFmt.format(totalIncome)}',
-                  color: Colors.green.shade700,
+                  color: AppTheme.emeraldPositive,
                 ),
               ),
-              Container(width: 1, height: 48, color: Colors.grey[200]),
+              Container(width: 1, height: 48, color: AppTheme.trackNeutral),
               Expanded(
                 child: _buildHeroFlowItem(
                   icon: FontAwesomeIcons.arrowUp,
                   label: 'Pengeluaran',
                   value: '− ${compactFmt.format(totalExpense)}',
-                  color: Colors.red.shade700,
+                  color: AppTheme.redDanger,
                 ),
               ),
             ],
           ),
-          Divider(color: Colors.grey[100], thickness: 1.5, height: 28),
+          Divider(color: AppTheme.trackNeutral, thickness: 1.5, height: 28),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
                 'Arus Kas Bersih',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -405,7 +405,6 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                 child: Text(
                   isSurplus ? 'Surplus' : 'Defisit',
                   style: TextStyle(
-                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: badgeColor,
                   ),
@@ -418,11 +417,11 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               fmt.format(saving),
-              style: TextStyle(
-                fontSize: 24,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
-                color: isSurplus ? Colors.black87 : Colors.red[700],
+                color: isSurplus ? AppTheme.deepInk : AppTheme.redDanger,
+                fontFeatures: AppTheme.tabularFigures,
               ),
             ),
           ),
@@ -448,15 +447,11 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
           child: FaIcon(icon, size: 14, color: color),
         ),
         const SizedBox(height: 8),
-        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[500])),
+        Text(label, style: TextStyle(color: AppTheme.mutedText)),
         const SizedBox(height: 2),
         Text(
           value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800, color: color),
           textAlign: TextAlign.center,
         ),
       ],
@@ -471,12 +466,12 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       height: 230,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: AppTheme.trackNeutral),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
+            color: AppTheme.slateText.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -485,12 +480,11 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Tren Mingguan',
-            style: TextStyle(
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800,
-              fontSize: 15,
-              color: Colors.black87,
+              color: AppTheme.deepInk,
             ),
           ),
           const SizedBox(height: 10),
@@ -498,8 +492,8 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _legendPill(Colors.green.shade600, 'Pemasukan'),
-              _legendPill(Colors.red.shade500, 'Pengeluaran'),
+              _legendPill(AppTheme.emeraldPositive, 'Pemasukan'),
+              _legendPill(AppTheme.redDanger, 'Pengeluaran'),
             ],
           ),
           const SizedBox(height: 8),
@@ -508,10 +502,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
               primaryXAxis: CategoryAxis(
                 majorGridLines: const MajorGridLines(width: 0),
                 axisLine: const AxisLine(width: 0),
-                labelStyle: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold),
               ),
               primaryYAxis: NumericAxis(isVisible: false, minimum: 0),
               plotAreaBorderWidth: 0,
@@ -528,7 +519,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(8),
                   ),
-                  color: Colors.green[500],
+                  color: AppTheme.emeraldPositive,
                   spacing: 0.25,
                   width: 0.35,
                 ),
@@ -539,7 +530,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(8),
                   ),
-                  color: Colors.red[400],
+                  color: AppTheme.redDanger,
                   spacing: 0.25,
                   width: 0.35,
                 ),
@@ -570,11 +561,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
           const SizedBox(width: 5),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),
@@ -588,12 +575,12 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: AppTheme.trackNeutral),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
+            color: AppTheme.slateText.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -639,7 +626,6 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                                 e.title.isNotEmpty ? e.title : e.category,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 14,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -649,15 +635,14 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.grey[100],
+                                  color: AppTheme.trackNeutral,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
                                   '${DateFormat('dd MMM yyyy', 'id_ID').format(e.date)} • ${e.category}',
                                   style: TextStyle(
-                                    fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.grey[600],
+                                    color: AppTheme.slateText,
                                   ),
                                 ),
                               ),
@@ -669,7 +654,6 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                           fmt.format(e.amount),
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 14,
                             color: accentColor,
                           ),
                         ),
@@ -677,7 +661,11 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                     ),
                   ),
                   if (!isLast)
-                    Divider(height: 1, indent: 72, color: Colors.grey[100]),
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: AppTheme.trackNeutral,
+                    ),
                 ],
               );
             }).toList(),
@@ -701,12 +689,12 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: AppTheme.trackNeutral),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.06),
+            color: AppTheme.slateText.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -717,10 +705,9 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 15,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800,
-              color: Colors.black87,
+              color: AppTheme.deepInk,
             ),
           ),
           const SizedBox(height: 8),
@@ -764,7 +751,11 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
       ),
       child: Row(
         children: [
-          FaIcon(FontAwesomeIcons.trophy, size: 16, color: Colors.amber[700]),
+          FaIcon(
+            FontAwesomeIcons.trophy,
+            size: 16,
+            color: AppTheme.amberWarning,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -772,26 +763,19 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
               children: [
                 Text(
                   'Terbesar bulan ini',
-                  style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                  style: TextStyle(color: AppTheme.slateText),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$categoryName • ${(percent * 100).toStringAsFixed(0)}%',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ],
             ),
           ),
           Text(
             currency.format(amount),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w800, color: color),
           ),
         ],
       ),
@@ -834,12 +818,12 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppTheme.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.grey.shade100),
+                  border: Border.all(color: AppTheme.trackNeutral),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withValues(alpha: 0.05),
+                      color: AppTheme.slateText.withValues(alpha: 0.05),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -871,18 +855,19 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                             children: [
                               Text(
                                 e.key,
-                                style: const TextStyle(
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 15,
+                                  color: AppTheme.deepInk,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 fmt.format(e.value),
                                 style: TextStyle(
-                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.grey[600],
+                                  color: AppTheme.slateText,
                                 ),
                               ),
                             ],
@@ -890,7 +875,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                         ),
                         Icon(
                           Icons.chevron_right_rounded,
-                          color: Colors.grey[400],
+                          color: AppTheme.mutedText,
                           size: 22,
                         ),
                       ],
@@ -900,7 +885,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                       borderRadius: BorderRadius.circular(10),
                       child: LinearProgressIndicator(
                         value: percent,
-                        backgroundColor: Colors.grey[100],
+                        backgroundColor: AppTheme.trackNeutral,
                         color: catColor,
                         minHeight: 7,
                       ),
@@ -910,7 +895,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '${(percent * 100).toStringAsFixed(1)}% dari total',
-                        style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                        style: TextStyle(color: AppTheme.mutedText),
                       ),
                     ),
                   ],

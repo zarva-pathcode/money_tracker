@@ -97,8 +97,9 @@ class BudgetProvider with ChangeNotifier {
 
   List<BudgetItem> get budgets => _budgets;
 
-  int get _currentPayDay =>
-      _hiveService.getSetting('period_start_day', 1).clamp(1, 31);
+  int get _currentPayDay => _hiveService
+      .getIntSetting('period_start_day', defaultValue: 1)
+      .clamp(1, 31);
 
   static String normalizeCategory(String category) =>
       category.trim().toLowerCase();
@@ -268,6 +269,13 @@ class BudgetProvider with ChangeNotifier {
     if (version == _lastEvaluatedDataVersion) return;
     _lastEvaluatedDataVersion = version;
     unawaited(checkAndNotify());
+  }
+
+  @override
+  void dispose() {
+    _expenseProvider?.removeListener(_onExpenseDataChanged);
+    _expenseProvider = null;
+    super.dispose();
   }
 
   void _loadBudgets() {
