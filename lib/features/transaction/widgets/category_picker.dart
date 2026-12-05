@@ -20,9 +20,10 @@ class CategoryPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final categories = transactionType == 'expense'
-        ? Constants.expenseCategories
-        : Constants.incomeCategories;
+    final categories =
+        transactionType == 'expense'
+            ? Constants.manualExpenseCategories
+            : Constants.manualIncomeCategories;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,23 +67,25 @@ class CategoryPicker extends StatelessWidget {
         height: 62,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.cobaltTint
-              : Colors.white.withValues(alpha: 0.72),
+          color:
+              isSelected
+                  ? AppTheme.cobaltTint
+                  : Colors.white.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isSelected ? AppTheme.electricCobalt : AppTheme.white,
             width: isSelected ? 1.5 : 1.0,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppTheme.electricCobalt.withValues(alpha: 0.14),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
+          boxShadow:
+              isSelected
+                  ? [
+                    BoxShadow(
+                      color: AppTheme.electricCobalt.withValues(alpha: 0.14),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                  : null,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -101,9 +104,8 @@ class CategoryPicker extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? AppTheme.electricCobalt
-                    : AppTheme.slateText,
+                color:
+                    isSelected ? AppTheme.electricCobalt : AppTheme.slateText,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

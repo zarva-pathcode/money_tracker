@@ -8,7 +8,7 @@ import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/services/overspend_service.dart';
+import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
@@ -16,6 +16,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
+import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/services/subscription_service.dart';
 import '../widgets/numeric_keyboard.dart';
 import '../widgets/modern_input_field.dart';
@@ -71,12 +72,20 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     if (widget.initialTransactionType != null) {
       _transactionType = widget.initialTransactionType!;
       if (_transactionType == 'income') {
-        _selectedCategory = Constants.incomeCategories.first;
+        _selectedCategory = Constants.manualIncomeCategories.first;
       }
     }
 
     if (widget.preSelectedCategory != null) {
       _selectedCategory = widget.preSelectedCategory!;
+    }
+
+    final manualCategories =
+        _transactionType == 'expense'
+            ? Constants.manualExpenseCategories
+            : Constants.manualIncomeCategories;
+    if (!manualCategories.contains(_selectedCategory)) {
+      _selectedCategory = manualCategories.first;
     }
 
     if (widget.preFilledAmount != null && widget.preFilledAmount! > 0) {
@@ -172,12 +181,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _payFromSavings = false;
       _selectedGoal = null;
       if (_transactionType == 'income') {
-        if (!Constants.incomeCategories.contains(_selectedCategory)) {
-          _selectedCategory = Constants.incomeCategories.first;
+        if (!Constants.manualIncomeCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.manualIncomeCategories.first;
         }
       } else {
-        if (!Constants.expenseCategories.contains(_selectedCategory)) {
-          _selectedCategory = Constants.expenseCategories.first;
+        if (!Constants.manualExpenseCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.manualExpenseCategories.first;
         }
       }
     });
@@ -482,74 +491,175 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
 
     try {
-      // Mode: Bayar dari Tabungan — validasi saldo & eksekusi atomik via SavingsService
-      if (_payFromSavings &&
-          _transactionType == 'expense' &&
-          _selectedGoal != null) {
-        if (amount > _selectedGoal!.currentAmount) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Saldo tabungan "${_selectedGoal!.title}" tidak mencukupi (tersedia ${Formatters.formatRupiah(_selectedGoal!.currentAmount)})',
-              ),
-            ),
-          );
-          return;
-        }
-        await planProvider.payExpenseFromPlan(
-          planId: _selectedGoal!.id,
-          expense: newExpense,
-          expenseProvider: expenseProvider,
-        );
-      } else {
-        if (_transactionType == 'expense') {
+      planProvider.reload();
+      final allocations = <String, double>{};
+
+      if (_transactionType == 'expense') {
+        if (_payFromSavings) {
+          final selectedId = _selectedGoal?.id;
+          if (selectedId == null) {
+            _showMessage('Pilih target tabungan terlebih dahulu.');
+            return;
+          }
+          final freshGoal =
+              planProvider.plans
+                  .where((plan) => plan.id == selectedId)
+                  .firstOrNull;
+          if (freshGoal == null) {
+            _showMessage(
+              'Target tabungan sudah tidak tersedia. Muat ulang lalu coba lagi.',
+            );
+            return;
+          }
+          if (freshGoal.currentAmount <= 0) {
+            _showMessage(
+              'Saldo tabungan "${freshGoal.title}" Rp 0. '
+              'Bayar menggunakan kas dompet.',
+            );
+            return;
+          }
+
+          if (amount <= freshGoal.currentAmount) {
+            allocations[freshGoal.id] = amount;
+          } else {
+            final fromPlan = freshGoal.currentAmount;
+            final fromWallet = amount - fromPlan;
+            final confirmed = await _confirmSplit(
+              freshGoal,
+              fromPlan,
+              fromWallet,
+            );
+            if (!confirmed) return;
+            allocations[freshGoal.id] = fromPlan;
+
+            final otherPlans = planProvider.plans
+                .where((plan) => plan.id != freshGoal.id)
+                .toList(growable: false);
+            final otherSavings = otherPlans
+                .where((plan) => plan.currentAmount > 0)
+                .fold<double>(0, (sum, plan) => sum + plan.currentAmount);
+            final evaluation = expenseProvider.evaluateNewExpenseShortfall(
+              amount: fromWallet,
+              transactionDate: _selectedDate,
+              totalSavingsBalance: otherSavings,
+            );
+            final extra = await _resolveOverspend(evaluation, otherPlans);
+            if (extra == null) return;
+            allocations.addAll(extra);
+          }
+        } else {
           final evaluation = expenseProvider.evaluateNewExpenseShortfall(
             amount: amount,
             transactionDate: _selectedDate,
             totalSavingsBalance: planProvider.totalSavingsBalance,
           );
-          final proceed = await handleOverspendFlow(
-            context: context,
-            evaluation: evaluation,
-            plans: planProvider.plans,
-            executeAllocations:
-                (allocations) => OverspendService.executeAllocations(
-                  allocations: allocations,
-                  plans: planProvider.plans,
-                  expenseProvider: expenseProvider,
-                  planProvider: planProvider,
-                ),
-          );
-          if (!proceed) return;
+          final extra = await _resolveOverspend(evaluation, planProvider.plans);
+          if (extra == null) return;
+          allocations.addAll(extra);
         }
-        await expenseProvider.addExpense(
-          newExpense,
-          sttCategory: widget.preSelectedCategory,
-        );
       }
 
-      if (_isSubscription && _transactionType == 'expense') {
-        expenseProvider
-            .saveSubscriptionData(_titleController.text.toLowerCase().trim(), {
-              'key': _titleController.text.toLowerCase().trim(),
-              'title': _titleController.text,
-              'category': _selectedCategory,
-              'amount': amount,
-              'dayOfMonth': _selectedDate.day,
-              'isAutoDetected': false,
-              'isActive': true,
-            });
-      }
+      final subscriptionKey =
+          _isSubscription &&
+                  _transactionType == 'expense' &&
+                  _titleController.text.trim().isNotEmpty
+              ? _titleController.text.toLowerCase().trim()
+              : null;
+      final subscriptionData =
+          subscriptionKey == null
+              ? null
+              : <String, dynamic>{
+                'key': subscriptionKey,
+                'title': _titleController.text,
+                'category': _selectedCategory,
+                'amount': amount,
+                'dayOfMonth': _selectedDate.day,
+                'isAutoDetected': false,
+                'isActive': true,
+              };
+
+      await expenseProvider.saveExpensesWithAllocations(
+        expenses: [newExpense],
+        allocations: allocations,
+        sttCategory: widget.preSelectedCategory,
+        subscriptionKey: subscriptionKey,
+        subscriptionData: subscriptionData,
+        timestamp: _selectedDate,
+      );
+      planProvider.reload();
       if (mounted) Navigator.pop(context);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan transaksi. Silakan coba lagi.'),
-          ),
-        );
-      }
+    } catch (error) {
+      if (mounted) _showMessage(mapTransactionError(error));
     }
+  }
+
+  Future<Map<String, double>?> _resolveOverspend(
+    ShortfallEvaluation evaluation,
+    List<PlanItem> plans,
+  ) async {
+    if (evaluation.isSufficient) return const {};
+    Map<String, double>? captured;
+    final proceed = await handleOverspendFlow(
+      context: context,
+      evaluation: evaluation,
+      plans: plans,
+      executeAllocations: (allocations) async {
+        captured = allocations;
+      },
+    );
+    if (!proceed) return null;
+    return captured ?? const {};
+  }
+
+  Future<bool> _confirmSplit(
+    PlanItem plan,
+    double fromPlan,
+    double fromWallet,
+  ) async {
+    return await showDialog<bool>(
+          context: context,
+          builder:
+              (dialogContext) => AlertDialog(
+                title: const Text('Bayar Split dari Tabungan?'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Saldo "${plan.title}" hanya '
+                      '${Formatters.formatRupiah(fromPlan)}.',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Sisa ${Formatters.formatRupiah(fromWallet)} akan memakai '
+                      'kas dompet.',
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    key: const Key('split_confirm_button'),
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text(
+                      'Bayar Split (Rp ${Formatters.formatNumber(fromPlan.toInt())} '
+                      'Tabungan + Rp ${Formatters.formatNumber(fromWallet.toInt())} Kas)',
+                    ),
+                  ),
+                ],
+              ),
+        ) ??
+        false;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

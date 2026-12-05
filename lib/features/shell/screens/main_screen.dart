@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/services/overspend_service.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
+import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
 import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
 import 'package:money_tracker/features/plan/screens/plan_screen.dart';
@@ -261,13 +261,21 @@ class _MainScreenState extends State<MainScreen>
       final netAdditionalExpense = VoiceTransactionService.calculateNetExpense(
         results,
       );
-      if (netAdditionalExpense > 0) {
-        final handled = await _handleOverspend(netAdditionalExpense);
-        if (!handled) return;
-      }
+      final allocations =
+          netAdditionalExpense > 0
+              ? await _handleOverspend(netAdditionalExpense)
+              : const <String, double>{};
+      if (allocations == null) return;
+      if (!mounted) return;
 
       final expenses = VoiceTransactionService.buildExpenses(results);
-      await expenseProvider.addAllExpenses(expenses);
+      final planProvider = Provider.of<PlanProvider>(context, listen: false);
+      await expenseProvider.saveExpensesWithAllocations(
+        expenses: expenses,
+        allocations: allocations,
+        timestamp: DateTime.now(),
+      );
+      planProvider.reload();
 
       if (mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
@@ -281,13 +289,11 @@ class _MainScreenState extends State<MainScreen>
           ),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Gagal menyimpan transaksi suara. Silakan coba lagi.',
-            ),
+          SnackBar(
+            content: Text(mapTransactionError(error)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -297,7 +303,9 @@ class _MainScreenState extends State<MainScreen>
     }
   }
 
-  Future<bool> _handleOverspend(double netAdditionalExpense) async {
+  Future<Map<String, double>?> _handleOverspend(
+    double netAdditionalExpense,
+  ) async {
     final expenseProvider = Provider.of<ExpenseProvider>(
       context,
       listen: false,
@@ -305,27 +313,26 @@ class _MainScreenState extends State<MainScreen>
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
 
     if (mounted) setState(() => _isProcessing = false);
+    planProvider.reload();
 
     final evaluation = expenseProvider.evaluateNewExpenseShortfall(
       amount: netAdditionalExpense,
       transactionDate: DateTime.now(),
       totalSavingsBalance: planProvider.totalSavingsBalance,
     );
+    Map<String, double>? captured;
     final proceed = await handleOverspendFlow(
       context: context,
       evaluation: evaluation,
       plans: planProvider.plans,
-      executeAllocations:
-          (allocations) => OverspendService.executeAllocations(
-            allocations: allocations,
-            plans: planProvider.plans,
-            expenseProvider: expenseProvider,
-            planProvider: planProvider,
-          ),
+      executeAllocations: (allocations) async {
+        captured = allocations;
+      },
     );
 
     if (mounted) setState(() => _isProcessing = true);
-    return proceed;
+    if (!proceed) return null;
+    return captured ?? const {};
   }
 
   void _cancelRecording() {

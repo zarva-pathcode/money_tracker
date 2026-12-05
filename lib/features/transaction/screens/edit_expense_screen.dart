@@ -5,15 +5,17 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
-import 'package:money_tracker/services/overspend_service.dart';
+import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
+import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import '../widgets/numeric_keyboard.dart';
 import '../widgets/modern_input_field.dart';
 import '../widgets/amount_hero_input.dart';
@@ -21,7 +23,11 @@ import '../widgets/category_picker.dart';
 
 class EditExpenseScreen extends StatefulWidget {
   final Expense expense;
-  final Function(Expense) onSave;
+  final Future<void> Function(
+    Expense updatedExpense,
+    Map<String, double> allocations,
+  )
+  onSave;
 
   const EditExpenseScreen({
     super.key,
@@ -48,6 +54,10 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
 
   bool _showCustomKeyboard = false;
 
+  bool get _isSavingsTransaction =>
+      widget.expense.planId != null ||
+      widget.expense.category == Constants.savingsCategory;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +71,16 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     _selectedCategory = widget.expense.category;
     _selectedDate = widget.expense.date;
     _transactionType = widget.expense.type;
+
+    if (!_isSavingsTransaction) {
+      final manual =
+          _transactionType == 'expense'
+              ? Constants.manualExpenseCategories
+              : Constants.manualIncomeCategories;
+      if (!manual.contains(_selectedCategory)) {
+        _selectedCategory = manual.first;
+      }
+    }
 
     _titleFocusNode.addListener(() {
       if (_titleFocusNode.hasFocus) setState(() => _showCustomKeyboard = false);
@@ -109,12 +129,12 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     setState(() {
       _transactionType = _transactionType == 'expense' ? 'income' : 'expense';
       if (_transactionType == 'income') {
-        if (!Constants.incomeCategories.contains(_selectedCategory)) {
-          _selectedCategory = Constants.incomeCategories.first;
+        if (!Constants.manualIncomeCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.manualIncomeCategories.first;
         }
       } else {
-        if (!Constants.expenseCategories.contains(_selectedCategory)) {
-          _selectedCategory = Constants.expenseCategories.first;
+        if (!Constants.manualExpenseCategories.contains(_selectedCategory)) {
+          _selectedCategory = Constants.manualExpenseCategories.first;
         }
       }
     });
@@ -224,18 +244,27 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                           },
                           onClear: () => _amountController.clear(),
                           onQuickAdd: _addQuickAmount,
-                          onToggleType: _toggleTransactionType,
+                          onToggleType:
+                              _isSavingsTransaction
+                                  ? null
+                                  : _toggleTransactionType,
                         ),
                       ),
 
                       const SizedBox(height: 14),
-                      CategoryPicker(
-                        selectedCategory: _selectedCategory,
-                        transactionType: _transactionType,
-                        horizontalPadding: 20,
-                        onCategoryChanged:
-                            (cat) => setState(() => _selectedCategory = cat),
-                      ),
+                      if (_isSavingsTransaction)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _buildLockedSavingsCategory(context),
+                        )
+                      else
+                        CategoryPicker(
+                          selectedCategory: _selectedCategory,
+                          transactionType: _transactionType,
+                          horizontalPadding: 20,
+                          onCategoryChanged:
+                              (cat) => setState(() => _selectedCategory = cat),
+                        ),
 
                       const SizedBox(height: 14),
                       Padding(
@@ -381,41 +410,97 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         type: _transactionType,
       );
 
+      if (_isSavingsTransaction) {
+        await widget.onSave(updatedExpense, const {});
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+
       final expenseProvider = Provider.of<ExpenseProvider>(
         context,
         listen: false,
       );
       final planProvider = Provider.of<PlanProvider>(context, listen: false);
+      planProvider.reload();
       final evaluation = expenseProvider.evaluateEditExpenseShortfall(
         original: widget.expense,
         updated: updatedExpense,
         totalSavingsBalance: planProvider.totalSavingsBalance,
       );
-      final proceed = await handleOverspendFlow(
-        context: context,
-        evaluation: evaluation,
-        plans: planProvider.plans,
-        executeAllocations:
-            (allocations) => OverspendService.executeAllocations(
-              allocations: allocations,
-              plans: planProvider.plans,
-              expenseProvider: expenseProvider,
-              planProvider: planProvider,
-            ),
+      final allocations = await _resolveOverspend(
+        evaluation,
+        planProvider.plans,
       );
-      if (!proceed) return;
+      if (allocations == null) return;
 
-      await Future.sync(() => widget.onSave(updatedExpense));
+      await widget.onSave(updatedExpense, allocations);
       if (mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal memperbarui transaksi. Silakan coba lagi.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mapTransactionError(error))));
       }
     }
+  }
+
+  Future<Map<String, double>?> _resolveOverspend(
+    ShortfallEvaluation evaluation,
+    List<PlanItem> plans,
+  ) async {
+    if (evaluation.isSufficient) return const {};
+    Map<String, double>? captured;
+    final proceed = await handleOverspendFlow(
+      context: context,
+      evaluation: evaluation,
+      plans: plans,
+      executeAllocations: (allocations) async {
+        captured = allocations;
+      },
+    );
+    if (!proceed) return null;
+    return captured ?? const {};
+  }
+
+  Widget _buildLockedSavingsCategory(BuildContext context) {
+    final typeLabel = _transactionType == 'income' ? 'Penarikan' : 'Setoran';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: AppTheme.cobaltTint,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.electricCobalt.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, size: 18, color: AppTheme.deepInk),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mutasi tabungan · $typeLabel',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.deepInk,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Tipe dan kategori dikunci agar saldo target tetap sinkron.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.slateText),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

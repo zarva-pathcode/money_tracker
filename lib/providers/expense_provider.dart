@@ -3,6 +3,8 @@ import 'package:uuid/uuid.dart';
 import '../models/expense.dart';
 import '../services/cash_balance_service.dart';
 import '../services/hive_service.dart';
+import '../services/savings_exceptions.dart';
+import '../services/savings_service.dart';
 import '../utils/constants.dart';
 import '../services/dictionary_service.dart';
 import '../services/subscription_service.dart';
@@ -11,6 +13,8 @@ import 'recent_widget_provider.dart';
 
 class ExpenseProvider with ChangeNotifier {
   final HiveService _hiveService;
+  final SavingsService _savingsService;
+  final VoidCallback? _onPlanDataChanged;
   final bool _syncRecentWidgetEnabled;
   List<Expense> _expenses = [];
   List<Expense> _filteredExpenses = [];
@@ -64,22 +68,42 @@ class ExpenseProvider with ChangeNotifier {
 
   ExpenseProvider({
     required HiveService hiveService,
+    SavingsService? savingsService,
+    VoidCallback? onPlanDataChanged,
     bool syncRecentWidget = true,
   }) : _hiveService = hiveService,
+       _savingsService =
+           savingsService ?? SavingsService(hiveService: hiveService),
+       _onPlanDataChanged = onPlanDataChanged,
        _syncRecentWidgetEnabled = syncRecentWidget {
     loadExpenses();
   }
 
   // --- Subscription Wrappers ---
 
-  void toggleSubscription(SubscriptionInfo sub, bool isActive) {
+  Future<void> toggleSubscription(SubscriptionInfo sub, bool isActive) async {
+    final previous = sub.isActive;
     sub.isActive = isActive;
-    SubscriptionService.saveToHive(_hiveService, _subscriptions);
+    final added = !_subscriptions.any((item) => item.key == sub.key);
+    if (added) {
+      _subscriptions.add(sub);
+    }
+    try {
+      await SubscriptionService.saveToHive(_hiveService, _subscriptions);
+    } catch (_) {
+      sub.isActive = previous;
+      if (added) _subscriptions.remove(sub);
+      notifyListeners();
+      rethrow;
+    }
     notifyListeners();
   }
 
-  void saveSubscriptionData(String key, Map<String, dynamic> data) {
-    _hiveService.saveSubscription(key, data);
+  Future<void> saveSubscriptionData(
+    String key,
+    Map<String, dynamic> data,
+  ) async {
+    await _hiveService.saveSubscription(key, data);
     loadExpenses();
   }
 
@@ -109,7 +133,10 @@ class ExpenseProvider with ChangeNotifier {
     }
     _subscriptions = merged.values.toList();
     if (hasNew) {
-      SubscriptionService.saveToHive(_hiveService, _subscriptions);
+      SubscriptionService.saveToHive(
+        _hiveService,
+        _subscriptions,
+      ).catchError((Object _) {});
     }
   }
 
@@ -290,19 +317,54 @@ class ExpenseProvider with ChangeNotifier {
   }
 
   Future<void> addExpense(Expense expense, {String? sttCategory}) async {
-    final resolvedTitle = _resolveTitle(expense.title);
-    final updated = expense.copyWith(title: resolvedTitle);
-    _saveCorrectionIfNeeded(sttCategory, expense.category, resolvedTitle);
-    await _hiveService.addExpense(updated);
-    loadExpenses();
+    await saveExpensesWithAllocations(
+      expenses: [expense],
+      allocations: const {},
+      sttCategory: sttCategory,
+    );
   }
 
   Future<void> addAllExpenses(List<Expense> expenses) async {
-    if (expenses.isEmpty) return;
-    final resolved =
-        expenses.map((e) => e.copyWith(title: _resolveTitle(e.title))).toList();
-    await _hiveService.addAllExpenses(resolved);
+    await saveExpensesWithAllocations(
+      expenses: expenses,
+      allocations: const {},
+    );
+  }
+
+  /// Menyimpan satu batch transaksi + alokasi tabungan secara atomik.
+  ///
+  /// Judul dirapikan di provider, tetapi seluruh penulisan uang didelegasikan
+  /// ke [SavingsService] agar rollback gabungan tidak bisa dilewati caller.
+  Future<void> saveExpensesWithAllocations({
+    required List<Expense> expenses,
+    required Map<String, double> allocations,
+    String? sttCategory,
+    String? subscriptionKey,
+    Map<String, dynamic>? subscriptionData,
+    DateTime? timestamp,
+  }) async {
+    if (expenses.isEmpty && allocations.isEmpty) return;
+    final resolved = expenses
+        .map((e) => e.copyWith(title: _resolveTitle(e.title)))
+        .toList(growable: false);
+
+    await _savingsService.saveExpensesWithAllocations(
+      mainExpenses: resolved,
+      allocations: allocations,
+      timestamp: timestamp ?? DateTime.now(),
+      subscriptionKey: subscriptionKey,
+      subscriptionData: subscriptionData,
+    );
+
+    if (sttCategory != null && resolved.isNotEmpty) {
+      await _saveCorrectionIfNeeded(
+        sttCategory,
+        resolved.first.category,
+        resolved.first.title,
+      );
+    }
     loadExpenses();
+    if (allocations.isNotEmpty) _onPlanDataChanged?.call();
   }
 
   Future<void> addSavingsAllocation({
@@ -375,34 +437,117 @@ class ExpenseProvider with ChangeNotifier {
     );
   }
 
-  void _saveCorrectionIfNeeded(
+  Future<void> _saveCorrectionIfNeeded(
     String? sttCategory,
     String finalCategory,
     String title,
-  ) {
+  ) async {
     if (sttCategory == null || sttCategory == finalCategory) return;
     if (sttCategory == 'Lainnya' && finalCategory != 'Lainnya') {
       final word = title.split(' ').first;
-      DictionaryService.instance.saveCorrection(word, finalCategory);
+      try {
+        await DictionaryService.instance.saveCorrection(word, finalCategory);
+      } catch (_) {
+        // Belajar kata bersifat non-fatal setelah transaksi utama sukses.
+      }
     }
+  }
+
+  bool _isSavingsTransaction(Expense expense) =>
+      expense.planId != null || expense.category == Constants.savingsCategory;
+
+  Expense? _findKnownExpense(String id) {
+    for (final expense in _expenses) {
+      if (expense.id == id) return expense;
+    }
+    for (final expense in _hiveService.getAllExpenses()) {
+      if (expense.id == id) return expense;
+    }
+    return null;
   }
 
   Future<void> editExpense(
     Expense updatedExpense, {
     String? sttCategory,
+    bool allowNegativeCash = false,
   }) async {
-    final resolvedTitle = _resolveTitle(updatedExpense.title);
-    final updated = updatedExpense.copyWith(title: resolvedTitle);
-    _saveCorrectionIfNeeded(
-      sttCategory,
-      updatedExpense.category,
-      resolvedTitle,
+    final original = _findKnownExpense(updatedExpense.id);
+    await updateExpenseWithAllocations(
+      original: original ?? updatedExpense,
+      updated: updatedExpense,
+      allocations: const {},
+      sttCategory: sttCategory,
+      allowNegativeCash: allowNegativeCash,
     );
-    await _hiveService.updateExpense(updated);
+  }
+
+  /// Memperbarui transaksi + alokasi tabungan, atau merutekan ledger tabungan
+  /// ke operasi khusus agar `plan.currentAmount` tidak pernah tertinggal.
+  Future<void> updateExpenseWithAllocations({
+    required Expense original,
+    required Expense updated,
+    required Map<String, double> allocations,
+    String? sttCategory,
+    bool allowNegativeCash = false,
+  }) async {
+    final resolvedTitle = _resolveTitle(updated.title);
+    final resolved = updated.copyWith(title: resolvedTitle);
+    final currentOriginal = _findKnownExpense(original.id) ?? original;
+
+    if (_isSavingsTransaction(currentOriginal)) {
+      if (allocations.isNotEmpty) {
+        throw const InvalidSavingsTransactionException(
+          'Transaksi tabungan tidak menerima alokasi tambahan',
+        );
+      }
+      if (resolved.type != currentOriginal.type ||
+          resolved.category != currentOriginal.category ||
+          resolved.planId != currentOriginal.planId) {
+        throw const InvalidSavingsTransactionException(
+          'Tipe, kategori, dan target transaksi tabungan tidak boleh diubah',
+        );
+      }
+      await _savingsService.updateSavingsTransactionAmount(
+        original: currentOriginal,
+        newAmount: resolved.amount,
+        newTitle: resolved.title,
+        newDate: resolved.date,
+        allowNegativeCash: allowNegativeCash,
+      );
+      await _saveCorrectionIfNeeded(
+        sttCategory,
+        resolved.category,
+        resolved.title,
+      );
+      loadExpenses();
+      _onPlanDataChanged?.call();
+      return;
+    }
+
+    await _savingsService.updateExpenseWithAllocations(
+      originalExpense: currentOriginal,
+      updatedExpense: resolved,
+      allocations: allocations,
+      timestamp: resolved.date,
+    );
+    await _saveCorrectionIfNeeded(
+      sttCategory,
+      resolved.category,
+      resolved.title,
+    );
     loadExpenses();
+    if (allocations.isNotEmpty) _onPlanDataChanged?.call();
   }
 
   Future<void> deleteExpense(String id) async {
+    final original = _findKnownExpense(id);
+    if (original != null && _isSavingsTransaction(original)) {
+      await _savingsService.deleteSavingsTransaction(original);
+      loadExpenses();
+      _onPlanDataChanged?.call();
+      return;
+    }
+
     await _hiveService.deleteExpense(id);
     loadExpenses();
   }

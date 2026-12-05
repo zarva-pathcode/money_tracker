@@ -9,12 +9,10 @@ import 'package:money_tracker/features/transaction/screens/edit_expense_screen.d
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
+import 'package:money_tracker/utils/transaction_error_mapper.dart';
 
 /// Menampilkan bottom sheet detail transaksi bergaya Floating Frosted Glass.
-Future<void> showExpenseOptionsSheet(
-  BuildContext context,
-  Expense expense,
-) {
+Future<void> showExpenseOptionsSheet(BuildContext context, Expense expense) {
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
@@ -43,10 +41,7 @@ class ExpenseOptionsSheet extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
-    final dateString = DateFormat(
-      'd MMM, HH:mm',
-      'id_ID',
-    ).format(expense.date);
+    final dateString = DateFormat('d MMM, HH:mm', 'id_ID').format(expense.date);
     final style = Constants.getCategoryStyle(expense.category);
     final isIncome = expense.type == 'income';
 
@@ -64,17 +59,19 @@ class ExpenseOptionsSheet extends StatelessWidget {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: isIncome
-                          ? AppTheme.emeraldTint
-                          : Colors.white.withValues(alpha: 0.8),
+                      color:
+                          isIncome
+                              ? AppTheme.emeraldTint
+                              : Colors.white.withValues(alpha: 0.8),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
                       child: HugeIcon(
                         icon: style.hugeIcon,
-                        color: isIncome
-                            ? AppTheme.emeraldPositive
-                            : AppTheme.deepInk,
+                        color:
+                            isIncome
+                                ? AppTheme.emeraldPositive
+                                : AppTheme.deepInk,
                         size: 18,
                         strokeWidth: 1.8,
                       ),
@@ -114,12 +111,13 @@ class ExpenseOptionsSheet extends StatelessWidget {
                 ],
               ),
               trailing: InkWell(
-                onTap: () => _confirmDelete(
-                  context,
-                  navigator,
-                  messenger,
-                  expenseProvider,
-                ),
+                onTap:
+                    () => _confirmDelete(
+                      context,
+                      navigator,
+                      messenger,
+                      expenseProvider,
+                    ),
                 borderRadius: BorderRadius.circular(12),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -170,14 +168,18 @@ class ExpenseOptionsSheet extends StatelessWidget {
                   navigator.pop();
                   navigator.push(
                     MaterialPageRoute(
-                      builder: (_) => EditExpenseScreen(
-                        expense: expense,
-                        onSave: (updatedExpense) =>
-                            expenseProvider.editExpense(
-                          updatedExpense,
-                          sttCategory: expense.category,
-                        ),
-                      ),
+                      builder:
+                          (_) => EditExpenseScreen(
+                            expense: expense,
+                            onSave:
+                                (updatedExpense, allocations) => expenseProvider
+                                    .updateExpenseWithAllocations(
+                                      original: expense,
+                                      updated: updatedExpense,
+                                      allocations: allocations,
+                                      sttCategory: expense.category,
+                                    ),
+                          ),
                     ),
                   );
                 },
@@ -209,32 +211,42 @@ class ExpenseOptionsSheet extends StatelessWidget {
   ) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Transaksi?'),
-        content: const Text(
-          'Data ini akan dihapus permanen dan tidak bisa dikembalikan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              expenseProvider.deleteExpense(expense.id);
-              Navigator.pop(ctx);
-              navigator.pop();
-              messenger.showSnackBar(
-                const SnackBar(content: Text('Transaksi berhasil dihapus')),
-              );
-            },
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: AppTheme.redDanger),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Hapus Transaksi?'),
+            content: const Text(
+              'Data ini akan dihapus permanen dan tidak bisa dikembalikan.',
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await expenseProvider.deleteExpense(expense.id);
+                    if (context.mounted) Navigator.pop(ctx);
+                    navigator.pop();
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Transaksi berhasil dihapus'),
+                      ),
+                    );
+                  } catch (error) {
+                    if (context.mounted) Navigator.pop(ctx);
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(mapTransactionError(error))),
+                    );
+                  }
+                },
+                child: const Text(
+                  'Hapus',
+                  style: TextStyle(color: AppTheme.redDanger),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 }

@@ -103,21 +103,34 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     final hs = widget.hiveService;
+    final savingsService = SavingsService(hiveService: hs);
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ExpenseProvider(hiveService: hs)),
+        ChangeNotifierProvider(
+          create:
+              (_) =>
+                  PlanProvider(hiveService: hs, savingsService: savingsService),
+        ),
+        ChangeNotifierProvider(
+          create:
+              (ctx) => ExpenseProvider(
+                hiveService: hs,
+                savingsService: savingsService,
+                onPlanDataChanged: () => ctx.read<PlanProvider>().reload(),
+              ),
+        ),
         ChangeNotifierProvider(
           create:
               (ctx) => AnalysisProvider(
                 expenseProvider: ctx.read<ExpenseProvider>(),
               ),
         ),
-        ChangeNotifierProvider(create: (_) => PlanProvider(hiveService: hs, savingsService: SavingsService(hiveService: hs))),
         ChangeNotifierProvider(
-          create: (ctx) => BudgetProvider(
-            hiveService: hs,
-            expenseProvider: ctx.read<ExpenseProvider>(),
-          ),
+          create:
+              (ctx) => BudgetProvider(
+                hiveService: hs,
+                expenseProvider: ctx.read<ExpenseProvider>(),
+              ),
         ),
         ChangeNotifierProvider(
           create: (_) => SettingsProvider(hiveService: hs),

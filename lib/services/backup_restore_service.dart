@@ -12,7 +12,7 @@ class BackupRestoreService {
   final HiveService _hiveService;
 
   BackupRestoreService({required HiveService hiveService})
-      : _hiveService = hiveService;
+    : _hiveService = hiveService;
 
   /// Mengimpor hasil [ImportResult] ke Hive secara atomik.
   ///
@@ -24,39 +24,33 @@ class BackupRestoreService {
     final prevExpensesById = {
       for (final e in _hiveService.getAllExpenses()) e.id: e,
     };
-    final prevPlansById = {
-      for (final p in _hiveService.getAllPlans()) p.id: p,
+    final prevPlansById = {for (final p in _hiveService.getAllPlans()) p.id: p};
+    final prevBudgetsById = {
+      for (final b in _hiveService.getAllBudgets()) b.id: b,
     };
 
-    if (data.expenses.isNotEmpty) {
-      await _hiveService.addAllExpenses(data.expenses);
-    }
-
-    if (data.plans.isNotEmpty) {
-      try {
+    try {
+      if (data.expenses.isNotEmpty) {
+        await _hiveService.addAllExpenses(data.expenses);
+      }
+      if (data.plans.isNotEmpty) {
         await _hiveService.addAllPlans(data.plans);
-      } catch (_) {
-        _hiveService.resetFailureInjection();
-        if (data.expenses.isNotEmpty) {
-          await _rollbackExpenses(data.expenses, prevExpensesById);
-        }
-        rethrow;
       }
-    }
-
-    if (data.budgets.isNotEmpty) {
-      try {
+      if (data.budgets.isNotEmpty) {
         await _hiveService.addAllBudgets(data.budgets);
-      } catch (_) {
-        _hiveService.resetFailureInjection();
-        if (data.plans.isNotEmpty) {
-          await _rollbackPlans(data.plans, prevPlansById);
-        }
-        if (data.expenses.isNotEmpty) {
-          await _rollbackExpenses(data.expenses, prevExpensesById);
-        }
-        rethrow;
       }
+    } catch (_) {
+      _hiveService.resetFailureInjection();
+      if (data.expenses.isNotEmpty) {
+        await _rollbackExpenses(data.expenses, prevExpensesById);
+      }
+      if (data.plans.isNotEmpty) {
+        await _rollbackPlans(data.plans, prevPlansById);
+      }
+      if (data.budgets.isNotEmpty) {
+        await _rollbackBudgets(data.budgets, prevBudgetsById);
+      }
+      rethrow;
     }
   }
 
@@ -101,6 +95,28 @@ class BackupRestoreService {
     }
     if (toDelete.isNotEmpty) {
       await _hiveService.deleteAllPlansByIds(toDelete);
+    }
+  }
+
+  Future<void> _rollbackBudgets(
+    List<BudgetItem> written,
+    Map<String, BudgetItem> prevById,
+  ) async {
+    final toRestore = <BudgetItem>[];
+    final toDelete = <String>[];
+    for (final b in written) {
+      final prev = prevById[b.id];
+      if (prev != null) {
+        toRestore.add(prev);
+      } else {
+        toDelete.add(b.id);
+      }
+    }
+    if (toRestore.isNotEmpty) {
+      await _hiveService.addAllBudgets(toRestore);
+    }
+    if (toDelete.isNotEmpty) {
+      await _hiveService.deleteAllBudgetsByIds(toDelete);
     }
   }
 

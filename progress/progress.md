@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Batch 1 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **249/249 lulus (0 failed)**. Sebelumnya: migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
-- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time untuk validasi transaksi.
+- **Build Status:** ✅ Batch 2 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **279/279 lulus (0 failed)**. Sebelumnya: Batch 1 249 test; migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
+- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time, Batch 2 mengunci atomisitas transaksi + ledger tabungan.
 
 ## In Progress
 
@@ -19,6 +19,49 @@
 - (none)
 
 ## Recently Completed (2026-12-05)
+
+- **Batch 2 — Atomisitas Transaksi, Ledger Tabungan, dan Integritas Restore**:
+  - `lib/services/savings_service.dart`: `saveExpensesWithAllocations()` (add/voice/split), `updateExpenseWithAllocations()` (edit), `deleteSavingsTransaction()`, `updateSavingsTransactionAmount()`. Plan selalu dibaca ulang dari Hive; validasi sebelum tulis; rollback gabungan plan + income penarikan + expense utama + metadata subscription; legacy orphan aman.
+  - `lib/services/savings_exceptions.dart` [NEW] + `lib/utils/transaction_error_mapper.dart` [NEW]: domain error dan pesan bahasa Indonesia terpusat.
+  - `lib/providers/expense_provider.dart`: add/edit/delete didelegasikan ke `SavingsService`; edit/hapus transaksi `Tabungan`/`planId` otomatis menyinkronkan plan; callback `onPlanDataChanged`; koreksi kamus setelah commit; subscription async/awaited.
+  - `lib/features/transaction/screens/add_expense_screen.dart`: split "Bayar dari Tabungan" (Tabungan + kas), fresh plan dari `PlanProvider` + Hive, komit atomik, kategori manual tanpa `Tabungan`, error mapper.
+  - `lib/features/transaction/screens/edit_expense_screen.dart`: field Tipe/Kategori/plan dikunci untuk mutasi tabungan; edit nominal/date/title lewat `SavingsService.updateSavingsTransactionAmount()`; non-savings memakai edit atomik + alokasi.
+  - `lib/features/shell/screens/main_screen.dart`: voice batch memakai `saveExpensesWithAllocations()` + rollback penuh; `lib/features/home/widgets/expense_options_sheet.dart`: edit/hapus memakai jalur atomik + error mapper.
+  - `lib/services/import_service.dart`: validasi numerik ketat Plan/Budget (`NaN`/`Infinity`/negatif/0/threshold 50..100, alias `alertThreshold`), aman tanpa `AssertionError`.
+  - `lib/services/backup_restore_service.dart`: snapshot + rollback penuh `expenses`, `plans`, dan `budgets`.
+  - `lib/utils/constants.dart`: `manualExpenseCategories`/`manualIncomeCategories` tanpa `Tabungan`; `CategoryPicker` memakai daftar manual.
+  - `lib/main.dart`: satu `SavingsService` untuk `PlanProvider` + `ExpenseProvider`, callback refresh plan.
+  - Test baru/ubah: `savings_service_atomic_test.dart` (14), `expense_provider_savings_test.dart` (8), `constants_test.dart` (3), import +2, widget transaction +3, backup rollback diperkuat.
+  - **Verifikasi**: `flutter analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **279/279 lulus (0 failed)**.
+  - **Chaos Note — Batch 2**:
+    1. Skenario: add expense 200.000 + alokasi 200.000, `failAfterWrites=2` tepat saat expense utama.
+       Titik gagal: `lib/services/savings_service.dart` (`saveExpensesWithAllocations`).
+       Perilaku lama: plan/penarikan bisa tertulis atau transaksi utama parsial.
+       Perbaikan: rollback plan, income penarikan, dan expense utama; rethrow.
+       Bukti: `rollback add: gagal tulis expense utama -> plan, income, expense bersih` (lulus).
+    2. Skenario: voice batch 2 expense + alokasi, gagal pada expense ke-2.
+       Titik gagal: `savings_service.dart` (`saveExpensesWithAllocations`).
+       Perilaku lama: expense pertama tertinggal saat batch gagal.
+       Perbaikan: seluruh ID main/penarikan dihapus dan plan dipulihkan.
+       Bukti: `rollback voice batch: gagal tulis expense ke-2 -> semua bersih` (lulus).
+    3. Skenario: hapus setoran 1.000.000 setelah penarikan 600.000 (sisa plan 400.000).
+       Titik gagal: `savings_service.dart` (`deleteSavingsTransaction`).
+       Perilaku lama: plan bisa minus atau setoran terhapus tanpa sinkron.
+       Perbaikan: tolak dengan `InsufficientSavingsException`; record + plan tetap.
+       Bukti: `hapus setoran ditolak jika saldo plan sudah terpakai` (lulus).
+    4. Skenario: restore backup dengan budgets lama, `addAllBudgets` gagal.
+       Titik gagal: `lib/services/backup_restore_service.dart`.
+       Perilaku lama: budgets lama tidak ikut dirollback.
+       Perbaikan: snapshot/rollback ketiga box.
+       Bukti: `rollback 2: addAllBudgets gagal -> expenses, plans, dan budgets rollback penuh` (lulus).
+    5. Skenario: simpan metadata subscription gagal setelah expense/plan tertulis.
+       Titik gagal: `savings_service.dart` (`saveExpensesWithAllocations`).
+       Perilaku lama: transaksi tersimpan tanpa metadata langganan.
+       Perbaikan: subscription masuk komit atomik; gagal → seluruh transaksi batal.
+       Bukti: `rollback subscription: metadata gagal -> transaksi & plan ikut batal` (lulus).
+  - **Next**: Batch 3 — single-flight/double-submit (`CRIT-05`, `HIGH-08`), lalu Batch 4 parser OCR/STT, Batch 5 budget/notification.
+
+## Recently Completed (2026-12-05) — Batch 1
 
 - **Batch 1 — Satu Definisi Kas, Validasi Murni, Decoupling UI**:
   - `lib/services/cash_balance_service.dart` [NEW]: kas riil all-time (termasuk seluruh mutasi `Tabungan`), `PeriodOperationalFlow`, `ShortfallEvaluation`, `evaluateNewTransaction`, `evaluateEditTransaction`; murni tanpa Flutter.

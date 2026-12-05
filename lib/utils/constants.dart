@@ -104,7 +104,21 @@ class Constants {
     'Lainnya',
   ];
 
-  static bool isSavingsCategory(String category) => category == 'Tabungan';
+  static const String savingsCategory = 'Tabungan';
+
+  static bool isSavingsCategory(String category) => category == savingsCategory;
+
+  /// Kategori yang boleh dipilih pada form transaksi manual.
+  /// `Tabungan` hanya untuk ledger sistem yang selalu membawa `planId`.
+  static const List<String> manualExpenseCategories = [
+    'Makanan',
+    'Transportasi',
+    'Belanja',
+    'Hiburan',
+    'Tagihan',
+    'Kesehatan',
+    'Lainnya',
+  ];
 
   static const List<String> incomeCategories = [
     'Gaji',
@@ -112,6 +126,8 @@ class Constants {
     'Investasi',
     'Lainnya',
   ];
+
+  static const List<String> manualIncomeCategories = incomeCategories;
 
   static const List<String> categories = [
     'Semua Kategori',
@@ -166,17 +182,28 @@ class Constants {
 
   static String getCategoryEmoji(String category) {
     switch (category) {
-      case 'Makanan': return '\u{1F37D}';
-      case 'Transportasi': return '\u{1F697}';
-      case 'Belanja': return '\u{1F6D2}';
-      case 'Hiburan': return '\u{1F3AC}';
-      case 'Tagihan': return '\u{1F4C4}';
-      case 'Kesehatan': return '\u{1F48A}';
-      case 'Tabungan': return '\u{1F4B0}';
-      case 'Gaji': return '\u{1F4B5}';
-      case 'Bonus': return '\u{1F381}';
-      case 'Investasi': return '\u{1F4C8}';
-      default: return '\u{1F4CB}';
+      case 'Makanan':
+        return '\u{1F37D}';
+      case 'Transportasi':
+        return '\u{1F697}';
+      case 'Belanja':
+        return '\u{1F6D2}';
+      case 'Hiburan':
+        return '\u{1F3AC}';
+      case 'Tagihan':
+        return '\u{1F4C4}';
+      case 'Kesehatan':
+        return '\u{1F48A}';
+      case 'Tabungan':
+        return '\u{1F4B0}';
+      case 'Gaji':
+        return '\u{1F4B5}';
+      case 'Bonus':
+        return '\u{1F381}';
+      case 'Investasi':
+        return '\u{1F4C8}';
+      default:
+        return '\u{1F4CB}';
     }
   }
 

@@ -115,19 +115,23 @@ class ImportService {
 
     // Envelope v2: root adalah Map
     if (decoded is Map) {
-      final map = decoded is Map<String, dynamic>
-          ? decoded
-          : Map<String, dynamic>.from(decoded);
+      final map =
+          decoded is Map<String, dynamic>
+              ? decoded
+              : Map<String, dynamic>.from(decoded);
 
-      final expenses = map['expenses'] is List
-          ? _parseExpenseList(map['expenses'] as List)
-          : <Expense>[];
-      final plans = map['plans'] is List
-          ? _parsePlanList(map['plans'] as List)
-          : <PlanItem>[];
-      final budgets = map['budgets'] is List
-          ? _parseBudgetList(map['budgets'] as List)
-          : <BudgetItem>[];
+      final expenses =
+          map['expenses'] is List
+              ? _parseExpenseList(map['expenses'] as List)
+              : <Expense>[];
+      final plans =
+          map['plans'] is List
+              ? _parsePlanList(map['plans'] as List)
+              : <PlanItem>[];
+      final budgets =
+          map['budgets'] is List
+              ? _parseBudgetList(map['budgets'] as List)
+              : <BudgetItem>[];
 
       return ImportResult(expenses: expenses, plans: plans, budgets: budgets);
     }
@@ -140,9 +144,10 @@ class ImportService {
     for (final item in raw) {
       if (item is! Map) continue;
       try {
-        final map = item is Map<String, dynamic>
-            ? item
-            : Map<String, dynamic>.from(item);
+        final map =
+            item is Map<String, dynamic>
+                ? item
+                : Map<String, dynamic>.from(item);
         var exp = Expense.fromMap(map);
         if (!exp.amount.isFinite || exp.amount <= 0) continue;
         if (exp.id.trim().isEmpty || exp.id == 'null') {
@@ -161,12 +166,31 @@ class ImportService {
     for (final item in raw) {
       if (item is! Map) continue;
       try {
-        final map = item is Map<String, dynamic>
-            ? item
-            : Map<String, dynamic>.from(item);
-        final plan = PlanItem.fromMap(map);
-        if (plan.id.trim().isEmpty || plan.id == 'null') continue;
-        plans.add(plan);
+        final map =
+            item is Map<String, dynamic>
+                ? item
+                : Map<String, dynamic>.from(item);
+        final id = (map['id'] ?? '').toString().trim();
+        final title = (map['title'] ?? map['name'] ?? '').toString().trim();
+        final targetAmount = _finiteDouble(map['targetAmount']);
+        final currentAmount = _finiteDouble(map['currentAmount'] ?? 0);
+        if (id.isEmpty ||
+            id == 'null' ||
+            title.isEmpty ||
+            targetAmount == null ||
+            targetAmount <= 0 ||
+            currentAmount == null ||
+            currentAmount < 0) {
+          continue;
+        }
+
+        final normalized =
+            Map<String, dynamic>.from(map)
+              ..['id'] = id
+              ..['title'] = title
+              ..['targetAmount'] = targetAmount
+              ..['currentAmount'] = currentAmount;
+        plans.add(PlanItem.fromMap(normalized));
       } catch (_) {}
     }
     return plans;
@@ -177,24 +201,56 @@ class ImportService {
     for (final item in raw) {
       if (item is! Map) continue;
       try {
-        final map = item is Map<String, dynamic>
-            ? item
-            : Map<String, dynamic>.from(item);
-        final budget = BudgetItem.fromMap(map);
-        if (budget.id.trim().isEmpty || budget.id == 'null') continue;
-        budgets.add(budget);
+        final map =
+            item is Map<String, dynamic>
+                ? item
+                : Map<String, dynamic>.from(item);
+        final id = (map['id'] ?? '').toString().trim();
+        final category = (map['category'] ?? '').toString().trim();
+        final limitAmount = _finiteDouble(map['limitAmount']);
+        final threshold = _finiteDouble(
+          map['threshold'] ?? map['alertThreshold'] ?? 80.0,
+        );
+        if (id.isEmpty ||
+            id == 'null' ||
+            category.isEmpty ||
+            limitAmount == null ||
+            limitAmount <= 0 ||
+            threshold == null ||
+            threshold < 50 ||
+            threshold > 100) {
+          continue;
+        }
+
+        final normalized =
+            Map<String, dynamic>.from(map)
+              ..['id'] = id
+              ..['category'] = category
+              ..['limitAmount'] = limitAmount
+              ..['threshold'] = threshold;
+        budgets.add(BudgetItem.fromMap(normalized));
       } catch (_) {}
     }
     return budgets;
   }
 
+  static double? _finiteDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) {
+      final parsed = value.toDouble();
+      return parsed.isFinite ? parsed : null;
+    }
+    final parsed = double.tryParse(value.toString().trim());
+    return parsed != null && parsed.isFinite ? parsed : null;
+  }
+
   /// Mengurai string CSV transaksi secara toleran terhadap BOM, delimiter `,`/`;`,
   /// urutan header yang berbeda, format angka `1.500,00`, serta baris korup.
   static List<Expense> parseCsvContent(String content) {
-    final normalized = stripBom(content)
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n')
-        .trim();
+    final normalized =
+        stripBom(
+          content,
+        ).replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
     if (normalized.isEmpty) return [];
 
     final firstNewline = normalized.indexOf('\n');
@@ -246,18 +302,28 @@ class ImportService {
   static Map<String, int>? _detectHeaderColumns(List<dynamic> firstRow) {
     final mapping = <String, int>{};
     for (int idx = 0; idx < firstRow.length; idx++) {
-      final key = firstRow[idx]
-          .toString()
-          .toLowerCase()
-          .trim()
-          .replaceAll(RegExp(r'[\s_\-]'), '');
+      final key = firstRow[idx].toString().toLowerCase().trim().replaceAll(
+        RegExp(r'[\s_\-]'),
+        '',
+      );
       if (key == 'id') {
         mapping['id'] = idx;
-      } else if (const {'judul', 'title', 'deskripsi', 'catatan', 'keterangan', 'note'}
-          .contains(key)) {
+      } else if (const {
+        'judul',
+        'title',
+        'deskripsi',
+        'catatan',
+        'keterangan',
+        'note',
+      }.contains(key)) {
         mapping['title'] = idx;
-      } else if (const {'jumlah', 'amount', 'nominal', 'harga', 'total'}
-          .contains(key)) {
+      } else if (const {
+        'jumlah',
+        'amount',
+        'nominal',
+        'harga',
+        'total',
+      }.contains(key)) {
         mapping['amount'] = idx;
       } else if (const {'tanggal', 'date'}.contains(key)) {
         mapping['date'] = idx;
@@ -298,9 +364,10 @@ class ImportService {
     final rawCat = cell('category', 4);
     final category = rawCat.isNotEmpty ? rawCat : 'Lainnya';
     final rawType = cell('type', 6).toLowerCase();
-    final type = const {'income', 'pemasukan', 'masuk', 'in'}.contains(rawType)
-        ? 'income'
-        : 'expense';
+    final type =
+        const {'income', 'pemasukan', 'masuk', 'in'}.contains(rawType)
+            ? 'income'
+            : 'expense';
     final rawPlanId = cell('planId', 7);
     final planId = rawPlanId.isNotEmpty ? rawPlanId : null;
 
@@ -322,7 +389,10 @@ class ImportService {
     if (s.isEmpty) return null;
 
     // Hilangkan prefix mata uang & spasi
-    s = s.replaceAll(RegExp(r'\b(?:rp|idr)\b\.?', caseSensitive: false), '').trim();
+    s =
+        s
+            .replaceAll(RegExp(r'\b(?:rp|idr)\b\.?', caseSensitive: false), '')
+            .trim();
     s = s.replaceAll(RegExp(r'\s+'), '');
     if (s.isEmpty || s.startsWith('-')) return null;
 
@@ -367,8 +437,9 @@ class ImportService {
 
     DateTime? parsed = DateTime.tryParse(dateRaw);
     if (parsed == null) {
-      final dmyMatch =
-          RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$').firstMatch(dateRaw);
+      final dmyMatch = RegExp(
+        r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
+      ).firstMatch(dateRaw);
       if (dmyMatch != null) {
         final day = int.tryParse(dmyMatch.group(1)!);
         final month = int.tryParse(dmyMatch.group(2)!);
@@ -390,21 +461,15 @@ class ImportService {
         parsed.hour == 0 &&
         parsed.minute == 0 &&
         parsed.second == 0) {
-      final tm =
-          RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(timeRaw);
+      final tm = RegExp(
+        r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$',
+      ).firstMatch(timeRaw);
       if (tm != null) {
         final h = int.tryParse(tm.group(1)!) ?? 0;
         final m = int.tryParse(tm.group(2)!) ?? 0;
         final sec = int.tryParse(tm.group(3) ?? '0') ?? 0;
         if (h >= 0 && h < 24 && m >= 0 && m < 60 && sec >= 0 && sec < 60) {
-          parsed = DateTime(
-            parsed.year,
-            parsed.month,
-            parsed.day,
-            h,
-            m,
-            sec,
-          );
+          parsed = DateTime(parsed.year, parsed.month, parsed.day, h, m, sec);
         }
       }
     }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
+import 'package:money_tracker/features/transaction/screens/edit_expense_screen.dart';
+import 'package:money_tracker/features/transaction/widgets/category_picker.dart';
 import 'package:money_tracker/features/transaction/widgets/transaction_options_card.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
@@ -128,6 +130,107 @@ void main() {
         );
       },
     );
+
+    testWidgets('Form manual tidak menampilkan kategori Tabungan', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+
+      await tester.pumpWidget(
+        _buildTestApp(hive: hive, home: const AddExpenseScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tabungan'), findsNothing);
+      expect(find.text('Makanan'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Bayar dari Tabungan melebihi saldo menampilkan konfirmasi split',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final hive = FakeHiveService();
+        await hive.addExpense(
+          Expense(
+            id: 'income-1',
+            title: 'Gaji',
+            amount: 1000000,
+            date: DateTime(2026, 12, 1),
+            category: 'Gaji',
+            type: 'income',
+          ),
+        );
+        await hive.addPlan(
+          PlanItem(
+            id: 'goal-1',
+            title: 'Motor',
+            targetAmount: 5000000,
+            currentAmount: 300000,
+            colorValue: 0xFF2563FF,
+            iconCodePoint: 0xe3b2,
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(hive: hive, home: const AddExpenseScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        for (var i = 0; i < 5; i++) {
+          await tester.tap(find.text('+100rb'));
+          await tester.pump();
+        }
+
+        await tester.ensureVisible(find.text('Bayar dari Tabungan'));
+        await tester.tap(find.text('Bayar dari Tabungan'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Simpan Pengeluaran'));
+        await tester.tap(find.text('Simpan Pengeluaran'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('split_confirm_button')), findsOneWidget);
+        expect(find.textContaining('Bayar Split'), findsWidgets);
+
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+
+        expect(hive.getAllExpenses().length, 1);
+        expect(hive.getAllPlans().single.currentAmount, 300000);
+      },
+    );
+
+    testWidgets('Edit mutasi tabungan mengunci tipe dan kategori', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+      final savingsExpense = Expense(
+        id: 'savings-1',
+        title: 'Setor Motor',
+        amount: 100000,
+        date: DateTime(2026, 12, 1),
+        category: 'Tabungan',
+        type: 'expense',
+        planId: 'goal-1',
+      );
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          hive: hive,
+          home: EditExpenseScreen(
+            expense: savingsExpense,
+            onSave: (_, _) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CategoryPicker), findsNothing);
+      expect(find.text('Pengeluaran'), findsNothing);
+      expect(find.text('Mutasi tabungan · Setoran'), findsOneWidget);
+    });
 
     testWidgets(
       'Kegagalan penulisan Hive saat simpan transaksi menampilkan pesan aman tanpa crash',

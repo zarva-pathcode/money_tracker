@@ -37,11 +37,7 @@ void main() {
   }
 
   BudgetItem makeBudget(String id, double limit) {
-    return BudgetItem(
-      id: id,
-      category: 'Makanan',
-      limitAmount: limit,
-    );
+    return BudgetItem(id: id, category: 'Makanan', limitAmount: limit);
   }
 
   setUp(() {
@@ -65,61 +61,70 @@ void main() {
     });
 
     test(
-        'rollback 1: addAllPlans gagal -> expense baru dihapus & expense lama dipulihkan',
-        () async {
-      await hive.addExpense(makeExpense('e-existing', 10000, title: 'Asli'));
+      'rollback 1: addAllPlans gagal -> expense baru dihapus & expense lama dipulihkan',
+      () async {
+        await hive.addExpense(makeExpense('e-existing', 10000, title: 'Asli'));
 
-      final data = ImportResult(
-        expenses: [
-          makeExpense('e-existing', 99999, title: 'Tertimpa'),
-          makeExpense('e-new', 25000, title: 'Baru'),
-        ],
-        plans: [makePlan('p1', 300000)],
-        budgets: const [],
-      );
+        final data = ImportResult(
+          expenses: [
+            makeExpense('e-existing', 99999, title: 'Tertimpa'),
+            makeExpense('e-new', 25000, title: 'Baru'),
+          ],
+          plans: [makePlan('p1', 300000)],
+          budgets: const [],
+        );
 
-      // 1 = addAllExpenses (sukses), 2 = addAllPlans (gagal)
-      hive.failAfterWrites = 1;
+        // 1 = addAllExpenses (sukses), 2 = addAllPlans (gagal)
+        hive.failAfterWrites = 1;
 
-      await expectLater(
-        () => service.restoreBackup(data),
-        throwsA(isA<HiveError>()),
-      );
+        await expectLater(
+          () => service.restoreBackup(data),
+          throwsA(isA<HiveError>()),
+        );
 
-      final expenses = hive.getAllExpenses();
-      expect(expenses.length, 1);
-      expect(expenses.single.id, 'e-existing');
-      expect(expenses.single.amount, 10000);
-      expect(expenses.single.title, 'Asli');
-      expect(hive.getAllPlans(), isEmpty);
-    });
+        final expenses = hive.getAllExpenses();
+        expect(expenses.length, 1);
+        expect(expenses.single.id, 'e-existing');
+        expect(expenses.single.amount, 10000);
+        expect(expenses.single.title, 'Asli');
+        expect(hive.getAllPlans(), isEmpty);
+      },
+    );
 
     test(
-        'rollback 2: addAllBudgets gagal -> expenses & plans rollback penuh ke kondisi awal',
-        () async {
-      await hive.addPlan(makePlan('p-existing', 150000));
+      'rollback 2: addAllBudgets gagal -> expenses, plans, dan budgets rollback penuh',
+      () async {
+        await hive.addPlan(makePlan('p-existing', 150000));
+        await hive.addBudget(makeBudget('b-existing', 250000));
 
-      final data = ImportResult(
-        expenses: [makeExpense('e1', 50000)],
-        plans: [makePlan('p-existing', 999999), makePlan('p-new', 100000)],
-        budgets: [makeBudget('b1', 400000)],
-      );
+        final data = ImportResult(
+          expenses: [makeExpense('e1', 50000)],
+          plans: [makePlan('p-existing', 999999), makePlan('p-new', 100000)],
+          budgets: [
+            makeBudget('b-existing', 900000),
+            makeBudget('b-new', 400000),
+          ],
+        );
 
-      // 1 = addAllExpenses, 2 = addAllPlans, 3 = addAllBudgets (gagal)
-      hive.failAfterWrites = 2;
+        // 1 = addAllExpenses, 2 = addAllPlans, 3 = addAllBudgets (gagal)
+        hive.failAfterWrites = 2;
 
-      await expectLater(
-        () => service.restoreBackup(data),
-        throwsA(isA<HiveError>()),
-      );
+        await expectLater(
+          () => service.restoreBackup(data),
+          throwsA(isA<HiveError>()),
+        );
 
-      expect(hive.getAllExpenses(), isEmpty);
-      final plans = hive.getAllPlans();
-      expect(plans.length, 1);
-      expect(plans.single.id, 'p-existing');
-      expect(plans.single.currentAmount, 150000);
-      expect(hive.getAllBudgets(), isEmpty);
-    });
+        expect(hive.getAllExpenses(), isEmpty);
+        final plans = hive.getAllPlans();
+        expect(plans.length, 1);
+        expect(plans.single.id, 'p-existing');
+        expect(plans.single.currentAmount, 150000);
+        final budgets = hive.getAllBudgets();
+        expect(budgets.length, 1);
+        expect(budgets.single.id, 'b-existing');
+        expect(budgets.single.limitAmount, 250000);
+      },
+    );
   });
 
   group('BackupRestoreService.clearAllData (chaos)', () {
@@ -127,7 +132,10 @@ void main() {
       await hive.addExpense(makeExpense('e1', 50000));
       await hive.addPlan(makePlan('p1', 200000));
       await hive.addBudget(makeBudget('b1', 500000));
-      await hive.saveSubscription('netflix', {'key': 'netflix', 'title': 'Netflix'});
+      await hive.saveSubscription('netflix', {
+        'key': 'netflix',
+        'title': 'Netflix',
+      });
       await hive.saveWordCorrection('boba', 'Makanan');
 
       await service.clearAllData();
@@ -140,25 +148,29 @@ void main() {
     });
 
     test(
-        'rollback clearAllData: clearAllBudgets gagal -> expenses & plans yang terhapus dipulihkan',
-        () async {
-      await hive.addExpense(makeExpense('e1', 50000));
-      await hive.addPlan(makePlan('p1', 200000));
-      await hive.addBudget(makeBudget('b1', 500000));
-      await hive.saveSubscription('netflix', {'key': 'netflix', 'title': 'Netflix'});
+      'rollback clearAllData: clearAllBudgets gagal -> expenses & plans yang terhapus dipulihkan',
+      () async {
+        await hive.addExpense(makeExpense('e1', 50000));
+        await hive.addPlan(makePlan('p1', 200000));
+        await hive.addBudget(makeBudget('b1', 500000));
+        await hive.saveSubscription('netflix', {
+          'key': 'netflix',
+          'title': 'Netflix',
+        });
 
-      // 1 = clearAllExpenses, 2 = clearAllPlans, 3 = clearAllBudgets (gagal)
-      hive.failAfterWrites = 2;
+        // 1 = clearAllExpenses, 2 = clearAllPlans, 3 = clearAllBudgets (gagal)
+        hive.failAfterWrites = 2;
 
-      await expectLater(
-        () => service.clearAllData(),
-        throwsA(isA<HiveError>()),
-      );
+        await expectLater(
+          () => service.clearAllData(),
+          throwsA(isA<HiveError>()),
+        );
 
-      expect(hive.getAllExpenses().length, 1);
-      expect(hive.getAllPlans().length, 1);
-      expect(hive.getAllBudgets().length, 1);
-      expect(hive.getAllSubscriptions().length, 1);
-    });
+        expect(hive.getAllExpenses().length, 1);
+        expect(hive.getAllPlans().length, 1);
+        expect(hive.getAllBudgets().length, 1);
+        expect(hive.getAllSubscriptions().length, 1);
+      },
+    );
   });
 }
