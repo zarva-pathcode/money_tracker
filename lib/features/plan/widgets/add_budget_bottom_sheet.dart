@@ -28,6 +28,8 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
   String _granularity = 'monthly'; // 'daily', 'weekly', 'monthly'
   int _cursorPosition = 0;
   bool _showCustomKeyboard = false;
+  bool _isSaving = false;
+  final String _submissionIdempotencyKey = const Uuid().v4();
 
   final List<String> _expenseCategories = Constants.expenseCategories;
 
@@ -43,8 +45,9 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
       double displayAmount = limit;
       if (_granularity == 'daily') displayAmount = limit / 30;
       if (_granularity == 'weekly') displayAmount = limit / 4;
-      _amountController.text =
-          Formatters.formatNumberInput(displayAmount.toInt().toString());
+      _amountController.text = Formatters.formatNumberInput(
+        displayAmount.toInt().toString(),
+      );
     } else {
       _amountController.text = '';
       _selectedCategory =
@@ -70,7 +73,10 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     int unformattedCursor = currentText.length;
     if (_cursorPosition >= 0 && _cursorPosition <= formattedText.length) {
       unformattedCursor =
-          formattedText.substring(0, _cursorPosition).replaceAll('.', '').length;
+          formattedText
+              .substring(0, _cursorPosition)
+              .replaceAll('.', '')
+              .length;
     }
 
     if (value == '.000') {
@@ -78,13 +84,15 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
         _updateTextField('000', 3);
       } else {
         if (currentText.length + 3 > 15) return;
-        final newText = '${currentText.substring(0, unformattedCursor)}000'
+        final newText =
+            '${currentText.substring(0, unformattedCursor)}000'
             '${currentText.substring(unformattedCursor)}';
         _updateTextField(newText, unformattedCursor + 3);
       }
     } else {
       if (currentText.length + 1 > 15) return;
-      final newText = '${currentText.substring(0, unformattedCursor)}$value'
+      final newText =
+          '${currentText.substring(0, unformattedCursor)}$value'
           '${currentText.substring(unformattedCursor)}';
       _updateTextField(newText, unformattedCursor + 1);
     }
@@ -97,11 +105,15 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     int unformattedCursor = currentText.length;
     if (_cursorPosition >= 0 && _cursorPosition <= formattedText.length) {
       unformattedCursor =
-          formattedText.substring(0, _cursorPosition).replaceAll('.', '').length;
+          formattedText
+              .substring(0, _cursorPosition)
+              .replaceAll('.', '')
+              .length;
     }
 
     if (unformattedCursor > 0) {
-      final newText = currentText.substring(0, unformattedCursor - 1) +
+      final newText =
+          currentText.substring(0, unformattedCursor - 1) +
           currentText.substring(unformattedCursor);
       _updateTextField(newText, unformattedCursor - 1);
     }
@@ -110,12 +122,15 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
   void _updateTextField(String newText, int newCursorPosition) {
     final formattedText = Formatters.formatNumberInput(newText);
     final textBeforeCursor = newText.substring(0, newCursorPosition);
-    final formattedBeforeCursor = Formatters.formatNumberInput(textBeforeCursor);
+    final formattedBeforeCursor = Formatters.formatNumberInput(
+      textBeforeCursor,
+    );
     final adjustedCursor = formattedBeforeCursor.length;
 
     _amountController.text = formattedText;
-    _amountController.selection =
-        TextSelection.collapsed(offset: adjustedCursor);
+    _amountController.selection = TextSelection.collapsed(
+      offset: adjustedCursor,
+    );
     setState(() {
       _cursorPosition = adjustedCursor;
     });
@@ -149,7 +164,28 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    var completed = false;
+    try {
+      completed = await _performSubmit();
+      if (completed && mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan anggaran. Silakan coba lagi.'),
+          ),
+        );
+      }
+    } finally {
+      if (!completed && mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<bool> _performSubmit() async {
     final rawInput = Formatters.parseFormattedNumber(_amountController.text);
     final selectedCat = _selectedCategory;
     if (rawInput <= 0 || selectedCat == null) {
@@ -158,7 +194,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
           content: Text('Pilih kategori dan atur jumlah nominal lebih dari 0'),
         ),
       );
-      return;
+      return false;
     }
 
     double finalLimit = rawInput;
@@ -169,28 +205,38 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
     }
 
     final editing = widget.budgetToEdit;
-    if (editing != null) {
-      final updatedBudget = BudgetItem(
-        id: editing.id,
-        category: selectedCat,
-        limitAmount: finalLimit,
-        threshold: _threshold,
-        granularity: _granularity,
-      );
-      Provider.of<BudgetProvider>(context, listen: false)
-          .updateBudget(updatedBudget);
-    } else {
-      final newBudget = BudgetItem(
-        id: const Uuid().v4(),
-        category: selectedCat,
-        limitAmount: finalLimit,
-        threshold: _threshold,
-        granularity: _granularity,
-      );
-      Provider.of<BudgetProvider>(context, listen: false).addBudget(newBudget);
+    final budgetProvider = Provider.of<BudgetProvider>(context, listen: false);
+    try {
+      if (editing != null) {
+        final updatedBudget = BudgetItem(
+          id: editing.id,
+          category: selectedCat,
+          limitAmount: finalLimit,
+          threshold: _threshold,
+          granularity: _granularity,
+        );
+        await budgetProvider.updateBudget(updatedBudget);
+      } else {
+        final newBudget = BudgetItem(
+          id: _submissionIdempotencyKey,
+          category: selectedCat,
+          limitAmount: finalLimit,
+          threshold: _threshold,
+          granularity: _granularity,
+        );
+        await budgetProvider.addBudget(newBudget);
+      }
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan anggaran. Silakan coba lagi.'),
+          ),
+        );
+      }
+      return false;
     }
-
-    Navigator.pop(context);
   }
 
   Widget _buildGranularityTab(String value, String label) {
@@ -243,9 +289,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
           children: [
             AppGlassSheet.headerRow(
               title: Text(
-                widget.budgetToEdit != null
-                    ? 'Edit Anggaran'
-                    : 'Atur Anggaran',
+                widget.budgetToEdit != null ? 'Edit Anggaran' : 'Atur Anggaran',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -287,9 +331,12 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppTheme.electricCobalt.withValues(alpha: 0.14)
-                            : Colors.white.withValues(alpha: 0.72),
+                        color:
+                            isSelected
+                                ? AppTheme.electricCobalt.withValues(
+                                  alpha: 0.14,
+                                )
+                                : Colors.white.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(17),
                       ),
                       alignment: Alignment.center,
@@ -299,9 +346,10 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
                           fontSize: 12,
                           fontWeight:
                               isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected
-                              ? AppTheme.electricCobalt
-                              : AppTheme.deepInk,
+                          color:
+                              isSelected
+                                  ? AppTheme.electricCobalt
+                                  : AppTheme.deepInk,
                         ),
                       ),
                     ),
@@ -324,8 +372,10 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
             ),
             const SizedBox(height: 4),
             InkWell(
-              onTap: () =>
-                  setState(() => _showCustomKeyboard = !_showCustomKeyboard),
+              onTap:
+                  () => setState(
+                    () => _showCustomKeyboard = !_showCustomKeyboard,
+                  ),
               borderRadius: BorderRadius.circular(12),
               child: SizedBox(
                 width: double.infinity,
@@ -340,9 +390,10 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.9,
-                      color: _amountController.text.isEmpty
-                          ? AppTheme.mutedText
-                          : AppTheme.deepInk,
+                      color:
+                          _amountController.text.isEmpty
+                              ? AppTheme.mutedText
+                              : AppTheme.deepInk,
                       fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
@@ -389,10 +440,8 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 5,
-                thumbShape:
-                    const RoundSliderThumbShape(enabledThumbRadius: 9),
-                overlayShape:
-                    const RoundSliderOverlayShape(overlayRadius: 16),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
               ),
               child: Slider(
                 value: _threshold,
@@ -429,7 +478,7 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: _submit,
+                onPressed: _isSaving ? null : _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.electricCobalt,
                   foregroundColor: AppTheme.white,
@@ -438,9 +487,12 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-                child: const Text(
-                  'Simpan Anggaran',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                child: Text(
+                  _isSaving ? 'Menyimpan...' : 'Simpan Anggaran',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

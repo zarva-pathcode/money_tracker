@@ -221,7 +221,7 @@ void main() {
           hive: hive,
           home: EditExpenseScreen(
             expense: savingsExpense,
-            onSave: (_, _) async {},
+            onSave: (_, _, _) async {},
           ),
         ),
       );
@@ -230,6 +230,66 @@ void main() {
       expect(find.byType(CategoryPicker), findsNothing);
       expect(find.text('Pengeluaran'), findsNothing);
       expect(find.text('Mutasi tabungan · Setoran'), findsOneWidget);
+    });
+
+    testWidgets('Tap ganda Simpan Pengeluaran hanya menulis satu transaksi', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+      await hive.addExpense(
+        Expense(
+          id: 'saldo-awal',
+          title: 'Saldo awal',
+          amount: 2000000,
+          date: DateTime(2026, 12, 1),
+          category: 'Gaji',
+          type: 'income',
+        ),
+      );
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          hive: hive,
+          home: Builder(
+            builder:
+                (context) => Scaffold(
+                  body: Center(
+                    child: ElevatedButton(
+                      onPressed:
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const AddExpenseScreen(),
+                            ),
+                          ),
+                      child: const Text('Buka Form'),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buka Form'));
+      await tester.pumpAndSettle();
+
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.text('+100rb'));
+        await tester.pump();
+      }
+
+      // Panggil handler dua kali tanpa pump di antaranya: guard sinkron
+      // harus menolak submit ke-2.
+      final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+      button.onPressed!();
+      button.onPressed!();
+      await tester.pumpAndSettle();
+
+      final expenses =
+          hive.getAllExpenses().where((e) => e.type == 'expense').toList();
+      expect(expenses.length, 1);
+      expect(expenses.single.amount, 500000);
     });
 
     testWidgets(

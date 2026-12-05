@@ -56,6 +56,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   PlanItem? _selectedGoal;
   List<PlanItem> _plans = [];
   bool _isSubscription = false;
+  bool _isSaving = false;
+  final String _submissionIdempotencyKey = const Uuid().v4();
 
   // Focus Nodes untuk mengatur perpindahan kursor
   final FocusNode _titleFocusNode = FocusNode();
@@ -398,7 +400,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ],
                   ),
                   child: ElevatedButton.icon(
-                    onPressed: () => _saveExpense(),
+                    onPressed: _isSaving ? null : _saveExpense,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.electricCobalt,
                       foregroundColor: AppTheme.white,
@@ -414,7 +416,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       strokeWidth: 2.2,
                     ),
                     label: Text(
-                      _transactionType == 'expense'
+                      _isSaving
+                          ? 'Menyimpan...'
+                          : _transactionType == 'expense'
                           ? 'Simpan Pengeluaran'
                           : 'Simpan Pemasukan',
                       style: const TextStyle(
@@ -467,12 +471,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   Future<void> _saveExpense() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    var completed = false;
+    try {
+      completed = await _performSave();
+      if (completed && mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) _showMessage(mapTransactionError(error));
+    } finally {
+      if (!completed && mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<bool> _performSave() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
     if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Jumlah harus lebih dari 0")),
-      );
-      return;
+      _showMessage('Jumlah harus lebih dari 0');
+      return false;
     }
 
     final expenseProvider = Provider.of<ExpenseProvider>(
@@ -499,7 +516,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           final selectedId = _selectedGoal?.id;
           if (selectedId == null) {
             _showMessage('Pilih target tabungan terlebih dahulu.');
-            return;
+            return false;
           }
           final freshGoal =
               planProvider.plans
@@ -509,14 +526,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             _showMessage(
               'Target tabungan sudah tidak tersedia. Muat ulang lalu coba lagi.',
             );
-            return;
+            return false;
           }
           if (freshGoal.currentAmount <= 0) {
             _showMessage(
               'Saldo tabungan "${freshGoal.title}" Rp 0. '
               'Bayar menggunakan kas dompet.',
             );
-            return;
+            return false;
           }
 
           if (amount <= freshGoal.currentAmount) {
@@ -529,7 +546,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               fromPlan,
               fromWallet,
             );
-            if (!confirmed) return;
+            if (!confirmed) return false;
             allocations[freshGoal.id] = fromPlan;
 
             final otherPlans = planProvider.plans
@@ -544,7 +561,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               totalSavingsBalance: otherSavings,
             );
             final extra = await _resolveOverspend(evaluation, otherPlans);
-            if (extra == null) return;
+            if (extra == null) return false;
             allocations.addAll(extra);
           }
         } else {
@@ -554,7 +571,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             totalSavingsBalance: planProvider.totalSavingsBalance,
           );
           final extra = await _resolveOverspend(evaluation, planProvider.plans);
-          if (extra == null) return;
+          if (extra == null) return false;
           allocations.addAll(extra);
         }
       }
@@ -585,11 +602,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         subscriptionKey: subscriptionKey,
         subscriptionData: subscriptionData,
         timestamp: _selectedDate,
+        idempotencyKey: _submissionIdempotencyKey,
       );
       planProvider.reload();
-      if (mounted) Navigator.pop(context);
+      return true;
     } catch (error) {
       if (mounted) _showMessage(mapTransactionError(error));
+      return false;
     }
   }
 

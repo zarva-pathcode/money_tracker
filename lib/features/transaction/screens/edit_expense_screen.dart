@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
@@ -26,6 +27,7 @@ class EditExpenseScreen extends StatefulWidget {
   final Future<void> Function(
     Expense updatedExpense,
     Map<String, double> allocations,
+    String? idempotencyKey,
   )
   onSave;
 
@@ -53,6 +55,8 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   late String _transactionType;
 
   bool _showCustomKeyboard = false;
+  bool _isSaving = false;
+  final String _submissionIdempotencyKey = const Uuid().v4();
 
   bool get _isSavingsTransaction =>
       widget.expense.planId != null ||
@@ -326,7 +330,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                     ],
                   ),
                   child: ElevatedButton.icon(
-                    onPressed: () => _saveExpense(),
+                    onPressed: _isSaving ? null : _saveExpense,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.electricCobalt,
                       foregroundColor: AppTheme.white,
@@ -341,9 +345,9 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                       size: 18,
                       strokeWidth: 2.2,
                     ),
-                    label: const Text(
-                      'Update Transaksi',
-                      style: TextStyle(
+                    label: Text(
+                      _isSaving ? 'Menyimpan...' : 'Update Transaksi',
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -393,12 +397,31 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   }
 
   Future<void> _saveExpense() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    var completed = false;
+    try {
+      completed = await _performSave();
+      if (completed && mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mapTransactionError(error))));
+      }
+    } finally {
+      if (!completed && mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<bool> _performSave() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Jumlah harus lebih dari 0")),
       );
-      return;
+      return false;
     }
 
     try {
@@ -411,9 +434,12 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       );
 
       if (_isSavingsTransaction) {
-        await widget.onSave(updatedExpense, const {});
-        if (mounted) Navigator.pop(context);
-        return;
+        await widget.onSave(
+          updatedExpense,
+          const {},
+          _submissionIdempotencyKey,
+        );
+        return true;
       }
 
       final expenseProvider = Provider.of<ExpenseProvider>(
@@ -431,16 +457,21 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         evaluation,
         planProvider.plans,
       );
-      if (allocations == null) return;
+      if (allocations == null) return false;
 
-      await widget.onSave(updatedExpense, allocations);
-      if (mounted) Navigator.pop(context);
+      await widget.onSave(
+        updatedExpense,
+        allocations,
+        _submissionIdempotencyKey,
+      );
+      return true;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(mapTransactionError(error))));
       }
+      return false;
     }
   }
 

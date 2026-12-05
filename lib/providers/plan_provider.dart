@@ -44,10 +44,12 @@ class PlanProvider with ChangeNotifier {
     PlanItem plan, {
     required double initialAmount,
     ExpenseProvider? expenseProvider,
+    String? idempotencyKey,
   }) async {
     await _savingsService.createPlanWithInitial(
       plan: plan,
       initialAmount: initialAmount,
+      idempotencyKey: idempotencyKey,
     );
     _loadPlans();
     expenseProvider?.loadExpenses();
@@ -62,12 +64,17 @@ class PlanProvider with ChangeNotifier {
     String id,
     double amount, {
     ExpenseProvider? expenseProvider,
+    String? idempotencyKey,
   }) async {
     final index = _plans.indexWhere((p) => p.id == id);
     if (index == -1) {
       throw ArgumentError('Target tabungan tidak ditemukan');
     }
-    await _savingsService.deposit(plan: _plans[index], amount: amount);
+    await _savingsService.deposit(
+      plan: _plans[index],
+      amount: amount,
+      idempotencyKey: idempotencyKey,
+    );
     _loadPlans();
     expenseProvider?.loadExpenses();
   }
@@ -76,12 +83,17 @@ class PlanProvider with ChangeNotifier {
     String id,
     double amount, {
     ExpenseProvider? expenseProvider,
+    String? idempotencyKey,
   }) async {
     final index = _plans.indexWhere((p) => p.id == id);
     if (index == -1) {
       throw ArgumentError('Target tabungan tidak ditemukan');
     }
-    await _savingsService.withdraw(plan: _plans[index], amount: amount);
+    await _savingsService.withdraw(
+      plan: _plans[index],
+      amount: amount,
+      idempotencyKey: idempotencyKey,
+    );
     _loadPlans();
     expenseProvider?.loadExpenses();
   }
@@ -90,6 +102,7 @@ class PlanProvider with ChangeNotifier {
     required String planId,
     required Expense expense,
     ExpenseProvider? expenseProvider,
+    String? idempotencyKey,
   }) async {
     final index = _plans.indexWhere((p) => p.id == planId);
     if (index == -1) {
@@ -98,6 +111,7 @@ class PlanProvider with ChangeNotifier {
     await _savingsService.payExpenseFromSavings(
       plan: _plans[index],
       expense: expense,
+      idempotencyKey: idempotencyKey,
     );
     _loadPlans();
     expenseProvider?.loadExpenses();
@@ -107,6 +121,7 @@ class PlanProvider with ChangeNotifier {
     String id, {
     bool returnFundsToWallet = true,
     ExpenseProvider? expenseProvider,
+    String? idempotencyKey,
   }) async {
     final index = _plans.indexWhere((p) => p.id == id);
     if (index == -1) {
@@ -118,7 +133,10 @@ class PlanProvider with ChangeNotifier {
     final plan = _plans[index];
 
     if (returnFundsToWallet) {
-      await _savingsService.deleteWithRefund(plan: plan);
+      await _savingsService.deleteWithRefund(
+        plan: plan,
+        idempotencyKey: idempotencyKey,
+      );
       _loadPlans();
       expenseProvider?.loadExpenses();
       return;
@@ -133,27 +151,29 @@ class PlanProvider with ChangeNotifier {
     _loadPlans();
   }
 
-  Future<void> addFundToPlan(String id, double amount) async {
-    final index = _plans.indexWhere((p) => p.id == id);
-    if (index != -1) {
-      final plan = _plans[index];
-      final updatedPlan = plan.copyWith(
-        currentAmount: plan.currentAmount + amount,
-      );
-      await updatePlan(updatedPlan);
-    }
+  Future<void> addFundToPlan(
+    String id,
+    double amount, {
+    String? idempotencyKey,
+  }) async {
+    await _savingsService.adjustPlanBalance(
+      planId: id,
+      delta: amount,
+      idempotencyKey: idempotencyKey,
+    );
+    _loadPlans();
   }
 
-  Future<void> withdrawFromPlan(String id, double amount) async {
-    final index = _plans.indexWhere((p) => p.id == id);
-    if (index != -1) {
-      final plan = _plans[index];
-      final newCurrentAmount = (plan.currentAmount - amount).clamp(
-        0.0,
-        plan.currentAmount,
-      );
-      final updatedPlan = plan.copyWith(currentAmount: newCurrentAmount);
-      await updatePlan(updatedPlan);
-    }
+  Future<void> withdrawFromPlan(
+    String id,
+    double amount, {
+    String? idempotencyKey,
+  }) async {
+    await _savingsService.adjustPlanBalance(
+      planId: id,
+      delta: -amount,
+      idempotencyKey: idempotencyKey,
+    );
+    _loadPlans();
   }
 }

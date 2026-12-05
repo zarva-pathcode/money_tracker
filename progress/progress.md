@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-05
-- **Build Status:** ✅ Batch 2 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **279/279 lulus (0 failed)**. Sebelumnya: Batch 1 249 test; migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
-- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time, Batch 2 mengunci atomisitas transaksi + ledger tabungan.
+- **Build Status:** ✅ Batch 3 selesai. `flutter analyze` 0 error/0 warning, 9 info pre-existing. `flutter test --reporter=compact` **292/292 lulus (0 failed)**. Sebelumnya: Batch 2 279 test; Batch 1 249 test; migrasi Opsi B feature-first + redesign UI/FigCraft (227 test).
+- **App Status:** Functional — all core features working; Batch 1 menyatukan kas riil all-time, Batch 2 mengunci atomisitas transaksi + ledger tabungan, Batch 3 mengunci double-submit dan serialisasi mutasi uang.
 
 ## In Progress
 
@@ -17,6 +17,47 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-05) — Batch 3
+
+- **Batch 3 — Single-Flight Guard, Service Serialization, dan Idempotency Aksi Uang**:
+  - `lib/utils/single_flight_guard.dart` [NEW]: `SingleFlightExecutor`, `IdempotencyGuard` (TTL + LRU completed cache), dan `runSingleFlight`; murni Dart tanpa Flutter.
+  - `lib/services/savings_service.dart`: seluruh mutasi uang masuk antrean `_serialize`; dukungan `idempotencyKey` pada deposit/withdraw/create/delete/pay/save/update/delete-ledger/edit; plan selalu dibaca ulang dari Hive di dalam antrean; `adjustPlanBalance` untuk jalur plan-only lama.
+  - `lib/providers/plan_provider.dart`: idempotency key diteruskan ke `SavingsService`; `addFundToPlan`/`withdrawFromPlan` dirutekan ke `adjustPlanBalance` yang terserialisasi.
+  - `lib/providers/expense_provider.dart`: idempotency key diteruskan pada add/addAll/save/edit/update/delete.
+  - `lib/features/transaction/screens/{add,edit}_expense_screen.dart`: `_isSaving` sinkron di awal handler, key sekali per form, CTA disabled + label "Menyimpan...", reset saat batal/error.
+  - `lib/features/plan/screens/add_plan_screen.dart`, `lib/features/plan/widgets/{add_fund,withdraw_fund,add_budget}_bottom_sheet.dart`: guard yang sama; withdraw memakai plan fresh; budget memakai key sebagai ID agar retry idempoten.
+  - `lib/features/home/widgets/expense_options_sheet.dart`: stateful delete guard (`_isDeleting`, `_isDeleteDialogOpen`), dialog mengembalikan keputusan lalu eksekusi satu kali.
+  - `lib/features/shell/screens/main_screen.dart`: `_stopAndSave` dibungkus `SingleFlightExecutor`, guard start/cancel, dan `idempotencyKey` untuk batch voice.
+  - Test baru: `test/utils/single_flight_guard_test.dart` (7), `test/services/savings_service_concurrency_test.dart` (5), widget double-tap Add (1).
+  - **Verifikasi**: `flutter analyze` 0 error/0 warning (9 info pre-existing); `flutter test --reporter=compact` **292/292 lulus (0 failed)**; `dart format` file Batch 3 dijalankan.
+  - **Chaos Note — Batch 3**:
+    1. Skenario: dua `deposit` paralel 600.000 pada plan snapshot 1.000.000.
+       Titik gagal: `lib/services/savings_service.dart` (`deposit`/`_serialize`).
+       Perilaku lama: kedua penulisan memakai snapshot 1.000.000 → plan 1.600.000.
+       Perbaikan: antrean mutasi + fresh plan dari Hive.
+       Bukti: `dua setoran paralel memakai saldo plan terbaru` → plan 2.200.000, 2 expense (lulus).
+    2. Skenario: dua `withdraw` paralel 600.000 pada plan 1.000.000.
+       Titik gagal: `savings_service.dart` (`withdraw`).
+       Perilaku lama: dompet +1.200.000, plan bisa tertimpa snapshot basi.
+       Perbaikan: eksekusi serial; penarikan kedua divalidasi terhadap saldo 400.000.
+       Bukti: `dua penarikan paralel: hanya satu yang lolos` → plan 400.000, 1 income (lulus).
+    3. Skenario: handler Simpan Pengeluaran dipanggil dua kali tanpa pump.
+       Titik gagal: `lib/features/transaction/screens/add_expense_screen.dart` (`_saveExpense`).
+       Perilaku lama: dua expense identik bisa tertulis.
+       Perbaikan: `_isSaving` dijaga sebelum await + idempotency key.
+       Bukti: `Tap ganda Simpan Pengeluaran hanya menulis satu transaksi` (lulus).
+    4. Skenario: `failAfterWrites=0` saat menyimpan transaksi dengan key, lalu retry key yang sama.
+       Titik gagal: `savings_service.dart` (`_runMutation`/`IdempotencyGuard`).
+       Perilaku lama: key bisa dianggap selesai walau write gagal, atau retry dobel.
+       Perbaikan: key hanya completed setelah sukses; error melepas in-flight.
+       Bukti: `gagal tulis tidak menandai completed; retry key sama boleh` (lulus).
+    5. Skenario: dua `_stopAndSave` voice / tap overlay saat `stopListening()` masih await.
+       Titik gagal: `lib/features/shell/screens/main_screen.dart` (`_stopAndSave`).
+       Perilaku lama: dua batch voice diproses dari teks yang sama.
+       Perbaikan: `SingleFlightExecutor('voice-stop-save')` + guard cancel/start.
+       Bukti: `panggilan paralel dengan operationKey sama menjalankan aksi sekali` (lulus).
+  - **Next**: Batch 4 — parser OCR/STT dan AndroidManifest (`HIGH-09`, `HIGH-10`, `HIGH-11`), lalu Batch 5 budget/notification.
 
 ## Recently Completed (2026-12-05)
 
@@ -59,7 +100,7 @@
        Perilaku lama: transaksi tersimpan tanpa metadata langganan.
        Perbaikan: subscription masuk komit atomik; gagal → seluruh transaksi batal.
        Bukti: `rollback subscription: metadata gagal -> transaksi & plan ikut batal` (lulus).
-  - **Next**: Batch 3 — single-flight/double-submit (`CRIT-05`, `HIGH-08`), lalu Batch 4 parser OCR/STT, Batch 5 budget/notification.
+  - **Next**: Batch 3 single-flight/double-submit sudah selesai (lihat entri Batch 3); lanjut Batch 4 parser OCR/STT, Batch 5 budget/notification.
 
 ## Recently Completed (2026-12-05) — Batch 1
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
@@ -8,6 +9,7 @@ import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
+import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 
 /// Bottom sheet Setor Tabungan bergaya Floating Frosted Glass (Sheet 15).
@@ -23,6 +25,8 @@ class AddFundBottomSheet extends StatefulWidget {
 class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
   final _amountController = TextEditingController();
   late final NumericInputController _numericInput;
+  bool _isSaving = false;
+  final String _submissionIdempotencyKey = const Uuid().v4();
 
   @override
   void initState() {
@@ -72,46 +76,69 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
     setState(() {
       final current = Formatters.parseFormattedNumber(_amountController.text);
       final newAmount = current + amount;
-      _amountController.text =
-          Formatters.formatNumberInput(newAmount.toInt().toString());
+      _amountController.text = Formatters.formatNumberInput(
+        newAmount.toInt().toString(),
+      );
       _numericInput.updateCursorPosition();
     });
   }
 
   Future<void> _submit() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    var completed = false;
+    try {
+      completed = await _performSubmit();
+      if (completed && mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mapTransactionError(error))));
+      }
+    } finally {
+      if (!completed && mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<bool> _performSubmit() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Jumlah harus lebih dari 0')),
       );
-      return;
+      return false;
     }
 
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
-    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
 
     try {
       await planProvider.depositToPlan(
         widget.plan.id,
         amount,
         expenseProvider: expenseProvider,
+        idempotencyKey: _submissionIdempotencyKey,
       );
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
+      return true;
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menambah saldo tabungan. Silakan coba lagi.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mapTransactionError(error))));
       }
+      return false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final remaining =
-        (widget.plan.targetAmount - widget.plan.currentAmount).clamp(0.0, double.infinity);
+    final remaining = (widget.plan.targetAmount - widget.plan.currentAmount)
+        .clamp(0.0, double.infinity);
     final compact = NumberFormat.compactCurrency(
       locale: 'id_ID',
       symbol: 'Rp ',
@@ -138,13 +165,16 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
                 ),
               ),
               trailing: Text(
-                remaining > 0 ? 'Kurang ${compact.format(remaining)}' : 'Tercapai',
+                remaining > 0
+                    ? 'Kurang ${compact.format(remaining)}'
+                    : 'Tercapai',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: remaining > 0
-                      ? AppTheme.slateText
-                      : AppTheme.emeraldPositive,
+                  color:
+                      remaining > 0
+                          ? AppTheme.slateText
+                          : AppTheme.emeraldPositive,
                   fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
@@ -167,9 +197,10 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.9,
-                        color: value.text.isEmpty
-                            ? AppTheme.mutedText
-                            : AppTheme.deepInk,
+                        color:
+                            value.text.isEmpty
+                                ? AppTheme.mutedText
+                                : AppTheme.deepInk,
                         fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
@@ -210,7 +241,7 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: _submit,
+                onPressed: _isSaving ? null : _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.electricCobalt,
                   foregroundColor: AppTheme.white,
@@ -219,9 +250,12 @@ class _AddFundBottomSheetState extends State<AddFundBottomSheet> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-                child: const Text(
-                  'Setor Sekarang',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                child: Text(
+                  _isSaving ? 'Menyimpan...' : 'Setor Sekarang',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

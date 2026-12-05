@@ -316,18 +316,27 @@ class ExpenseProvider with ChangeNotifier {
     return match ?? title;
   }
 
-  Future<void> addExpense(Expense expense, {String? sttCategory}) async {
+  Future<void> addExpense(
+    Expense expense, {
+    String? sttCategory,
+    String? idempotencyKey,
+  }) async {
     await saveExpensesWithAllocations(
       expenses: [expense],
       allocations: const {},
       sttCategory: sttCategory,
+      idempotencyKey: idempotencyKey,
     );
   }
 
-  Future<void> addAllExpenses(List<Expense> expenses) async {
+  Future<void> addAllExpenses(
+    List<Expense> expenses, {
+    String? idempotencyKey,
+  }) async {
     await saveExpensesWithAllocations(
       expenses: expenses,
       allocations: const {},
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -342,6 +351,7 @@ class ExpenseProvider with ChangeNotifier {
     String? subscriptionKey,
     Map<String, dynamic>? subscriptionData,
     DateTime? timestamp,
+    String? idempotencyKey,
   }) async {
     if (expenses.isEmpty && allocations.isEmpty) return;
     final resolved = expenses
@@ -354,6 +364,7 @@ class ExpenseProvider with ChangeNotifier {
       timestamp: timestamp ?? DateTime.now(),
       subscriptionKey: subscriptionKey,
       subscriptionData: subscriptionData,
+      idempotencyKey: idempotencyKey,
     );
 
     if (sttCategory != null && resolved.isNotEmpty) {
@@ -470,6 +481,7 @@ class ExpenseProvider with ChangeNotifier {
     Expense updatedExpense, {
     String? sttCategory,
     bool allowNegativeCash = false,
+    String? idempotencyKey,
   }) async {
     final original = _findKnownExpense(updatedExpense.id);
     await updateExpenseWithAllocations(
@@ -478,6 +490,7 @@ class ExpenseProvider with ChangeNotifier {
       allocations: const {},
       sttCategory: sttCategory,
       allowNegativeCash: allowNegativeCash,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -489,6 +502,7 @@ class ExpenseProvider with ChangeNotifier {
     required Map<String, double> allocations,
     String? sttCategory,
     bool allowNegativeCash = false,
+    String? idempotencyKey,
   }) async {
     final resolvedTitle = _resolveTitle(updated.title);
     final resolved = updated.copyWith(title: resolvedTitle);
@@ -513,6 +527,7 @@ class ExpenseProvider with ChangeNotifier {
         newTitle: resolved.title,
         newDate: resolved.date,
         allowNegativeCash: allowNegativeCash,
+        idempotencyKey: idempotencyKey,
       );
       await _saveCorrectionIfNeeded(
         sttCategory,
@@ -529,6 +544,7 @@ class ExpenseProvider with ChangeNotifier {
       updatedExpense: resolved,
       allocations: allocations,
       timestamp: resolved.date,
+      idempotencyKey: idempotencyKey,
     );
     await _saveCorrectionIfNeeded(
       sttCategory,
@@ -539,10 +555,13 @@ class ExpenseProvider with ChangeNotifier {
     if (allocations.isNotEmpty) _onPlanDataChanged?.call();
   }
 
-  Future<void> deleteExpense(String id) async {
+  Future<void> deleteExpense(String id, {String? idempotencyKey}) async {
     final original = _findKnownExpense(id);
     if (original != null && _isSavingsTransaction(original)) {
-      await _savingsService.deleteSavingsTransaction(original);
+      await _savingsService.deleteSavingsTransaction(
+        original,
+        idempotencyKey: idempotencyKey,
+      );
       loadExpenses();
       _onPlanDataChanged?.call();
       return;

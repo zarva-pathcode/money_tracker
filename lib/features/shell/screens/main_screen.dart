@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
+import 'package:money_tracker/utils/single_flight_guard.dart';
 import 'package:money_tracker/features/home/screens/home_screen.dart';
 import 'package:money_tracker/features/report/screens/monthly_report_screen.dart';
 import 'package:money_tracker/features/plan/screens/plan_screen.dart';
@@ -37,6 +39,7 @@ class _MainScreenState extends State<MainScreen>
   final GlobalKey<PlanScreenState> _planKey = GlobalKey<PlanScreenState>();
 
   final SpeechService _speechService = SpeechService();
+  final SingleFlightExecutor _voiceExecution = SingleFlightExecutor();
   bool _isRecording = false;
   bool _isProcessing = false;
   String _liveText = '';
@@ -178,6 +181,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Future<void> _startRecording() async {
+    if (_voiceExecution.isInFlight('voice-stop-save') || _isProcessing) return;
     final available = await _speechService.initialize();
     if (!available) {
       if (mounted) {
@@ -210,21 +214,31 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
-  Future<void> _stopAndSave() async {
+  Future<void> _stopAndSave() {
+    return _voiceExecution.run(
+      operationKey: 'voice-stop-save',
+      action: _performStopAndSave,
+    );
+  }
+
+  Future<void> _performStopAndSave() async {
     if (!_isRecording) return;
 
-    await _speechService.stopListening();
-    _pulseController.stop();
-    _pulseController.reset();
-
-    final text = _liveText.trim();
-    setState(() {
-      _isRecording = false;
-      _liveText = '';
-      _isProcessing = true;
-    });
-
+    final idempotencyKey = const Uuid().v4();
     try {
+      await _speechService.stopListening();
+      _pulseController.stop();
+      _pulseController.reset();
+
+      final text = _liveText.trim();
+      if (mounted) {
+        setState(() {
+          _isRecording = false;
+          _liveText = '';
+          _isProcessing = true;
+        });
+      }
+
       if (text.length < 5) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -274,6 +288,7 @@ class _MainScreenState extends State<MainScreen>
         expenses: expenses,
         allocations: allocations,
         timestamp: DateTime.now(),
+        idempotencyKey: idempotencyKey,
       );
       planProvider.reload();
 
@@ -299,7 +314,12 @@ class _MainScreenState extends State<MainScreen>
         );
       }
     } finally {
-      if (mounted) setState(() => _isProcessing = false);
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _isRecording = false;
+        });
+      }
     }
   }
 
@@ -336,6 +356,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   void _cancelRecording() {
+    if (_voiceExecution.isInFlight('voice-stop-save')) return;
     if (!_isRecording) return;
     _speechService.stopListening();
     _pulseController.stop();

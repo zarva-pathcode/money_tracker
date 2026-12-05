@@ -36,6 +36,8 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   final _initialAmountFocusNode = FocusNode();
 
   bool _showCustomKeyboard = false;
+  bool _isSaving = false;
+  final String _submissionIdempotencyKey = const Uuid().v4();
   NumericInputController? _activeNumeric;
 
   Color _selectedColor = AppTheme.electricCobalt;
@@ -60,8 +62,12 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   @override
   void initState() {
     super.initState();
-    _targetNumeric = NumericInputController(controller: _targetAmountController);
-    _initialNumeric = NumericInputController(controller: _initialAmountController);
+    _targetNumeric = NumericInputController(
+      controller: _targetAmountController,
+    );
+    _initialNumeric = NumericInputController(
+      controller: _initialAmountController,
+    );
 
     final editingPlan = widget.planToEdit;
     if (editingPlan != null) {
@@ -96,7 +102,8 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
           _initialNumeric.cursorPosition =
               _initialAmountController.selection.baseOffset;
           if (_initialNumeric.cursorPosition < 0)
-            _initialNumeric.cursorPosition = _initialAmountController.text.length;
+            _initialNumeric.cursorPosition =
+                _initialAmountController.text.length;
         });
         SystemChannels.textInput.invokeMethod('TextInput.hide');
       }
@@ -182,6 +189,29 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
   }
 
   Future<void> _savePlan() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    var completed = false;
+    try {
+      completed = await _performSave();
+      if (completed && mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gagal menyimpan target tabungan. Silakan coba lagi.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (!completed && mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<bool> _performSave() async {
     final title = _titleController.text.trim();
     final targetAmount = Formatters.parseFormattedNumber(
       _targetAmountController.text,
@@ -200,11 +230,14 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
           content: Text('Judul dan Target (lebih dari 0) harus diisi'),
         ),
       );
-      return;
+      return false;
     }
 
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
-    final expenseProvider = Provider.of<ExpenseProvider>(context, listen: false);
+    final expenseProvider = Provider.of<ExpenseProvider>(
+      context,
+      listen: false,
+    );
 
     try {
       final editingPlan = widget.planToEdit;
@@ -229,18 +262,21 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
           newPlan,
           initialAmount: initialAmount,
           expenseProvider: expenseProvider,
+          idempotencyKey: _submissionIdempotencyKey,
         );
       }
-
-      if (mounted) Navigator.pop(context);
+      return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Gagal menyimpan target tabungan. Silakan coba lagi.'),
+            content: Text(
+              'Gagal menyimpan target tabungan. Silakan coba lagi.',
+            ),
           ),
         );
       }
+      return false;
     }
   }
 
@@ -266,10 +302,10 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: TextButton(
-                    onPressed: _savePlan,
-                    child: const Text(
-                      'Simpan',
-                      style: TextStyle(
+                    onPressed: _isSaving ? null : _savePlan,
+                    child: Text(
+                      _isSaving ? 'Menyimpan...' : 'Simpan',
+                      style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: AppTheme.electricCobalt,
                       ),
@@ -366,26 +402,30 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
                       child: Wrap(
                         spacing: 12,
                         runSpacing: 12,
-                        children: _colorOptions.map((color) {
-                          final isSelected = _selectedColor == color;
-                          return GestureDetector(
-                            onTap: () => setState(() => _selectedColor = color),
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: isSelected
-                                    ? Border.all(
-                                        color: AppTheme.deepInk,
-                                        width: 3,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                        children:
+                            _colorOptions.map((color) {
+                              final isSelected = _selectedColor == color;
+                              return GestureDetector(
+                                onTap:
+                                    () =>
+                                        setState(() => _selectedColor = color),
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                    border:
+                                        isSelected
+                                            ? Border.all(
+                                              color: AppTheme.deepInk,
+                                              width: 3,
+                                            )
+                                            : null,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -406,34 +446,41 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
                       child: Wrap(
                         spacing: 12,
                         runSpacing: 12,
-                        children: _iconOptions.map((icon) {
-                          final isSelected = _selectedIcon == icon;
-                          return GestureDetector(
-                            onTap: () => setState(() => _selectedIcon = icon),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? _selectedColor.withValues(alpha: 0.16)
-                                    : AppTheme.scaffoldBg,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? _selectedColor
-                                      : AppTheme.trackNeutral,
-                                  width: isSelected ? 2 : 1,
+                        children:
+                            _iconOptions.map((icon) {
+                              final isSelected = _selectedIcon == icon;
+                              return GestureDetector(
+                                onTap:
+                                    () => setState(() => _selectedIcon = icon),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        isSelected
+                                            ? _selectedColor.withValues(
+                                              alpha: 0.16,
+                                            )
+                                            : AppTheme.scaffoldBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color:
+                                          isSelected
+                                              ? _selectedColor
+                                              : AppTheme.trackNeutral,
+                                      width: isSelected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: FaIcon(
+                                    icon,
+                                    color:
+                                        isSelected
+                                            ? _selectedColor
+                                            : AppTheme.slateText,
+                                    size: 24,
+                                  ),
                                 ),
-                              ),
-                              child: FaIcon(
-                                icon,
-                                color: isSelected
-                                    ? _selectedColor
-                                    : AppTheme.slateText,
-                                size: 24,
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                              );
+                            }).toList(),
                       ),
                     ),
 

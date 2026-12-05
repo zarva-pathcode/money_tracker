@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
@@ -22,13 +23,23 @@ Future<void> showExpenseOptionsSheet(BuildContext context, Expense expense) {
   );
 }
 
-class ExpenseOptionsSheet extends StatelessWidget {
+class ExpenseOptionsSheet extends StatefulWidget {
   final Expense expense;
 
   const ExpenseOptionsSheet({super.key, required this.expense});
 
   @override
+  State<ExpenseOptionsSheet> createState() => _ExpenseOptionsSheetState();
+}
+
+class _ExpenseOptionsSheetState extends State<ExpenseOptionsSheet> {
+  bool _isDeleting = false;
+  bool _isDeleteDialogOpen = false;
+  final String _deleteIdempotencyKey = const Uuid().v4();
+
+  @override
   Widget build(BuildContext context) {
+    final expense = widget.expense;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final expenseProvider = context.read<ExpenseProvider>();
@@ -112,12 +123,14 @@ class ExpenseOptionsSheet extends StatelessWidget {
               ),
               trailing: InkWell(
                 onTap:
-                    () => _confirmDelete(
-                      context,
-                      navigator,
-                      messenger,
-                      expenseProvider,
-                    ),
+                    _isDeleting
+                        ? null
+                        : () => _confirmDelete(
+                          context,
+                          navigator,
+                          messenger,
+                          expenseProvider,
+                        ),
                 borderRadius: BorderRadius.circular(12),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -172,13 +185,15 @@ class ExpenseOptionsSheet extends StatelessWidget {
                           (_) => EditExpenseScreen(
                             expense: expense,
                             onSave:
-                                (updatedExpense, allocations) => expenseProvider
-                                    .updateExpenseWithAllocations(
-                                      original: expense,
-                                      updated: updatedExpense,
-                                      allocations: allocations,
-                                      sttCategory: expense.category,
-                                    ),
+                                (updatedExpense, allocations, idempotencyKey) =>
+                                    expenseProvider
+                                        .updateExpenseWithAllocations(
+                                          original: expense,
+                                          updated: updatedExpense,
+                                          allocations: allocations,
+                                          sttCategory: expense.category,
+                                          idempotencyKey: idempotencyKey,
+                                        ),
                           ),
                     ),
                   );
@@ -203,13 +218,16 @@ class ExpenseOptionsSheet extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(
+  Future<void> _confirmDelete(
     BuildContext context,
     NavigatorState navigator,
     ScaffoldMessengerState messenger,
     ExpenseProvider expenseProvider,
-  ) {
-    showDialog(
+  ) async {
+    if (_isDeleting || _isDeleteDialogOpen) return;
+    _isDeleteDialogOpen = true;
+
+    final confirmed = await showDialog<bool>(
       context: context,
       builder:
           (ctx) => AlertDialog(
@@ -219,27 +237,11 @@ class ExpenseOptionsSheet extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
+                onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('Batal'),
               ),
               TextButton(
-                onPressed: () async {
-                  try {
-                    await expenseProvider.deleteExpense(expense.id);
-                    if (context.mounted) Navigator.pop(ctx);
-                    navigator.pop();
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('Transaksi berhasil dihapus'),
-                      ),
-                    );
-                  } catch (error) {
-                    if (context.mounted) Navigator.pop(ctx);
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(mapTransactionError(error))),
-                    );
-                  }
-                },
+                onPressed: () => Navigator.pop(ctx, true),
                 child: const Text(
                   'Hapus',
                   style: TextStyle(color: AppTheme.redDanger),
@@ -248,6 +250,29 @@ class ExpenseOptionsSheet extends StatelessWidget {
             ],
           ),
     );
+    _isDeleteDialogOpen = false;
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    var completed = false;
+    try {
+      await expenseProvider.deleteExpense(
+        widget.expense.id,
+        idempotencyKey: _deleteIdempotencyKey,
+      );
+      completed = true;
+      if (!mounted) return;
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Transaksi berhasil dihapus')),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(mapTransactionError(error))),
+      );
+    } finally {
+      if (!completed && mounted) setState(() => _isDeleting = false);
+    }
   }
 }
 
