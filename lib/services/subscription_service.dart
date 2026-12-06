@@ -1,4 +1,5 @@
 import '../models/expense.dart';
+import '../models/subscription.dart';
 import '../services/text_normalizer.dart';
 import '../services/hive_service.dart';
 
@@ -70,6 +71,153 @@ class SubscriptionService {
   static const double _similarityThreshold = 0.8;
   static const int _minOccurrences = 3;
   static const int _dayTolerance = 2;
+
+  static String normalizeKey(String title) => normalizeTitle(title);
+
+  static DateTime addMonth(DateTime date, {required int anchorDay}) {
+    final nextMonth = date.month + 1;
+    final year = date.year + (nextMonth - 1) ~/ 12;
+    final month = (nextMonth - 1) % 12 + 1;
+    final day = anchorDay.clamp(1, DateTime(year, month + 1, 0).day);
+    return DateTime(year, month, day);
+  }
+
+  static DateTime addYear(
+    DateTime date, {
+    required int anchorMonth,
+    required int anchorDay,
+  }) {
+    final year = date.year + 1;
+    final day = anchorDay.clamp(1, DateTime(year, anchorMonth + 1, 0).day);
+    return DateTime(year, anchorMonth, day);
+  }
+
+  static DateTime nextOccurrence(Subscription sub) {
+    return switch (sub.frequency) {
+      SubscriptionFrequency.monthly => addMonth(
+        sub.nextDueDate,
+        anchorDay: sub.anchorDay,
+      ),
+      SubscriptionFrequency.yearly => addYear(
+        sub.nextDueDate,
+        anchorMonth: sub.anchorMonth,
+        anchorDay: sub.anchorDay,
+      ),
+    };
+  }
+
+  /// Memajukan tagihan setelah pembayaran.
+  ///
+  /// Satu siklus selalu dilewati agar membayar lebih awal tidak
+  /// mempertahankan tanggal yang sama.
+  static Subscription advanceAfterPayment(Subscription sub, {DateTime? now}) {
+    final current = now ?? DateTime.now();
+    var next = nextOccurrence(sub);
+    while (!next.isAfter(current)) {
+      next = switch (sub.frequency) {
+        SubscriptionFrequency.monthly => addMonth(
+          next,
+          anchorDay: sub.anchorDay,
+        ),
+        SubscriptionFrequency.yearly => addYear(
+          next,
+          anchorMonth: sub.anchorMonth,
+          anchorDay: sub.anchorDay,
+        ),
+      };
+    }
+    return sub.copyWith(nextDueDate: next);
+  }
+
+  static List<SubscriptionCandidate> detectCandidates(
+    List<Expense> allExpenses,
+    List<Subscription> existing,
+  ) {
+    final exactBuckets = <String, List<Expense>>{};
+    for (final expense in allExpenses) {
+      if (expense.type != 'expense' ||
+          expense.category == 'Tabungan' ||
+          expense.amount <= 0) {
+        continue;
+      }
+      final normalized = normalizeTitle(expense.title);
+      if (normalized.isEmpty) continue;
+      exactBuckets.putIfAbsent(normalized, () => <Expense>[]).add(expense);
+    }
+
+    final keys = exactBuckets.keys.toList();
+    final processed = <String>{};
+    final result = <SubscriptionCandidate>[];
+
+    for (var i = 0; i < keys.length; i++) {
+      final keyA = keys[i];
+      if (processed.contains(keyA)) continue;
+      processed.add(keyA);
+
+      final group = List<Expense>.from(exactBuckets[keyA]!);
+      for (var j = i + 1; j < keys.length; j++) {
+        final keyB = keys[j];
+        if (processed.contains(keyB)) continue;
+        final maxLen = keyA.length > keyB.length ? keyA.length : keyB.length;
+        final minLen = keyA.length < keyB.length ? keyA.length : keyB.length;
+        if (maxLen > 0 && (minLen / maxLen) < 0.85) continue;
+        if (similarity(keyA, keyB) >= 0.85) {
+          group.addAll(exactBuckets[keyB]!);
+          processed.add(keyB);
+        }
+      }
+
+      if (group.length < _minOccurrences) continue;
+      if (isKnownSubscription(keyA, existing)) continue;
+
+      final months = group.map((e) => '${e.date.year}-${e.date.month}').toSet();
+      if (months.length < 3) continue;
+
+      final sorted = List<Expense>.from(group)
+        ..sort((a, b) => a.date.compareTo(b.date));
+      var intervalValid = true;
+      for (var index = 1; index < sorted.length; index++) {
+        final expected = addMonth(
+          sorted[index - 1].date,
+          anchorDay: sorted[index - 1].date.day,
+        );
+        if (sorted[index].date.difference(expected).inDays.abs() > 3) {
+          intervalValid = false;
+          break;
+        }
+      }
+      if (!intervalValid) continue;
+
+      final amounts = sorted.map((e) => e.amount).toList()..sort();
+      final median = amounts[amounts.length ~/ 2];
+      if (median <= 0) continue;
+      var maxDeviation = 0.0;
+      for (final amount in amounts) {
+        final deviation = (amount - median).abs() / median;
+        if (deviation > maxDeviation) maxDeviation = deviation;
+      }
+      if (maxDeviation > 0.35) continue;
+
+      final anchorDay = _mostFrequent(sorted.map((e) => e.date.day).toList());
+      final lastSeen = sorted.last.date;
+      result.add(
+        SubscriptionCandidate(
+          key: keyA,
+          title: sorted.first.title,
+          category: sorted.first.category,
+          amount: median,
+          suggestedDueDate: addMonth(lastSeen, anchorDay: anchorDay),
+          anchorDay: anchorDay,
+          occurrences: sorted.length,
+          lastSeen: lastSeen,
+          hasAmountVariation: maxDeviation > 0.15,
+        ),
+      );
+    }
+
+    result.sort((a, b) => a.suggestedDueDate.compareTo(b.suggestedDueDate));
+    return result;
+  }
 
   static List<SubscriptionInfo> detectSubscriptions(List<Expense> allExpenses) {
     if (allExpenses.length < 5) return [];
@@ -168,19 +316,31 @@ class SubscriptionService {
     return mostFreq;
   }
 
-  /// Cek jika title cocok dengan subscription yang sudah dikenal
-  static bool isKnownSubscription(String title, List<SubscriptionInfo> subs) {
+  /// Cek jika title cocok dengan subscription yang sudah dikenal.
+  ///
+  /// Menerima [Subscription] baru dan [SubscriptionInfo] lama selama masa
+  /// migrasi; setelah data lama hilang, parameter dapat dipersempit.
+  static bool isKnownSubscription(String title, List<Object> subs) {
     final norm = normalizeTitle(title);
     final normWords = norm.split(' ').toSet();
-    return subs.any((s) {
-      final subNorm = normalizeTitle(s.title);
+    for (final item in subs) {
+      final String subTitle;
+      if (item is Subscription) {
+        subTitle = item.title;
+      } else if (item is SubscriptionInfo) {
+        subTitle = item.title;
+      } else {
+        continue;
+      }
+      final subNorm = normalizeTitle(subTitle);
       final subWords = subNorm.split(' ').toSet();
       if (normWords.isNotEmpty &&
           (normWords.every((w) => subWords.contains(w)) ||
               subWords.every((w) => normWords.contains(w)))) {
         return true;
       }
-      return similarity(norm, subNorm) >= _similarityThreshold;
-    });
+      if (similarity(norm, subNorm) >= _similarityThreshold) return true;
+    }
+    return false;
   }
 }

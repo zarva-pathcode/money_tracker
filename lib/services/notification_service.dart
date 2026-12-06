@@ -261,6 +261,17 @@ class NotificationService {
         enableVibration: true,
       ),
     );
+
+    await androidPlugin.createNotificationChannel(
+      AndroidNotificationChannel(
+        'subscription_reminder_channel',
+        'Pengingat Langganan',
+        description: 'Pengingat tagihan langganan H-3 dan H-0',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
   }
 
   // ==========================================================================
@@ -457,6 +468,79 @@ class NotificationService {
     }
   }
 
+  /// Menjadwalkan notifikasi satu kali pada [dateTime] lokal.
+  ///
+  /// Berbeda dari [scheduleDaily], tidak memakai pengulangan waktu.
+  static Future<NotificationScheduleResult> scheduleOneShot({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime dateTime,
+  }) async {
+    try {
+      final scheduledDate = tz.TZDateTime.from(dateTime, tz.local);
+      final now = tz.TZDateTime.now(tz.local);
+      if (!scheduledDate.isAfter(now)) {
+        debugPrint('[NOTIF] scheduleOneShot melewati waktu lampau ID=$id');
+        return NotificationScheduleResult.error;
+      }
+
+      await _notificationsPlugin.cancel(id: id);
+
+      if (Platform.isAndroid) {
+        try {
+          await _notificationsPlugin.zonedSchedule(
+            id: id,
+            title: title,
+            body: body,
+            scheduledDate: scheduledDate,
+            notificationDetails: const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'subscription_reminder_channel',
+                'Pengingat Langganan',
+                importance: Importance.high,
+                priority: Priority.high,
+              ),
+            ),
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          );
+        } catch (_) {
+          await _notificationsPlugin.zonedSchedule(
+            id: id,
+            title: title,
+            body: body,
+            scheduledDate: scheduledDate,
+            notificationDetails: const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'subscription_reminder_channel',
+                'Pengingat Langganan',
+                importance: Importance.high,
+                priority: Priority.high,
+              ),
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        }
+      } else {
+        await _notificationsPlugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: const NotificationDetails(
+            iOS: DarwinNotificationDetails(),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
+
+      return NotificationScheduleResult.success;
+    } catch (error) {
+      debugPrint('[NOTIF] scheduleOneShot error ID=$id: $error');
+      return NotificationScheduleResult.error;
+    }
+  }
+
   // ==========================================================================
   // BUDGET ALERTS (instan, tidak scheduled)
   // ==========================================================================
@@ -506,6 +590,12 @@ class NotificationService {
       } catch (_) {}
     }
     debugPrint('[NOTIF] Cancelled reminder ID=$notifId');
+  }
+
+  /// Membatalkan ID apa adanya, tanpa normalisasi namespace reminder.
+  static Future<void> cancelScheduledNotification(int id) async {
+    await _notificationsPlugin.cancel(id: id);
+    debugPrint('[NOTIF] Cancelled scheduled ID=$id');
   }
 
   /// Cancel SEMUA notifikasi (termasuk budget alerts)

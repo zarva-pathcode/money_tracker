@@ -6,7 +6,6 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/services/dictionary_service.dart';
 import 'package:money_tracker/services/savings_exceptions.dart';
 import 'package:money_tracker/services/savings_service.dart';
-import 'package:money_tracker/services/subscription_service.dart';
 
 import '../helpers/fake_hive_service.dart';
 
@@ -140,38 +139,6 @@ void main() {
       );
 
       expect(hive.getAllWordCorrections()['kopi'], 'Makanan');
-    });
-
-    test('gagal simpan subscription tidak menghasilkan data pincang', () async {
-      hive.failAfterWrites = 0;
-
-      await expectLater(
-        () => provider.saveSubscriptionData('netflix', {
-          'key': 'netflix',
-          'title': 'Netflix',
-        }),
-        throwsA(isA<HiveError>()),
-      );
-
-      expect(hive.getAllSubscriptions(), isEmpty);
-    });
-
-    test('toggle subscription gagal mengembalikan state in-memory', () async {
-      final sub = SubscriptionInfo(
-        key: 'netflix',
-        title: 'Netflix',
-        category: 'Hiburan',
-        amount: 50000,
-        dayOfMonth: 10,
-      );
-      hive.failAfterWrites = 0;
-
-      await expectLater(
-        () => provider.toggleSubscription(sub, false),
-        throwsA(isA<HiveError>()),
-      );
-
-      expect(sub.isActive, isTrue);
     });
   });
 }

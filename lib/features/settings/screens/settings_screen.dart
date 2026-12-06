@@ -10,6 +10,7 @@ import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/features/planner/screens/financial_plan_result_screen.dart';
 import 'package:money_tracker/features/planner/screens/financial_planner_wizard_screen.dart';
 import 'reminder_settings_screen.dart';
@@ -77,8 +78,8 @@ class SettingsScreen extends StatelessWidget {
     final planProvider = Provider.of<PlanProvider>(context);
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final analysisProvider = Provider.of<AnalysisProvider>(context);
-    final activeSubs =
-        expenseProvider.subscriptions.where((s) => s.isActive).length;
+    final subscriptionProvider = Provider.of<SubscriptionProvider>(context);
+    final activeSubs = subscriptionProvider.activeSubscriptions.length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,

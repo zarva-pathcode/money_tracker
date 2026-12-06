@@ -33,7 +33,9 @@ import 'services/receipt_ocr_service.dart';
 import 'services/savings_service.dart';
 import 'services/notification_service.dart';
 import 'providers/settings_provider.dart';
+import 'providers/subscription_provider.dart';
 import 'providers/widget_provider.dart';
+import 'services/subscription_reminder_service.dart';
 import 'package:home_widget/home_widget.dart';
 import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
@@ -201,6 +203,11 @@ class _MyAppState extends State<MyApp> {
     final hs = widget.hiveService;
     final savingsService = SavingsService(hiveService: hs);
     final identity = DeviceIdentityService(hiveService: hs);
+    final subscriptionReminderService = SubscriptionReminderService(
+      hiveService: hs,
+      scheduleOneShot: NotificationService.scheduleOneShot,
+      cancelScheduled: NotificationService.cancelScheduledNotification,
+    );
     late final ByokProvider byokProvider;
     final gatewayAi = GatewayAiService(
       baseUrl: AiGatewayConfig.baseUrl,
@@ -229,6 +236,16 @@ class _MyAppState extends State<MyApp> {
               ),
         ),
         ChangeNotifierProvider(
+          create: (_) {
+            final provider = SubscriptionProvider(
+              hiveService: hs,
+              reminderService: subscriptionReminderService,
+            );
+            unawaited(provider.load());
+            return provider;
+          },
+        ),
+        ChangeNotifierProvider(
           create:
               (ctx) => AnalysisProvider(
                 expenseProvider: ctx.read<ExpenseProvider>(),
@@ -247,6 +264,8 @@ class _MyAppState extends State<MyApp> {
                 hiveService: hs,
                 onPeriodStartDayChanged:
                     () => ctx.read<ExpenseProvider>().syncRecentWidget(),
+                hasActiveSubscriptionReminder:
+                    () => ctx.read<SubscriptionProvider>().hasActiveReminders,
               ),
         ),
         ChangeNotifierProvider(

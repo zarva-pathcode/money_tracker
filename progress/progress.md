@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Penyelarasan UI/UX Smart Financial Planner (60-30-10). `dart analyze lib/features/planner test/widgets/financial_planner_flow_test.dart` 0 issue. `flutter test --reporter=compact` **547/547 lulus (0 failed)**. Riwayat: Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Form BYOK mendeteksi provider secara lokal dari prefix key dengan opsi override manual `Ubah`; Asisten Keuangan menyimpan riwayat percakapan offline di Hive (`ai_chat_sessions`, maks 30 sesi) dengan sheet Riwayat & tombol Chat Baru di AppBar.
+- **Last Updated:** 2026-12-07
+- **Build Status:** ✅ Langganan Rutin Berbasis Konfirmasi & Pengingat. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **595/595 lulus (0 failed)**. Riwayat: Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Langganan Rutin kini punya tambah manual, kandidat otomatis yang harus dikonfirmasi, frekuensi bulanan/tahunan, pengingat H-3/H-0, dan alur tandai dibayar yang menanyakan pencatatan pengeluaran.
 
 ## In Progress
 
@@ -17,6 +17,35 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-07) — Langganan Rutin Berbasis Konfirmasi & Pengingat
+
+- **Model & Tanggal (`subscription.dart`, `subscription_service.dart`):** `Subscription` + `SubscriptionFrequency` + `SubscriptionSource` + `SubscriptionCandidate`; clamp akhir bulan, tahun kabisat, `advanceAfterPayment` yang selalu maju satu siklus, dan pembacaan map lama.
+- **Deteksi Kandidat:** minimal 3 bulan berbeda, interval 25–35 hari, toleransi 3 hari, nominal ±35% median, kandidat yang sudah dikonfirmasi/diabaikan tidak muncul lagi.
+- **Provider & Pengingat (`subscription_provider.dart`, `subscription_reminder_service.dart`):** CRUD dengan rollback, migrasi data auto-detected lama menjadi belum terkonfirmasi, sinkron H-3/H-0 pukul 09.00, namespace ID `3000..3999`, rollback ID jika penulisan Hive gagal.
+- **UI & Integrasi:** layar daftar + hero komitmen + tinjau kandidat, form tambah/edit, dialog tandai dibayar, toggle “Langganan Rutin” di `AddExpenseScreen` menulis/menggabungkan model baru (anchor/frekuensi/pause/reminder lama dipertahankan), badge `Pause`/`Terlambat`, dan jumlah aktif di Pengaturan memakai `SubscriptionProvider`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **595/595 lulus**.
+- **Chaos Note — Langganan Rutin**:
+  1. Skenario: Hive gagal saat menambah langganan.
+     Titik gagal: `SubscriptionProvider.add`.
+     Perilaku lama: daftar memori bisa berisi data yang tidak tersimpan.
+     Perbaikan: snapshot daftar + rollback saat `saveSubscription` melempar.
+     Bukti: `gagal simpan mengembalikan daftar ke kondisi sebelumnya` (merah sebelum implementasi, hijau sesudah).
+  2. Skenario: transaksi harian bertanggal 5, 6, 7 di bulan yang sama.
+     Titik gagal: `SubscriptionService.detectCandidates`.
+     Perilaku lama: bisa dianggap langganan karena selisih hari ≤ 2.
+     Perbaikan: wajib 3 bulan kalender berbeda + interval bulanan.
+     Bukti: `tiga transaksi dalam bulan yang sama bukan kandidat` (hijau).
+  3. Skenario: user membatalkan pencatatan pengeluaran saat menandai dibayar.
+     Titik gagal: `SubscriptionScreen._markPaid`.
+     Perilaku lama: tanggal berikutnya bisa berubah meski pencatatan dibatalkan.
+     Perbaikan: `markPaid` hanya dipanggil setelah `AddExpenseScreen` mengembalikan `true`.
+     Bukti: `batal menandai dibayar tidak mengubah tanggal` (hijau).
+  4. Skenario: jadwal notifikasi gagal disusun.
+     Titik gagal: `SubscriptionReminderService.sync`.
+     Perilaku lama: ID setengah jadi bisa tersimpan.
+     Perbaikan: hanya ID sukses yang disimpan; kegagalan sync tidak menggagalkan penyimpanan langganan.
+     Bukti: `gagal menjadwalkan tidak menyimpan ID dan tidak melempar` (hijau).
 
 ## Recently Completed (2026-12-06) — Penyelarasan UI/UX Smart Financial Planner (60-30-10)
 

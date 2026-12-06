@@ -40,6 +40,15 @@ void main() {
     },
   );
 
+  test('hasActiveNotification mencakup pengingat langganan', () async {
+    final provider = SettingsProvider(
+      hiveService: FakeHiveService(),
+      hasActiveSubscriptionReminder: () => true,
+    );
+
+    expect(provider.hasActiveNotification, isTrue);
+  });
+
   test('rentang periode per bulan payDay 25 adalah 25 Des–24 Jan', () {
     final start = PeriodHelper.getPeriodStartForMonth(25, 2026, 1);
     final end = PeriodHelper.getPeriodEndForMonth(25, 2026, 1);

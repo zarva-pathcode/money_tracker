@@ -64,6 +64,7 @@ class SettingsProvider with ChangeNotifier {
   final VoidCallback? onPeriodStartDayChanged;
   final Future<bool> Function() _notificationPermissionCheck;
   final DateTime Function() _clock;
+  final bool Function() _hasActiveSubscriptionReminder;
 
   bool _hasNotificationPermission = true;
   String? _notificationWarningReason;
@@ -73,17 +74,22 @@ class SettingsProvider with ChangeNotifier {
   bool get hasNotificationPermission => _hasNotificationPermission;
   String? get notificationWarningReason => _notificationWarningReason;
   bool get hasActiveNotification =>
-      budgetAlertsEnabled || reminders.any((reminder) => reminder.isActive);
+      budgetAlertsEnabled ||
+      reminders.any((reminder) => reminder.isActive) ||
+      _hasActiveSubscriptionReminder();
 
   SettingsProvider({
     required HiveService hiveService,
     this.onPeriodStartDayChanged,
     Future<bool> Function()? notificationPermissionCheck,
     DateTime Function()? clock,
+    bool Function()? hasActiveSubscriptionReminder,
   }) : _hiveService = hiveService,
        _notificationPermissionCheck =
            notificationPermissionCheck ?? NotificationService.hasPermission,
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? DateTime.now,
+       _hasActiveSubscriptionReminder =
+           hasActiveSubscriptionReminder ?? (() => false) {
     _loadSettings();
     unawaited(refreshNotificationPermission());
   }

@@ -4,14 +4,18 @@ import 'package:money_tracker/features/home/widgets/home_hero_card.dart';
 import 'package:money_tracker/features/report/widgets/report_ai_entry_card.dart';
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
 import 'package:money_tracker/features/settings/widgets/ai_quota_status_sheet.dart';
+import 'package:money_tracker/models/subscription.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
+import 'package:money_tracker/services/notification_service.dart';
 import 'package:money_tracker/services/savings_service.dart';
+import 'package:money_tracker/services/subscription_reminder_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 
@@ -21,12 +25,29 @@ MultiProvider _wrapWithProviders({
   required FakeHiveService hive,
   required SettingsProvider settings,
   required Widget child,
+  SubscriptionProvider? subscriptionProvider,
 }) {
   final savings = SavingsService(hiveService: hive);
   final expense = ExpenseProvider(hiveService: hive, savingsService: savings);
   final plan = PlanProvider(hiveService: hive, savingsService: savings);
   final budget = BudgetProvider(hiveService: hive, expenseProvider: expense);
   final analysis = AnalysisProvider(expenseProvider: expense);
+  final subscriptions =
+      subscriptionProvider ??
+      SubscriptionProvider(
+        hiveService: hive,
+        reminderService: SubscriptionReminderService(
+          hiveService: hive,
+          scheduleOneShot:
+              ({
+                required int id,
+                required String title,
+                required String body,
+                required DateTime dateTime,
+              }) async => NotificationScheduleResult.success,
+          cancelScheduled: (_) async {},
+        ),
+      );
 
   final byok = ByokProvider(storage: ByokStorageService());
 
@@ -38,6 +59,7 @@ MultiProvider _wrapWithProviders({
       ChangeNotifierProvider<PlanProvider>.value(value: plan),
       ChangeNotifierProvider<BudgetProvider>.value(value: budget),
       ChangeNotifierProvider<AnalysisProvider>.value(value: analysis),
+      ChangeNotifierProvider<SubscriptionProvider>.value(value: subscriptions),
     ],
     child: child,
   );
@@ -178,8 +200,14 @@ void main() {
         await tester.tap(find.byKey(const Key('settings_ai_quota_tile')));
         await tester.pumpAndSettle();
         expect(find.text('Status & Kuota AI'), findsWidgets);
-        expect(find.byKey(const Key('settings_quota_chat_card')), findsOneWidget);
-        expect(find.byKey(const Key('settings_quota_ocr_card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('settings_quota_chat_card')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('settings_quota_ocr_card')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('settings_quota_manage_byok_button')),
           findsOneWidget,
@@ -253,5 +281,60 @@ void main() {
         expect(byokOpened, 1);
       },
     );
+
+    testWidgets('jumlah langganan aktif berasal dari SubscriptionProvider', (
+      tester,
+    ) async {
+      final hive = FakeHiveService();
+      for (final key in ['netflix', 'spotify']) {
+        await hive.saveSubscription(
+          key,
+          Subscription(
+            key: key,
+            title: key,
+            category: 'Hiburan',
+            amount: 100000,
+            frequency: SubscriptionFrequency.monthly,
+            nextDueDate: DateTime(2026, 12, 10),
+            anchorDay: 10,
+            anchorMonth: 12,
+          ).toMap(),
+        );
+      }
+      final subscriptionProvider = SubscriptionProvider(
+        hiveService: hive,
+        reminderService: SubscriptionReminderService(
+          hiveService: hive,
+          scheduleOneShot:
+              ({
+                required int id,
+                required String title,
+                required String body,
+                required DateTime dateTime,
+              }) async => NotificationScheduleResult.success,
+          cancelScheduled: (_) async {},
+        ),
+      );
+      await subscriptionProvider.load();
+      final settings = SettingsProvider(
+        hiveService: hive,
+        notificationPermissionCheck: () async => true,
+      );
+
+      await tester.pumpWidget(
+        _wrapWithProviders(
+          hive: hive,
+          settings: settings,
+          subscriptionProvider: subscriptionProvider,
+          child: const MaterialApp(
+            home: SettingsScreen(gatewayConfiguredOverride: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Langganan Rutin'));
+      expect(find.text('2 aktif'), findsOneWidget);
+    });
   });
 }

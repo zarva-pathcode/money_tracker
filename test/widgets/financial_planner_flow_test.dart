@@ -11,11 +11,14 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
 import 'package:money_tracker/services/financial_plan_storage_service.dart';
 import 'package:money_tracker/services/financial_planner_engine.dart';
 import 'package:money_tracker/services/gateway_planner_service.dart';
+import 'package:money_tracker/services/notification_service.dart';
 import 'package:money_tracker/services/savings_service.dart';
+import 'package:money_tracker/services/subscription_reminder_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 
@@ -106,7 +109,9 @@ Widget _wrap({
   required SettingsProvider settings,
   bool largeText = false,
 }) {
-  final byok = ByokProvider(storage: ByokStorageService(store: _MemoryByokStore()));
+  final byok = ByokProvider(
+    storage: ByokStorageService(store: _MemoryByokStore()),
+  );
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
@@ -131,62 +136,72 @@ Widget _wrap({
 
 void main() {
   group('FinancialPlannerFlow', () {
-    testWidgets('kuota habis menampilkan 3 aksi eksplisit dan mode standar berlabel jujur', (
-      tester,
-    ) async {
-      final hive = FakeHiveService();
-      final settings = SettingsProvider(
-        hiveService: hive,
-        notificationPermissionCheck: () async => true,
-      );
-      await settings.recordChatQuota(0);
+    testWidgets(
+      'kuota habis menampilkan 3 aksi eksplisit dan mode standar berlabel jujur',
+      (tester) async {
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        await settings.recordChatQuota(0);
 
-      final planner = FinancialPlanProvider(
-        storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
-        aiService: _FakePlannerAiService(quotaExhausted: true),
-      );
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: _FakePlannerAiService(quotaExhausted: true),
+        );
 
-      await tester.pumpWidget(
-        _wrap(
-          child: const FinancialPlannerWizardScreen(),
-          planner: planner,
-          settings: settings,
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrap(
+            child: const FinancialPlannerWizardScreen(),
+            planner: planner,
+            settings: settings,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byKey(const Key('planner_monthly_income_field')),
-        '6000000',
-      );
-      await tester.tap(find.byKey(const Key('planner_next_button')));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('planner_monthly_income_field')),
+          '6000000',
+        );
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
 
-      // Langkah 2
-      await tester.tap(find.byKey(const Key('planner_next_button')));
-      await tester.pumpAndSettle();
+        // Langkah 2
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
 
-      // Langkah 3 -> cek kuota -> tampil peringatan eksplisit
-      await tester.tap(find.byKey(const Key('planner_next_button')));
-      await tester.pumpAndSettle();
+        // Langkah 3 -> cek kuota -> tampil peringatan eksplisit
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('planner_warn_open_byok')), findsOneWidget);
-      expect(find.byKey(const Key('planner_warn_save_draft')), findsOneWidget);
-      expect(
-        find.byKey(const Key('planner_warn_standard_mode')),
-        findsOneWidget,
-      );
+        expect(find.byKey(const Key('planner_warn_open_byok')), findsOneWidget);
+        expect(
+          find.byKey(const Key('planner_warn_save_draft')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('planner_warn_standard_mode')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('planner_warn_standard_mode')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_warn_standard_mode')));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('planner_standard_banner')), findsOneWidget);
-      expect(find.text('Mode Standar · Tanpa Personalisasi AI'), findsOneWidget);
-      expect(
-        find.byKey(const Key('planner_repersonalize_button')),
-        findsOneWidget,
-      );
-    });
+        expect(
+          find.byKey(const Key('planner_standard_banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Mode Standar · Tanpa Personalisasi AI'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('planner_repersonalize_button')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('alur AI dinamis ke hasil surplus dan terapkan rencana', (
       tester,
@@ -337,6 +352,20 @@ void main() {
         final byok = ByokProvider(
           storage: ByokStorageService(store: _MemoryByokStore()),
         );
+        final subscriptions = SubscriptionProvider(
+          hiveService: hive,
+          reminderService: SubscriptionReminderService(
+            hiveService: hive,
+            scheduleOneShot:
+                ({
+                  required int id,
+                  required String title,
+                  required String body,
+                  required DateTime dateTime,
+                }) async => NotificationScheduleResult.success,
+            cancelScheduled: (_) async {},
+          ),
+        );
 
         await tester.pumpWidget(
           MultiProvider(
@@ -347,6 +376,9 @@ void main() {
               ChangeNotifierProvider<PlanProvider>.value(value: plan),
               ChangeNotifierProvider<BudgetProvider>.value(value: budget),
               ChangeNotifierProvider<AnalysisProvider>.value(value: analysis),
+              ChangeNotifierProvider<SubscriptionProvider>.value(
+                value: subscriptions,
+              ),
               ChangeNotifierProvider<FinancialPlanProvider>.value(
                 value: planner,
               ),

@@ -7,24 +7,50 @@ import 'package:money_tracker/features/transaction/widgets/category_picker.dart'
 import 'package:money_tracker/features/transaction/widgets/transaction_options_card.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
+import 'package:money_tracker/models/subscription.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
+import 'package:money_tracker/services/notification_service.dart';
+import 'package:money_tracker/services/subscription_reminder_service.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_hive_service.dart';
 
-Widget _buildTestApp({required FakeHiveService hive, required Widget home}) {
+Widget _buildTestApp({
+  required FakeHiveService hive,
+  required Widget home,
+  SubscriptionProvider? subscriptionProvider,
+}) {
   final expenseProvider = ExpenseProvider(hiveService: hive);
   final planProvider = PlanProvider(hiveService: hive);
   final settingsProvider = SettingsProvider(hiveService: hive);
+  final subscriptions =
+      subscriptionProvider ??
+      SubscriptionProvider(
+        hiveService: hive,
+        reminderService: SubscriptionReminderService(
+          hiveService: hive,
+          scheduleOneShot:
+              ({
+                required int id,
+                required String title,
+                required String body,
+                required DateTime dateTime,
+              }) async => NotificationScheduleResult.success,
+          cancelScheduled: (_) async {},
+          clock: () => DateTime(2026, 12, 6),
+        ),
+      );
 
   return MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: expenseProvider),
       ChangeNotifierProvider.value(value: planProvider),
       ChangeNotifierProvider.value(value: settingsProvider),
+      ChangeNotifierProvider.value(value: subscriptions),
     ],
     child: MaterialApp(theme: ThemeData(useMaterial3: true), home: home),
   );
@@ -402,5 +428,163 @@ void main() {
         );
       },
     );
+
+    testWidgets('toggle langganan menyimpan model Subscription baru', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+      await hive.addExpense(
+        Expense(
+          id: 'saldo-awal',
+          title: 'Saldo awal',
+          amount: 1000000,
+          date: DateTime(2026, 12, 1),
+          category: 'Gaji',
+          type: 'income',
+        ),
+      );
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          hive: hive,
+          home: const AddExpenseScreen(
+            preFilledAmount: 10000,
+            preFilledNote: 'Netflix',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Langganan Rutin'));
+      await tester.tap(find.text('Langganan Rutin'));
+      await tester.pump();
+      await tester.tap(find.text('Simpan Pengeluaran'));
+      await tester.pumpAndSettle();
+
+      final saved = hive.getAllSubscriptions()['netflix'];
+      expect(saved, isNotNull);
+      expect(saved!['frequency'], 'monthly');
+      expect(saved['isConfirmed'], isTrue);
+      expect(saved['reminderEnabled'], isTrue);
+    });
+
+    testWidgets('toggle langganan pada 28 Feb mempertahankan anchor 31', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+      await hive.addExpense(
+        Expense(
+          id: 'saldo-awal',
+          title: 'Saldo awal',
+          amount: 1000000,
+          date: DateTime(2026, 2, 1),
+          category: 'Gaji',
+          type: 'income',
+        ),
+      );
+      await hive.saveSubscription(
+        'hosting',
+        Subscription(
+          key: 'hosting',
+          title: 'Hosting',
+          category: 'Lainnya',
+          amount: 150000,
+          frequency: SubscriptionFrequency.monthly,
+          nextDueDate: DateTime(2026, 2, 28),
+          anchorDay: 31,
+          anchorMonth: 1,
+        ).toMap(),
+      );
+      final subscriptionProvider = SubscriptionProvider(
+        hiveService: hive,
+        reminderService: SubscriptionReminderService(
+          hiveService: hive,
+          scheduleOneShot:
+              ({
+                required int id,
+                required String title,
+                required String body,
+                required DateTime dateTime,
+              }) async => NotificationScheduleResult.success,
+          cancelScheduled: (_) async {},
+          clock: () => DateTime(2026, 2, 28),
+        ),
+        clock: () => DateTime(2026, 2, 28),
+      );
+      await subscriptionProvider.load();
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          hive: hive,
+          subscriptionProvider: subscriptionProvider,
+          home: AddExpenseScreen(
+            preFilledAmount: 150000,
+            preFilledNote: 'Hosting',
+            preFilledDate: DateTime(2026, 2, 28),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Simpan Pengeluaran'));
+      await tester.pumpAndSettle();
+
+      final saved = hive.getAllSubscriptions()['hosting'];
+      expect(saved, isNotNull);
+      expect(saved!['anchorDay'], 31);
+      expect(saved['nextDueDate'], DateTime(2026, 3, 31).toIso8601String());
+    });
+
+    testWidgets('simpan transaksi mengembalikan true ke pemanggil', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final hive = FakeHiveService();
+      await hive.addExpense(
+        Expense(
+          id: 'saldo-awal',
+          title: 'Saldo awal',
+          amount: 1000000,
+          date: DateTime(2026, 12, 1),
+          category: 'Gaji',
+          type: 'income',
+        ),
+      );
+      bool? result;
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          hive: hive,
+          home: Builder(
+            builder:
+                (context) => Scaffold(
+                  body: Center(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        result = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder:
+                                (_) => const AddExpenseScreen(
+                                  preFilledAmount: 10000,
+                                ),
+                          ),
+                        );
+                      },
+                      child: const Text('Buka'),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Buka'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Simpan Pengeluaran'));
+      await tester.pumpAndSettle();
+
+      expect(result, isTrue);
+    });
   });
 }

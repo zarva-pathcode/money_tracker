@@ -8,6 +8,7 @@ import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
@@ -18,6 +19,7 @@ import 'package:money_tracker/utils/app_logger.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
+import 'package:money_tracker/models/subscription.dart';
 import 'package:money_tracker/services/subscription_service.dart';
 import '../widgets/numeric_keyboard.dart';
 import '../widgets/modern_input_field.dart';
@@ -31,6 +33,7 @@ class AddExpenseScreen extends StatefulWidget {
   final double? preFilledAmount;
   final String? preFilledNote; // Catatan dari OCR struk / voice
   final DateTime? preFilledDate; // Tanggal dari OCR struk
+  final bool allowSubscriptionToggle;
 
   const AddExpenseScreen({
     super.key,
@@ -39,6 +42,7 @@ class AddExpenseScreen extends StatefulWidget {
     this.preFilledAmount,
     this.preFilledNote,
     this.preFilledDate,
+    this.allowSubscriptionToggle = true,
   });
 
   @override
@@ -144,28 +148,31 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (!mounted) return;
       FocusScope.of(context).requestFocus(_amountFocusNode);
       final plans = Provider.of<PlanProvider>(context, listen: false).plans;
-      final expenseProvider = Provider.of<ExpenseProvider>(
+      final subscriptionProvider = Provider.of<SubscriptionProvider>(
         context,
         listen: false,
       );
       setState(() {
         _plans = plans.where((p) => p.currentAmount > 0).toList();
-        _isSubscription = SubscriptionService.isKnownSubscription(
-          _titleController.text,
-          expenseProvider.subscriptions,
-        );
+        _isSubscription =
+            widget.allowSubscriptionToggle &&
+            SubscriptionService.isKnownSubscription(
+              _titleController.text,
+              subscriptionProvider.subscriptions,
+            );
       });
     });
   }
 
   void _onTitleChanged() {
-    final expenseProvider = Provider.of<ExpenseProvider>(
+    if (!widget.allowSubscriptionToggle) return;
+    final subscriptionProvider = Provider.of<SubscriptionProvider>(
       context,
       listen: false,
     );
     final isSub = SubscriptionService.isKnownSubscription(
       _titleController.text,
-      expenseProvider.subscriptions,
+      subscriptionProvider.subscriptions,
     );
     if (isSub != _isSubscription) {
       setState(() => _isSubscription = isSub);
@@ -372,6 +379,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                   _selectedGoal = plan;
                                 }),
                             isSubscription: _isSubscription,
+                            showSubscriptionOption:
+                                widget.allowSubscriptionToggle,
                             onSubscriptionChanged:
                                 (v) => setState(() => _isSubscription = v),
                           ),
@@ -501,7 +510,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     var completed = false;
     try {
       completed = await _performSave();
-      if (completed && mounted) Navigator.pop(context);
+      if (completed && mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) _showMessage(mapTransactionError(error));
     } finally {
@@ -521,6 +530,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       listen: false,
     );
     final planProvider = Provider.of<PlanProvider>(context, listen: false);
+    final subscriptionProvider = Provider.of<SubscriptionProvider>(
+      context,
+      listen: false,
+    );
 
     final newExpense = Expense(
       id: const Uuid().v4(),
@@ -600,34 +613,63 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         }
       }
 
-      final subscriptionKey =
-          _isSubscription &&
+      final title = _titleController.text.trim();
+      final subscriptionKey = SubscriptionService.normalizeKey(title);
+      Subscription? existingSubscription;
+      for (final item in subscriptionProvider.subscriptions) {
+        if (item.key == subscriptionKey) {
+          existingSubscription = item;
+          break;
+        }
+      }
+      final subscription =
+          widget.allowSubscriptionToggle &&
+                  _isSubscription &&
                   _transactionType == 'expense' &&
-                  _titleController.text.trim().isNotEmpty
-              ? _titleController.text.toLowerCase().trim()
+                  title.isNotEmpty
+              ? Subscription(
+                key: subscriptionKey,
+                title: title,
+                category: _selectedCategory,
+                amount: amount,
+                frequency:
+                    existingSubscription?.frequency ??
+                    SubscriptionFrequency.monthly,
+                nextDueDate:
+                    existingSubscription == null
+                        ? SubscriptionService.addMonth(
+                          _selectedDate,
+                          anchorDay: _selectedDate.day,
+                        )
+                        : SubscriptionService.advanceAfterPayment(
+                          existingSubscription,
+                          now: _selectedDate,
+                        ).nextDueDate,
+                anchorDay: existingSubscription?.anchorDay ?? _selectedDate.day,
+                anchorMonth:
+                    existingSubscription?.anchorMonth ?? _selectedDate.month,
+                reminderEnabled: existingSubscription?.reminderEnabled ?? true,
+                isActive: existingSubscription?.isActive ?? true,
+                isConfirmed: existingSubscription?.isConfirmed ?? true,
+                isIgnored: existingSubscription?.isIgnored ?? false,
+                source:
+                    existingSubscription?.source ?? SubscriptionSource.manual,
+                lastPaidAt: _selectedDate,
+              )
               : null;
-      final subscriptionData =
-          subscriptionKey == null
-              ? null
-              : <String, dynamic>{
-                'key': subscriptionKey,
-                'title': _titleController.text,
-                'category': _selectedCategory,
-                'amount': amount,
-                'dayOfMonth': _selectedDate.day,
-                'isAutoDetected': false,
-                'isActive': true,
-              };
 
       await expenseProvider.saveExpensesWithAllocations(
         expenses: [newExpense],
         allocations: allocations,
         sttCategory: widget.preSelectedCategory,
-        subscriptionKey: subscriptionKey,
-        subscriptionData: subscriptionData,
+        subscriptionKey: subscription?.key,
+        subscriptionData: subscription?.toMap(),
         timestamp: _selectedDate,
         idempotencyKey: _submissionIdempotencyKey,
       );
+      if (subscription != null) {
+        await subscriptionProvider.load();
+      }
       AppLogger.info(
         'TRANSACTION',
         'saved id=${newExpense.id} type=${newExpense.type} '

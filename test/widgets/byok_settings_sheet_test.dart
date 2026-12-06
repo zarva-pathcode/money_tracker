@@ -9,8 +9,11 @@ import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
+import 'package:money_tracker/services/notification_service.dart';
 import 'package:money_tracker/services/savings_service.dart';
+import 'package:money_tracker/services/subscription_reminder_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 
@@ -40,6 +43,20 @@ Widget _buildApp({required ByokProvider byok, bool largeText = false}) {
   final plan = PlanProvider(hiveService: hive, savingsService: savings);
   final budget = BudgetProvider(hiveService: hive, expenseProvider: expense);
   final analysis = AnalysisProvider(expenseProvider: expense);
+  final subscriptions = SubscriptionProvider(
+    hiveService: hive,
+    reminderService: SubscriptionReminderService(
+      hiveService: hive,
+      scheduleOneShot:
+          ({
+            required int id,
+            required String title,
+            required String body,
+            required DateTime dateTime,
+          }) async => NotificationScheduleResult.success,
+      cancelScheduled: (_) async {},
+    ),
+  );
 
   return MultiProvider(
     providers: [
@@ -49,6 +66,7 @@ Widget _buildApp({required ByokProvider byok, bool largeText = false}) {
       ChangeNotifierProvider<PlanProvider>.value(value: plan),
       ChangeNotifierProvider<BudgetProvider>.value(value: budget),
       ChangeNotifierProvider<AnalysisProvider>.value(value: analysis),
+      ChangeNotifierProvider<SubscriptionProvider>.value(value: subscriptions),
     ],
     child: MaterialApp(
       theme: AppTheme.lightTheme,
@@ -225,7 +243,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('Pilih provider secara manual'), findsOneWidget);
+      expect(
+        find.textContaining('Pilih provider secara manual'),
+        findsOneWidget,
+      );
       for (final provider in const [
         'gemini',
         'openrouter',

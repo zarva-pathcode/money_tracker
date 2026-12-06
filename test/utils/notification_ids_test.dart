@@ -32,4 +32,25 @@ void main() {
     final legacy = NotificationIds.resolveBudgetAlertId(200);
     expect(legacy, inInclusiveRange(2000, 2999));
   });
+
+  test('ID pengingat langganan stabil di 3000..3999', () {
+    final hMinus3 = NotificationIds.subscriptionReminderId(
+      'netflix',
+      onDueDate: false,
+    );
+    final due = NotificationIds.subscriptionReminderId(
+      'netflix',
+      onDueDate: true,
+    );
+
+    expect(hMinus3, inInclusiveRange(3000, 3999));
+    expect(due, inInclusiveRange(3000, 3999));
+    expect(due, isNot(hMinus3));
+    expect(
+      NotificationIds.subscriptionReminderId('netflix', onDueDate: false),
+      hMinus3,
+    );
+    expect(NotificationIds.isSubscriptionReminderId(due), isTrue);
+    expect(NotificationIds.isBudgetAlertId(due), isFalse);
+  });
 }

@@ -14,6 +14,7 @@ class TransactionOptionsCard extends StatelessWidget {
   final ValueChanged<bool> onPayFromSavingsChanged;
   final ValueChanged<PlanItem?> onGoalChanged;
   final bool isSubscription;
+  final bool showSubscriptionOption;
   final ValueChanged<bool> onSubscriptionChanged;
 
   const TransactionOptionsCard({
@@ -24,6 +25,7 @@ class TransactionOptionsCard extends StatelessWidget {
     required this.onPayFromSavingsChanged,
     required this.onGoalChanged,
     required this.isSubscription,
+    this.showSubscriptionOption = true,
     required this.onSubscriptionChanged,
   });
 
@@ -110,12 +112,13 @@ class TransactionOptionsCard extends StatelessWidget {
               color: AppTheme.trackNeutral.withValues(alpha: 0.6),
             ),
           ],
-          _OptionRow(
-            icon: HugeIcons.strokeRoundedRepeat,
-            label: 'Langganan Rutin',
-            value: isSubscription,
-            onChanged: onSubscriptionChanged,
-          ),
+          if (showSubscriptionOption)
+            _OptionRow(
+              icon: HugeIcons.strokeRoundedRepeat,
+              label: 'Langganan Rutin',
+              value: isSubscription,
+              onChanged: onSubscriptionChanged,
+            ),
         ],
       ),
     );

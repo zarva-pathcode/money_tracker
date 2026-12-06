@@ -10,6 +10,7 @@
 class NotificationIds {
   static const int reminderBase = 1000;
   static const int budgetAlertBase = 2000;
+  static const int subscriptionReminderBase = 3000;
   static const int rangeSize = 1000;
 
   static const int legacyReminderBase = 100;
@@ -17,14 +18,27 @@ class NotificationIds {
 
   static int reminderId(int slot) => reminderBase + (slot.abs() % rangeSize);
 
-  static int budgetAlertId(String budgetId) {
+  static int _fnv1a(String value) {
     // FNV-1a 32-bit; stabil lintas proses dan tidak bergantung hashCode String.
     var hash = 0x811c9dc5;
-    for (final codeUnit in budgetId.codeUnits) {
+    for (final codeUnit in value.codeUnits) {
       hash ^= codeUnit;
       hash = (hash * 0x01000193) & 0x7fffffff;
     }
-    return budgetAlertBase + (hash % rangeSize);
+    return hash;
+  }
+
+  static int budgetAlertId(String budgetId) {
+    return budgetAlertBase + (_fnv1a(budgetId) % rangeSize);
+  }
+
+  /// Dua ID per langganan: H-3 dan H-0.
+  static int subscriptionReminderId(
+    String subscriptionKey, {
+    required bool onDueDate,
+  }) {
+    final slot = (_fnv1a(subscriptionKey) % (rangeSize ~/ 2)) * 2;
+    return subscriptionReminderBase + slot + (onDueDate ? 1 : 0);
   }
 
   static bool isReminderId(int id) =>
@@ -32,6 +46,10 @@ class NotificationIds {
 
   static bool isBudgetAlertId(int id) =>
       id >= budgetAlertBase && id < budgetAlertBase + rangeSize;
+
+  static bool isSubscriptionReminderId(int id) =>
+      id >= subscriptionReminderBase &&
+      id < subscriptionReminderBase + rangeSize;
 
   static int resolveBudgetAlertId(int id) =>
       isBudgetAlertId(id) ? id : budgetAlertId('legacy_$id');

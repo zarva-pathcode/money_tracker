@@ -7,7 +7,6 @@ import '../services/savings_exceptions.dart';
 import '../services/savings_service.dart';
 import '../utils/constants.dart';
 import '../services/dictionary_service.dart';
-import '../services/subscription_service.dart';
 import 'recent_widget_provider.dart';
 
 class ExpenseProvider with ChangeNotifier {
@@ -17,10 +16,7 @@ class ExpenseProvider with ChangeNotifier {
   final bool _syncRecentWidgetEnabled;
   List<Expense> _expenses = [];
   List<Expense> _filteredExpenses = [];
-  List<SubscriptionInfo> _subscriptions = [];
   int _dataVersion = 0;
-
-  List<SubscriptionInfo> get subscriptions => _subscriptions;
 
   // --- Filter Existing ---
   String _selectedCategory = 'Semua Kategori';
@@ -78,66 +74,14 @@ class ExpenseProvider with ChangeNotifier {
     loadExpenses();
   }
 
-  // --- Subscription Wrappers ---
-
-  Future<void> toggleSubscription(SubscriptionInfo sub, bool isActive) async {
-    final previous = sub.isActive;
-    sub.isActive = isActive;
-    final added = !_subscriptions.any((item) => item.key == sub.key);
-    if (added) {
-      _subscriptions.add(sub);
-    }
-    try {
-      await SubscriptionService.saveToHive(_hiveService, _subscriptions);
-    } catch (_) {
-      sub.isActive = previous;
-      if (added) _subscriptions.remove(sub);
-      notifyListeners();
-      rethrow;
-    }
-    notifyListeners();
-  }
-
-  Future<void> saveSubscriptionData(
-    String key,
-    Map<String, dynamic> data,
-  ) async {
-    await _hiveService.saveSubscription(key, data);
-    loadExpenses();
-  }
-
   // --- CRUD ---
 
   void loadExpenses() {
     _expenses = _hiveService.getAllExpenses();
     _dataVersion++;
     _applyFilters();
-    _detectSubscriptions();
     notifyListeners();
     if (_syncRecentWidgetEnabled) _syncRecentWidget();
-  }
-
-  void _detectSubscriptions() {
-    final detected = SubscriptionService.detectSubscriptions(_expenses);
-    final saved = SubscriptionService.loadFromHive(_hiveService);
-    final merged = <String, SubscriptionInfo>{};
-    for (final s in saved) {
-      merged[s.key] = s;
-    }
-    bool hasNew = false;
-    for (final d in detected) {
-      if (!merged.containsKey(d.key)) {
-        merged[d.key] = d;
-        hasNew = true;
-      }
-    }
-    _subscriptions = merged.values.toList();
-    if (hasNew) {
-      SubscriptionService.saveToHive(
-        _hiveService,
-        _subscriptions,
-      ).catchError((Object _) {});
-    }
   }
 
   void _syncRecentWidget() {
