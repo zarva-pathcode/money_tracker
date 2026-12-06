@@ -103,7 +103,34 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.white.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppTheme.deepInk.withValues(alpha: 0.08),
+                ),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ModeCompareRow(
+                    label: 'Mode Standar',
+                    detail: 'Offline · 100% presisi Rupiah tanpa personalisasi AI',
+                    dotColor: AppTheme.slateText,
+                  ),
+                  SizedBox(height: 6),
+                  _ModeCompareRow(
+                    label: 'Mode AI / BYOK',
+                    detail: 'Pertanyaan dinamis + strategi & narasi personal',
+                    dotColor: AppTheme.electricCobalt,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             FilledButton(
               key: const Key('planner_warn_open_byok'),
               onPressed:
@@ -111,7 +138,7 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
                     context,
                   ).pop(PlannerQuotaWarningAction.openByok),
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.deepInk,
+                backgroundColor: AppTheme.electricCobalt,
                 foregroundColor: AppTheme.white,
                 minimumSize: const Size.fromHeight(48),
                 shape: const StadiumBorder(),
@@ -160,6 +187,57 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ModeCompareRow extends StatelessWidget {
+  const _ModeCompareRow({
+    required this.label,
+    required this.detail,
+    required this.dotColor,
+  });
+
+  final String label;
+  final String detail;
+  final Color dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                color: AppTheme.slateText,
+                fontSize: 12,
+                height: 17 / 12,
+              ),
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(
+                    color: AppTheme.deepInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextSpan(text: detail),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,10 +1,110 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+
+/// Header kaca frosted untuk layar Smart Financial Planner.
+class PlannerTopBar extends StatelessWidget {
+  const PlannerTopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.onBack,
+    this.trailing,
+  });
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback onBack;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: 'Kembali',
+            child: ClipOval(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  child: IconButton(
+                    onPressed: onBack,
+                    tooltip: 'Kembali',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowLeft02,
+                      color: AppTheme.deepInk,
+                      size: 18,
+                      strokeWidth: 1.8,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.deepInk,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppTheme.slateText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 /// Memformat angka Rupiah otomatis dengan pemisah titik (`6.000.000`).
 class RupiahInputFormatter extends TextInputFormatter {
@@ -70,8 +170,8 @@ class PlannerStepBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       color:
                           i <= safeStep
-                              ? AppTheme.deepInk
-                              : AppTheme.deepInk.withValues(alpha: 0.12),
+                              ? AppTheme.electricCobalt
+                              : AppTheme.trackNeutral,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -97,7 +197,7 @@ class PlannerStepBar extends StatelessWidget {
                 ),
               ),
               Text(
-                '${safeStep + 1}/${_labels.length}',
+                'Langkah ${safeStep + 1}/${_labels.length}',
                 style: const TextStyle(
                   color: AppTheme.slateText,
                   fontSize: 11.5,
@@ -148,14 +248,14 @@ class PlannerSelectPill extends StatelessWidget {
             decoration: BoxDecoration(
               color:
                   selected
-                      ? AppTheme.deepInk
-                      : AppTheme.white.withValues(alpha: 0.72),
+                      ? AppTheme.electricCobalt
+                      : AppTheme.white.withValues(alpha: 0.78),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color:
                     selected
-                        ? AppTheme.deepInk
-                        : AppTheme.deepInk.withValues(alpha: 0.12),
+                        ? AppTheme.electricCobalt
+                        : AppTheme.deepInk.withValues(alpha: 0.10),
               ),
             ),
             child: Row(
@@ -213,6 +313,15 @@ class PlannerAmountField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppTheme.slateText,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
         TextField(
           key: fieldKey,
           controller: controller,
@@ -229,7 +338,6 @@ class PlannerAmountField extends StatelessWidget {
             fontFeatures: AppTheme.tabularFigures,
           ),
           decoration: InputDecoration(
-            labelText: label,
             hintText: hint ?? '0',
             prefixText: 'Rp ',
             prefixStyle: const TextStyle(
@@ -239,6 +347,17 @@ class PlannerAmountField extends StatelessWidget {
             ),
             filled: true,
             fillColor: AppTheme.white.withValues(alpha: 0.85),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppTheme.trackNeutral),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppTheme.electricCobalt,
+                width: 1.6,
+              ),
+            ),
           ),
         ),
         if (presets.isNotEmpty) ...[
@@ -269,8 +388,11 @@ class PlannerAmountField extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppTheme.deepInk.withValues(alpha: 0.055),
+                      color: AppTheme.cobaltTint.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppTheme.electricCobalt.withValues(alpha: 0.14),
+                      ),
                     ),
                     child: Text(
                       preset.$1,

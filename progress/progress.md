@@ -7,7 +7,7 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Fase 5 (Task 8B): Hybrid Smart Financial Planner. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **543/543 lulus (0 failed)**. Riwayat: Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **Build Status:** ✅ Penyelarasan UI/UX Smart Financial Planner (60-30-10). `dart analyze lib/features/planner test/widgets/financial_planner_flow_test.dart` 0 issue. `flutter test --reporter=compact` **547/547 lulus (0 failed)**. Riwayat: Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
 - **App Status:** Functional — Form BYOK mendeteksi provider secara lokal dari prefix key dengan opsi override manual `Ubah`; Asisten Keuangan menyimpan riwayat percakapan offline di Hive (`ai_chat_sessions`, maks 30 sesi) dengan sheet Riwayat & tombol Chat Baru di AppBar.
 
 ## In Progress
@@ -17,6 +17,13 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Penyelarasan UI/UX Smart Financial Planner (60-30-10)
+
+- **Top Bar & Komponen Wizard (`planner_ui_parts.dart`, `financial_planner_wizard_screen.dart`):** Menambahkan `PlannerTopBar` kaca frosted (selaras `AiTopBar`), menyelaraskan `PlannerStepBar`, `PlannerSelectPill`, dan `PlannerAmountField` ke aksen `AppTheme.electricCobalt` (`#2563FF`), serta menambahkan tombol sekunder `Kembali` di sticky bottom dock Langkah 2–3.
+- **Entry Card, Quota Sheet, & Follow-Up (`planner_entry_card.dart`, `planner_quota_warning_sheet.dart`, `planner_follow_up_view.dart`):** Menyelaraskan `PlannerEntryCard` dengan `ReportAiEntryCard` (badge skor semantik & tombol pill Cobalt/DeepInk), menambahkan kartu perbandingan Mode Standar vs Mode AI/BYOK di `PlannerQuotaWarningSheet`, serta badge nomor/counter Cobalt di `PlannerFollowUpView`.
+- **Halaman Hasil (`financial_plan_result_screen.dart`):** Mengubah `_DiagnosisHeroCard` menjadi 1 **Charcoal Anchor Hero Card (`#141824`)** dan memindahkan CTA aksi (`Terapkan Rencana Ini`, `Bedah Rencana dengan AI` / `Bedah Solusi dengan AI`) ke sticky glass bottom dock.
+- **Verifikasi:** `dart analyze lib/features/planner test/widgets/financial_planner_flow_test.dart` **0 issue**; `flutter test --reporter=compact` **547/547 lulus**.
 
 ## Recently Completed (2026-12-06) — Fase 5 (Task 8B): Hybrid Smart Financial Planner
 

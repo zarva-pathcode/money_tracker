@@ -38,6 +38,18 @@ class PlannerEntryCard extends StatelessWidget {
             ? 'Skor ${plan.diagnosis.healthScore}/100 · Jatah ${currency.format(chosen.dailyAllowance)}/hari'
             : 'Skor ${plan.diagnosis.healthScore}/100 · Perlu evaluasi arus kas';
 
+    final score = plan?.diagnosis.healthScore ?? 0;
+    final (badgeColor, badgeBg) =
+        plan == null
+            ? (AppTheme.electricCobalt, AppTheme.cobaltTint)
+            : plan.diagnosis.isDeficit
+            ? (AppTheme.redDanger, AppTheme.redTint)
+            : score >= 75
+            ? (AppTheme.emeraldPositive, AppTheme.emeraldTint)
+            : score >= 55
+            ? (AppTheme.electricCobalt, AppTheme.cobaltTint)
+            : (AppTheme.amberWarning, AppTheme.amberTint);
+
     return AnimatedTap(
       onTap: onTap,
       child: GlassCard(
@@ -50,19 +62,30 @@ class PlannerEntryCard extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: AppTheme.white,
+                color: badgeBg,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppTheme.deepInk.withValues(alpha: 0.08),
+                  color: badgeColor.withValues(alpha: 0.22),
                 ),
               ),
-              child: const Center(
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedTarget02,
-                  color: AppTheme.deepInk,
-                  size: 18,
-                  strokeWidth: 1.8,
-                ),
+              child: Center(
+                child:
+                    plan == null
+                        ? const HugeIcon(
+                          icon: HugeIcons.strokeRoundedTarget02,
+                          color: AppTheme.electricCobalt,
+                          size: 18,
+                          strokeWidth: 1.8,
+                        )
+                        : Text(
+                          '$score',
+                          style: TextStyle(
+                            color: badgeColor,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
               ),
             ),
             const SizedBox(width: 12),
@@ -97,17 +120,23 @@ class PlannerEntryCard extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: AppTheme.deepInk,
+                color:
+                    plan == null ? AppTheme.electricCobalt : AppTheme.deepInk,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text(
-                plan == null ? 'Susun' : 'Lihat',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.white,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  plan == null ? 'Susun' : 'Lihat',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.white,
+                  ),
                 ),
               ),
             ),

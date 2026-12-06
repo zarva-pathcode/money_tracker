@@ -114,44 +114,31 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowLeft02,
-                        color: AppTheme.deepInk,
-                        size: 20,
-                      ),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Hasil Rencana Finansial',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppTheme.deepInk,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    if (widget.onRecalculate != null)
-                      TextButton(
-                        onPressed: widget.onRecalculate,
-                        child: const Text(
-                          'Hitung Ulang',
-                          style: TextStyle(
-                            color: AppTheme.deepInk,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12.5,
+              PlannerTopBar(
+                title: 'Hasil Rencana',
+                onBack: () => Navigator.of(context).pop(),
+                trailing:
+                    widget.onRecalculate != null
+                        ? TextButton(
+                          onPressed: widget.onRecalculate,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.electricCobalt,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                        ),
-                      ),
-                  ],
-                ),
+                          child: const Text(
+                            'Hitung Ulang',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        )
+                        : null,
               ),
               Expanded(
                 child: ListView(
@@ -206,54 +193,171 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                           option: selectedOpt,
                           currency: currency,
                         ),
-                        const SizedBox(height: 18),
-                        FilledButton(
-                          key: const Key('planner_apply_button'),
-                          onPressed: isApplying ? null : _applyPlan,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.deepInk,
-                            foregroundColor: AppTheme.white,
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                          ),
-                          child:
-                              isApplying
-                                  ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppTheme.white,
-                                    ),
-                                  )
-                                  : const Text(
-                                    'Terapkan Rencana Ini',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          key: const Key('planner_ask_ai_button'),
-                          onPressed: () => _openAiDeepDive(currency),
-                          icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedBubbleChat,
-                            size: 16,
-                            color: AppTheme.deepInk,
-                          ),
-                          label: const Text('Bedah Rencana dengan AI'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.deepInk,
-                            minimumSize: const Size.fromHeight(48),
-                            shape: const StadiumBorder(),
-                          ),
-                        ),
                       ],
                     ],
                   ],
                 ),
               ),
+              if (diag.isDeficit || selectedOpt != null)
+                Builder(
+                  builder: (context) {
+                    final isCompactText =
+                        MediaQuery.textScalerOf(context).scale(14) <= 18;
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.white.withValues(alpha: 0.88),
+                        border: Border(
+                          top: BorderSide(
+                            color: AppTheme.white.withValues(alpha: 0.95),
+                          ),
+                        ),
+                      ),
+                      child:
+                          diag.isDeficit
+                              ? FilledButton.icon(
+                                key: const Key('planner_ask_ai_button'),
+                                onPressed: () => _openAiDeepDive(currency),
+                                icon: const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedBubbleChat,
+                                  size: 16,
+                                  color: AppTheme.white,
+                                ),
+                                label: const Text(
+                                  'Bedah Solusi dengan AI',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTheme.electricCobalt,
+                                  foregroundColor: AppTheme.white,
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: const StadiumBorder(),
+                                ),
+                              )
+                              : isCompactText
+                              ? Row(
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: const Key('planner_ask_ai_button'),
+                                    onPressed: () => _openAiDeepDive(currency),
+                                    icon: const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedBubbleChat,
+                                      size: 16,
+                                      color: AppTheme.deepInk,
+                                    ),
+                                    label: const Text(
+                                      'Bedah AI',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.deepInk,
+                                      backgroundColor: AppTheme.white
+                                          .withValues(alpha: 0.8),
+                                      side: const BorderSide(
+                                        color: AppTheme.trackNeutral,
+                                      ),
+                                      minimumSize: const Size(0, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FilledButton(
+                                      key: const Key('planner_apply_button'),
+                                      onPressed: isApplying ? null : _applyPlan,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            AppTheme.electricCobalt,
+                                        foregroundColor: AppTheme.white,
+                                        minimumSize: const Size.fromHeight(48),
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      child:
+                                          isApplying
+                                              ? const SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: AppTheme.white,
+                                                    ),
+                                              )
+                                              : const Text(
+                                                'Terapkan Rencana Ini',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                              : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  FilledButton(
+                                    key: const Key('planner_apply_button'),
+                                    onPressed: isApplying ? null : _applyPlan,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppTheme.electricCobalt,
+                                      foregroundColor: AppTheme.white,
+                                      minimumSize: const Size.fromHeight(48),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child:
+                                        isApplying
+                                            ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: AppTheme.white,
+                                              ),
+                                            )
+                                            : const Text(
+                                              'Terapkan Rencana Ini',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  OutlinedButton.icon(
+                                    key: const Key('planner_ask_ai_button'),
+                                    onPressed: () => _openAiDeepDive(currency),
+                                    icon: const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedBubbleChat,
+                                      size: 16,
+                                      color: AppTheme.deepInk,
+                                    ),
+                                    label: const Text(
+                                      'Bedah Rencana dengan AI',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.deepInk,
+                                      minimumSize: const Size.fromHeight(46),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                    );
+                  },
+                ),
             ],
           ),
         ),
@@ -280,20 +384,30 @@ class _SourceBadgeBanner extends StatelessWidget {
         key: const Key('planner_ai_badge'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: AppTheme.emeraldTint.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(16),
+          color: AppTheme.white.withValues(alpha: 0.76),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: AppTheme.emeraldPositive.withValues(alpha: 0.25),
+            color: AppTheme.emeraldPositive.withValues(alpha: 0.28),
           ),
         ),
         child: Row(
           children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedTick02,
-              color: AppTheme.emeraldPositive,
-              size: 16,
+            Container(
+              width: 24,
+              height: 24,
+              decoration: const BoxDecoration(
+                color: AppTheme.emeraldTint,
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedTick02,
+                  color: AppTheme.emeraldPositive,
+                  size: 14,
+                ),
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 meta?.isByok == true
@@ -315,22 +429,44 @@ class _SourceBadgeBanner extends StatelessWidget {
       key: const Key('planner_standard_banner'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.amberTint.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(16),
+        color: AppTheme.white.withValues(alpha: 0.80),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: AppTheme.amberWarning.withValues(alpha: 0.3),
+          color: AppTheme.amberWarning.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Mode Standar · Tanpa Personalisasi AI',
-            style: TextStyle(
-              color: AppTheme.deepInk,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  color: AppTheme.amberTint,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedAlert02,
+                    color: AppTheme.amberWarning,
+                    size: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Mode Standar · Tanpa Personalisasi AI',
+                  style: TextStyle(
+                    color: AppTheme.deepInk,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           const Text(
@@ -347,7 +483,7 @@ class _SourceBadgeBanner extends StatelessWidget {
               key: const Key('planner_repersonalize_button'),
               onPressed: onRepersonalize,
               style: TextButton.styleFrom(
-                foregroundColor: AppTheme.deepInk,
+                foregroundColor: AppTheme.electricCobalt,
                 padding: EdgeInsets.zero,
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -357,7 +493,6 @@ class _SourceBadgeBanner extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  decoration: TextDecoration.underline,
                 ),
               ),
             ),
@@ -401,9 +536,22 @@ class _DiagnosisHeroCard extends StatelessWidget {
             )
             : 1.0;
 
-    return GlassCard(
-      borderRadius: 24,
-      padding: const EdgeInsets.all(18),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.deepInk,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: AppTheme.white.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.deepInk.withValues(alpha: 0.16),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -415,20 +563,20 @@ class _DiagnosisHeroCard extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 builder: (context, value, _) {
                   return SizedBox(
-                    width: 64,
-                    height: 64,
+                    width: 68,
+                    height: 68,
                     child: CustomPaint(
                       painter: _HealthRingPainter(
                         progress: value,
                         color: scoreColor,
-                        trackColor: scoreTrack,
+                        trackColor: AppTheme.white.withValues(alpha: 0.14),
                       ),
                       child: Center(
                         child: Text(
                           '$score',
-                          style: TextStyle(
-                            color: scoreColor,
-                            fontSize: 18,
+                          style: const TextStyle(
+                            color: AppTheme.white,
+                            fontSize: 19,
                             fontWeight: FontWeight.w800,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
@@ -446,15 +594,15 @@ class _DiagnosisHeroCard extends StatelessWidget {
                     const Text(
                       'Diagnosis Finansial',
                       style: TextStyle(
-                        color: AppTheme.deepInk,
+                        color: AppTheme.white,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
+                        horizontal: 10,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
@@ -475,30 +623,37 @@ class _DiagnosisHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _DiagRow(
             label: 'Basis Pemasukan Aman',
             value: currency.format(diagnosis.effectiveBaseIncome),
+            onDark: true,
           ),
           const SizedBox(height: 6),
           _DiagRow(
             label: 'Kewajiban Tetap ($fixedPercent%)',
             value: currency.format(diagnosis.totalFixedObligations),
+            onDark: true,
           ),
           const SizedBox(height: 6),
-          _DiagRow(label: 'Rasio Cicilan (DTI)', value: '$dtiPercent%'),
+          _DiagRow(
+            label: 'Rasio Cicilan (DTI)',
+            value: '$dtiPercent%',
+            onDark: true,
+          ),
           const SizedBox(height: 12),
           _DiagRow(
             label:
                 'Dana Darurat (${diagnosis.recommendedEmergencyFundMonths} bln)',
             value: currency.format(diagnosis.recommendedEmergencyFund),
+            onDark: true,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: Container(
               height: 7,
-              color: AppTheme.trackNeutral,
+              color: AppTheme.white.withValues(alpha: 0.14),
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
                 widthFactor: efProgress,
@@ -512,11 +667,11 @@ class _DiagnosisHeroCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             'Kekurangan: ${currency.format(diagnosis.emergencyFundGap)}',
-            style: const TextStyle(
-              color: AppTheme.slateText,
+            style: TextStyle(
+              color: AppTheme.white.withValues(alpha: 0.72),
               fontSize: 11.5,
               fontFeatures: AppTheme.tabularFigures,
             ),
@@ -541,8 +696,8 @@ class _DiagnosisHeroCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         warn,
-                        style: const TextStyle(
-                          color: AppTheme.deepInk,
+                        style: TextStyle(
+                          color: AppTheme.white.withValues(alpha: 0.9),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           height: 17 / 12,
@@ -603,10 +758,15 @@ class _HealthRingPainter extends CustomPainter {
 }
 
 class _DiagRow extends StatelessWidget {
-  const _DiagRow({required this.label, required this.value});
+  const _DiagRow({
+    required this.label,
+    required this.value,
+    this.onDark = false,
+  });
 
   final String label;
   final String value;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -616,8 +776,11 @@ class _DiagRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              color: AppTheme.slateText,
+            style: TextStyle(
+              color:
+                  onDark
+                      ? AppTheme.white.withValues(alpha: 0.72)
+                      : AppTheme.slateText,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -628,8 +791,8 @@ class _DiagRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: AppTheme.deepInk,
+            style: TextStyle(
+              color: onDark ? AppTheme.white : AppTheme.deepInk,
               fontSize: 13,
               fontWeight: FontWeight.w700,
               fontFeatures: AppTheme.tabularFigures,
@@ -694,23 +857,6 @@ class _DeficitSection extends StatelessWidget {
               height: 19 / 12.5,
             ),
           ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            key: const Key('planner_ask_ai_button'),
-            onPressed: onAskAi,
-            icon: const HugeIcon(
-              icon: HugeIcons.strokeRoundedBubbleChat,
-              color: AppTheme.white,
-              size: 16,
-            ),
-            label: const Text('Bedah Solusi dengan AI'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.deepInk,
-              foregroundColor: AppTheme.white,
-              minimumSize: const Size.fromHeight(50),
-              shape: const StadiumBorder(),
-            ),
-          ),
         ],
       ),
     );
@@ -743,53 +889,98 @@ class _OptionCard extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               selected
-                  ? AppTheme.white.withValues(alpha: 0.94)
-                  : AppTheme.white.withValues(alpha: 0.62),
+                  ? AppTheme.white.withValues(alpha: 0.96)
+                  : AppTheme.white.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color:
                 selected
-                    ? AppTheme.deepInk
-                    : AppTheme.white.withValues(alpha: 0.9),
+                    ? AppTheme.electricCobalt
+                    : AppTheme.white.withValues(alpha: 0.95),
             width: selected ? 1.6 : 1.0,
           ),
+          boxShadow:
+              selected
+                  ? [
+                    BoxShadow(
+                      color: AppTheme.electricCobalt.withValues(alpha: 0.10),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                  : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  option.name,
-                  style: const TextStyle(
-                    color: AppTheme.deepInk,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color:
+                        selected ? AppTheme.electricCobalt : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color:
+                          selected
+                              ? AppTheme.electricCobalt
+                              : AppTheme.trackNeutral,
+                      width: 1.6,
+                    ),
+                  ),
+                  child:
+                      selected
+                          ? const Center(
+                            child: Icon(
+                              Icons.circle,
+                              size: 7,
+                              color: AppTheme.white,
+                            ),
+                          )
+                          : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    option.name,
+                    style: const TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-                if (option.isRecommended)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.deepInk,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const Text(
-                      'Paling Cocok',
-                      style: TextStyle(
-                        color: AppTheme.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                if (option.isRecommended) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cobaltTint,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppTheme.electricCobalt.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: const Text(
+                        'Paling Cocok',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppTheme.electricCobalt,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
+                ],
               ],
             ),
             if (option.tagline.isNotEmpty) ...[
@@ -910,7 +1101,10 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
                 ),
               ),
           ],
-          const SizedBox(height: 14),
+          Divider(
+            height: 24,
+            color: AppTheme.trackNeutral.withValues(alpha: 0.7),
+          ),
           const Text(
             'Rincian Anggaran Kategori',
             style: TextStyle(

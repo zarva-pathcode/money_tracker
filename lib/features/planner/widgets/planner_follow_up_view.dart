@@ -99,13 +99,19 @@ class _PlannerFollowUpViewState extends State<PlannerFollowUpView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.deepInk.withValues(alpha: 0.07),
+                color:
+                    answered == total && total > 0
+                        ? AppTheme.emeraldTint
+                        : AppTheme.cobaltTint,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 'Terjawab $answered/$total',
-                style: const TextStyle(
-                  color: AppTheme.deepInk,
+                style: TextStyle(
+                  color:
+                      answered == total && total > 0
+                          ? AppTheme.emeraldPositive
+                          : AppTheme.electricCobalt,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   fontFeatures: AppTheme.tabularFigures,
@@ -145,7 +151,7 @@ class _PlannerFollowUpViewState extends State<PlannerFollowUpView> {
           key: const Key('planner_generate_personal_button'),
           onPressed: widget.isSubmitting ? null : _handleSubmit,
           style: FilledButton.styleFrom(
-            backgroundColor: AppTheme.deepInk,
+            backgroundColor: AppTheme.electricCobalt,
             foregroundColor: AppTheme.white,
             minimumSize: const Size.fromHeight(52),
             shape: const StadiumBorder(),
@@ -202,13 +208,13 @@ class _QuestionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppTheme.deepInk,
+                  color: AppTheme.cobaltTint,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   badge,
                   style: const TextStyle(
-                    color: AppTheme.white,
+                    color: AppTheme.electricCobalt,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     fontFeatures: AppTheme.tabularFigures,

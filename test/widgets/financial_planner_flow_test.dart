@@ -425,5 +425,102 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'result screen surplus aman di 320px + TextScaler 2.0 tanpa overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const input = FinancialPlanCoreInput(monthlyIncome: 8000000);
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: _FakePlannerAiService(),
+        );
+        final profile = planner.generateStandardProfile(input);
+
+        await tester.pumpWidget(
+          _wrap(
+            child: FinancialPlanResultScreen(profile: profile),
+            planner: planner,
+            settings: settings,
+            largeText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('planner_apply_button')), findsOneWidget);
+        expect(find.byKey(const Key('planner_ask_ai_button')), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Jatah Harian'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        final jatahHarianText = tester.widget<Text>(
+          find.text('Jatah Harian').first,
+        );
+        expect(jatahHarianText.style?.color, AppTheme.slateText);
+      },
+    );
+
+    testWidgets(
+      'wizard langkah 2 (Kembali + Lanjut) aman di 320px + TextScaler 2.0 dan menjaga input',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: _FakePlannerAiService(),
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            child: const FinancialPlannerWizardScreen(),
+            planner: planner,
+            settings: settings,
+            largeText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('planner_monthly_income_field')),
+          '7000000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('planner_prev_button')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('planner_prev_button')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final incomeField = tester.widget<TextField>(
+          find.byKey(const Key('planner_monthly_income_field')),
+        );
+        expect(incomeField.controller?.text, '7.000.000');
+      },
+    );
   });
 }

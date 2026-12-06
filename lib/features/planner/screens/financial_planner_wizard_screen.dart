@@ -323,32 +323,10 @@ class _FinancialPlannerWizardScreenState
         child: SafeArea(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: _handleBack,
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowLeft02,
-                        color: AppTheme.deepInk,
-                        size: 20,
-                      ),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Rencana Finansial',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppTheme.deepInk,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              PlannerTopBar(
+                title: 'Rencana Finansial',
+                subtitle: 'Langkah ${_step + 1} dari 4',
+                onBack: _handleBack,
               ),
               PlannerStepBar(currentStep: _step),
               Expanded(
@@ -446,19 +424,54 @@ class _FinancialPlannerWizardScreenState
                         ),
                         const SizedBox(height: 8),
                       ],
-                      FilledButton(
-                        key: const Key('planner_next_button'),
-                        onPressed: _nextFromStep,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.deepInk,
-                          foregroundColor: AppTheme.white,
-                          minimumSize: const Size.fromHeight(50),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          _step < 2 ? 'Lanjut' : 'Lanjut ke Pendalaman AI',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
+                      Row(
+                        children: [
+                          if (_step > 0) ...[
+                            OutlinedButton(
+                              key: const Key('planner_prev_button'),
+                              onPressed: _handleBack,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppTheme.deepInk,
+                                minimumSize: const Size(0, 50),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: const Text(
+                                'Kembali',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: FilledButton(
+                              key: const Key('planner_next_button'),
+                              onPressed: _nextFromStep,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppTheme.electricCobalt,
+                                foregroundColor: AppTheme.white,
+                                minimumSize: const Size.fromHeight(50),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                _step < 2 ? 'Lanjut' : 'Lanjut ke Pendalaman AI',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -770,18 +783,15 @@ class _LiveCashflowPreview extends StatelessWidget {
     final isDeficit = diagnosis.isDeficit;
     return Container(
       key: const Key('planner_live_cashflow_preview'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color:
-            isDeficit
-                ? AppTheme.redTint.withValues(alpha: 0.65)
-                : AppTheme.emeraldTint.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(18),
+        color: AppTheme.deepInk,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color:
               isDeficit
-                  ? AppTheme.redDanger.withValues(alpha: 0.25)
-                  : AppTheme.emeraldPositive.withValues(alpha: 0.25),
+                  ? AppTheme.redDanger.withValues(alpha: 0.55)
+                  : AppTheme.white.withValues(alpha: 0.08),
         ),
       ),
       child: Row(
@@ -793,10 +803,9 @@ class _LiveCashflowPreview extends StatelessWidget {
                 Text(
                   isDeficit ? 'Arus Kas Defisit' : 'Sisa Dana Aman / Bulan',
                   style: TextStyle(
-                    color:
-                        isDeficit ? AppTheme.redDanger : AppTheme.deepInk,
+                    color: AppTheme.white.withValues(alpha: 0.72),
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -815,13 +824,31 @@ class _LiveCashflowPreview extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            'Basis ${currency.format(diagnosis.effectiveBaseIncome)}',
-            style: const TextStyle(
-              color: AppTheme.slateText,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              fontFeatures: AppTheme.tabularFigures,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  'Basis Aman',
+                  style: TextStyle(
+                    color: AppTheme.white.withValues(alpha: 0.6),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  currency.format(diagnosis.effectiveBaseIncome),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: AppTheme.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -842,8 +869,11 @@ class _DraftRestoreBanner extends StatelessWidget {
       key: const Key('planner_draft_banner'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.cobaltTint.withValues(alpha: 0.65),
+        color: AppTheme.white.withValues(alpha: 0.82),
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.electricCobalt.withValues(alpha: 0.25),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -864,7 +894,7 @@ class _DraftRestoreBanner extends StatelessWidget {
               FilledButton(
                 onPressed: onResume,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.deepInk,
+                  backgroundColor: AppTheme.electricCobalt,
                   foregroundColor: AppTheme.white,
                   shape: const StadiumBorder(),
                 ),
