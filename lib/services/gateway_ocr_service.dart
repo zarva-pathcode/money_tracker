@@ -355,7 +355,9 @@ class GatewayOcrService implements ReceiptOcrService {
 
   String _fallbackReason(int statusCode, String code) {
     final byok = _byokOrNone();
-    if (statusCode == 422 && byok.provider == ByokProviderType.openrouter) {
+    if (statusCode == 422 &&
+        byok.isActive &&
+        byok.provider != ByokProviderType.gemini) {
       return 'OCR BYOK khusus Gemini, memakai scan lokal';
     }
     if (code == 'INVALID_USER_API_KEY' ||

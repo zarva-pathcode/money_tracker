@@ -87,11 +87,6 @@ class ByokStorageService {
     await _store.delete(customModelKey);
   }
 
-  static ByokProviderType _parseProvider(String raw) {
-    return switch (raw) {
-      'gemini' => ByokProviderType.gemini,
-      'openrouter' => ByokProviderType.openrouter,
-      _ => ByokProviderType.none,
-    };
-  }
+  static ByokProviderType _parseProvider(String raw) =>
+      ByokProviderType.fromWireName(raw);
 }

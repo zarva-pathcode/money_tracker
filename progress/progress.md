@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Multi-Model AI + Metadata Respons + BYOK. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **494/494 lulus (0 failed)**. Riwayat: BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Asisten Keuangan punya mode `Cepat`/`Thinking`, caption metadata respons, dan BYOK (Gemini/OpenRouter) tersimpan aman di perangkat. Pengaturan punya baris `Kunci API Pribadi (BYOK)` + sheet verifikasi; OCR BYOK OpenRouter 422 otomatis fallback ke MLKit lokal.
+- **Build Status:** ✅ Preset BYOK OpenAI/DeepSeek/Groq. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **502/502 lulus (0 failed)**. Riwayat: Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — BYOK mendukung 6 pilihan (`Default Aplikasi`, Gemini, OpenRouter, OpenAI, DeepSeek, Groq), label dan hint model per provider, serta fallback OCR 422 untuk semua provider non-Gemini.
 
 ## In Progress
 
@@ -17,6 +17,30 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Preset BYOK OpenAI, DeepSeek, & Groq
+
+- **Model:** `ByokProviderType` diperluas menjadi `none`, `gemini`, `openrouter`, `openai`, `deepseek`, `groq`. Label Bahasa Indonesia, hint model kustom per provider, dan `fromWireName()` aman untuk nilai asing (jatuh ke `none`). `AiResponseMeta.providerType` mengenali provider baru.
+- **Storage:** mekanisme `flutter_secure_storage` + commit marker tidak berubah; hanya deserialisasi provider yang memakai `fromWireName()`.
+- **OCR:** 422 kini menghasilkan `"OCR BYOK khusus Gemini, memakai scan lokal"` untuk semua provider BYOK non-Gemini (OpenRouter, OpenAI, DeepSeek, Groq).
+- **UI:** sheet BYOK menampilkan 6 pilihan dalam `Wrap` responsif, hint model berubah sesuai provider, dan tombol Tes Koneksi/Simpan/Hapus tetap konsisten.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **502/502 lulus**.
+- **Chaos Note — Preset Provider BYOK**:
+  1. Skenario: secure storage berisi provider asing (mis. `vendor-aneh`) atau data provider baru.
+     Titik gagal: `lib/services/byok_storage_service.dart` (`_parseProvider`).
+     Perilaku lama: switch hanya mengenal gemini/openrouter; nilai baru bisa dianggap none tanpa jalur eksplisit.
+     Perbaikan: `ByokProviderType.fromWireName()` sebagai satu sumber parsing; nilai asing tetap `none`.
+     Bukti: `save/load provider openai, deepseek, dan groq`, `provider tidak dikenal jatuh ke none` (lulus).
+  2. Skenario: user memakai BYOK OpenAI/DeepSeek/Groq untuk OCR, worker membalas 422.
+     Titik gagal: `lib/services/gateway_ocr_service.dart` (`_fallbackReason`).
+     Perilaku lama: hanya OpenRouter yang mendapat alasan fallback khusus; provider baru bisa jatuh ke pesan generik.
+     Perbaikan: semua provider aktif non-Gemini memakai alasan `"OCR BYOK khusus Gemini, memakai scan lokal"`; hybrid menjalankan MLKit lokal.
+     Bukti: `422 semua provider non-Gemini memakai alasan fallback khusus`, `fallback ke lokal saat BYOK OpenAI ditolak 422` (lulus).
+  3. Skenario: form BYOK dibuka di 320px + `TextScaler 2.0` dengan 6 provider.
+     Titik gagal: `lib/features/settings/widgets/byok_settings_sheet.dart`.
+     Perilaku lama: pill provider bertambah dan berisiko overflow.
+     Perbaikan: tetap memakai `Wrap` di dalam sheet scroll; label dari enum.
+     Bukti: `form BYOK aman di 320px dan TextScaler 2.0`, `berpindah provider memperbarui hint dan mempertahankan aksi` (lulus).
 
 ## Recently Completed (2026-12-06) — Multi-Model, Metadata Respons, & BYOK
 

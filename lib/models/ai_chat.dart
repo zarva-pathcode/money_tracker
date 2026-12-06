@@ -5,6 +5,8 @@
 /// Dart agar konsisten dengan model lain di proyek ini.
 library;
 
+import 'byok_config.dart';
+
 String? _stringOrNull(dynamic value) {
   if (value is String && value.trim().isNotEmpty) return value;
   return null;
@@ -48,6 +50,9 @@ class AiResponseMeta {
   final String? providerUsed;
   final bool isFallback;
   final bool isByok;
+
+  ByokProviderType get providerType =>
+      ByokProviderType.fromWireName(providerUsed);
 
   factory AiResponseMeta.fromJson(Map<String, dynamic> json) {
     return AiResponseMeta(

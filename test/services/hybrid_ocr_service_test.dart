@@ -123,6 +123,31 @@ void main() {
       expect(local.calls, 1);
     });
 
+    test('fallback ke lokal saat BYOK OpenAI ditolak 422', () async {
+      final gateway = _FakeOcrService(
+        onExtract:
+            (_, {onProgress, precomputedLocalText}) async =>
+                throw const ReceiptOcrException(
+                  code: 'UPSTREAM_REJECTED',
+                  message: 'Provider menolak OCR',
+                  fallbackReason: 'OCR BYOK khusus Gemini, memakai scan lokal',
+                ),
+      );
+      final local = _FakeOcrService(
+        onExtract:
+            (_, {onProgress, precomputedLocalText}) async => _localResult,
+      );
+
+      final result = await HybridOcrService(
+        gateway: gateway,
+        local: local,
+      ).extractReceipt('struk.jpg');
+
+      expect(result.source, ReceiptOcrSource.local);
+      expect(result.fallbackReason, contains('khusus Gemini'));
+      expect(local.calls, 1);
+    });
+
     test('fallback ke lokal saat 502', () async {
       final gateway = _FakeOcrService(
         onExtract:

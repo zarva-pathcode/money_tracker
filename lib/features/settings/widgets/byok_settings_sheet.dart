@@ -174,7 +174,7 @@ class _ByokSettingsSheetState extends State<_ByokSettingsSheet> {
                     for (final type in ByokProviderType.values)
                       _ProviderPill(
                         key: Key('byok_provider_${type.name}'),
-                        label: _providerLabel(type),
+                        label: type.displayName,
                         selected: _provider == type,
                         onTap:
                             () => setState(() {
@@ -233,7 +233,7 @@ class _ByokSettingsSheetState extends State<_ByokSettingsSheet> {
                     style: const TextStyle(fontSize: 14),
                     decoration: InputDecoration(
                       labelText: 'Model Kustom (opsional)',
-                      hintText: 'Kosongkan untuk model default',
+                      hintText: _provider.modelHint,
                       helperText:
                           'Boleh dikosongkan. Isi hanya jika tahu nama model provider.',
                       helperMaxLines: 2,
@@ -379,14 +379,6 @@ class _ByokSettingsSheetState extends State<_ByokSettingsSheet> {
         ),
       ),
     );
-  }
-
-  static String _providerLabel(ByokProviderType type) {
-    return switch (type) {
-      ByokProviderType.none => 'Default Aplikasi',
-      ByokProviderType.gemini => 'Gemini Pribadi',
-      ByokProviderType.openrouter => 'OpenRouter Pribadi',
-    };
   }
 }
 

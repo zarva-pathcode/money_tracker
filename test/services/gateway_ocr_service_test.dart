@@ -134,36 +134,47 @@ void main() {
       expect(sent.headers['X-User-Model'], 'gemini-2.5-flash');
     });
 
-    test('422 OpenRouter BYOK memakai alasan fallback khusus Gemini', () async {
-      final client = _FakeClient(
-        (_) async => _jsonResponse(
-          422,
-          '{"code":"UPSTREAM_REJECTED","message":"Provider menolak OCR",'
-          '"retryable":false}',
-        ),
-      );
-      final service = _service(
-        client,
-        getByokConfig:
-            () => const ByokConfig(
-              provider: ByokProviderType.openrouter,
-              apiKey: 'kunci-openrouter',
+    test(
+      '422 semua provider non-Gemini memakai alasan fallback khusus',
+      () async {
+        for (final provider in const [
+          ByokProviderType.openrouter,
+          ByokProviderType.openai,
+          ByokProviderType.deepseek,
+          ByokProviderType.groq,
+        ]) {
+          final client = _FakeClient(
+            (_) async => _jsonResponse(
+              422,
+              '{"code":"UPSTREAM_REJECTED","message":"Provider menolak OCR",'
+              '"retryable":false}',
             ),
-      );
+          );
+          final service = _service(
+            client,
+            getByokConfig:
+                () => ByokConfig(
+                  provider: provider,
+                  apiKey: 'kunci-${provider.name}',
+                ),
+          );
 
-      await expectLater(
-        service.extractReceipt('struk.jpg'),
-        throwsA(
-          isA<ReceiptOcrException>()
-              .having((e) => e.code, 'code', 'UPSTREAM_REJECTED')
-              .having(
-                (e) => e.fallbackReason,
-                'fallbackReason',
-                contains('khusus Gemini'),
-              ),
-        ),
-      );
-    });
+          await expectLater(
+            service.extractReceipt('struk.jpg'),
+            throwsA(
+              isA<ReceiptOcrException>()
+                  .having((e) => e.code, 'code', 'UPSTREAM_REJECTED')
+                  .having(
+                    (e) => e.fallbackReason,
+                    'fallbackReason',
+                    contains('khusus Gemini'),
+                  ),
+            ),
+            reason: provider.name,
+          );
+        }
+      },
+    );
 
     test('HTTP 429 menjadi RATE_LIMITED dengan alasan kuota', () async {
       final client = _FakeClient(

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/models/byok_config.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
 
 void main() {
@@ -32,6 +33,19 @@ void main() {
       expect(meta.isByok, isTrue);
     });
 
+    test('meta mengenali provider openai, deepseek, dan groq', () {
+      for (final pair in const [
+        ('openai', ByokProviderType.openai),
+        ('deepseek', ByokProviderType.deepseek),
+        ('groq', ByokProviderType.groq),
+      ]) {
+        final meta = AiResponseMeta.fromJson({'providerUsed': pair.$1});
+
+        expect(meta.providerUsed, pair.$1);
+        expect(meta.providerType, pair.$2);
+      }
+    });
+
     test('meta kosong memakai nilai aman', () {
       final meta = AiResponseMeta.fromJson(const {});
 
@@ -39,6 +53,33 @@ void main() {
       expect(meta.providerUsed, isNull);
       expect(meta.isFallback, isFalse);
       expect(meta.isByok, isFalse);
+    });
+  });
+
+  group('ByokProviderType', () {
+    test('enam provider punya label Bahasa Indonesia', () {
+      expect(ByokProviderType.none.displayName, 'Default Aplikasi');
+      expect(ByokProviderType.gemini.displayName, 'Gemini Pribadi');
+      expect(ByokProviderType.openrouter.displayName, 'OpenRouter Pribadi');
+      expect(ByokProviderType.openai.displayName, 'OpenAI Pribadi');
+      expect(ByokProviderType.deepseek.displayName, 'DeepSeek Pribadi');
+      expect(ByokProviderType.groq.displayName, 'Groq Pribadi');
+    });
+
+    test('placeholder model kustom relevan per provider', () {
+      expect(ByokProviderType.gemini.modelHint, contains('gemini'));
+      expect(ByokProviderType.openrouter.modelHint, contains('openai/'));
+      expect(ByokProviderType.openai.modelHint, contains('gpt'));
+      expect(ByokProviderType.deepseek.modelHint, contains('deepseek'));
+      expect(ByokProviderType.groq.modelHint, contains('llama'));
+    });
+
+    test('nilai asing jatuh ke none', () {
+      expect(
+        ByokProviderType.fromWireName('vendor-aneh'),
+        ByokProviderType.none,
+      );
+      expect(ByokProviderType.fromWireName(null), ByokProviderType.none);
     });
   });
 

@@ -66,6 +66,30 @@ void main() {
       expect((await service.load()).provider, ByokProviderType.none);
     });
 
+    test('save/load provider openai, deepseek, dan groq', () async {
+      for (final provider in const [
+        ByokProviderType.openai,
+        ByokProviderType.deepseek,
+        ByokProviderType.groq,
+      ]) {
+        final store = _MemoryStore();
+        final service = ByokStorageService(store: store);
+
+        await service.save(
+          ByokConfig(
+            provider: provider,
+            apiKey: 'kunci-${provider.name}',
+            customModel: 'model-${provider.name}',
+          ),
+        );
+
+        final loaded = await service.load();
+        expect(loaded.provider, provider);
+        expect(loaded.apiKey, 'kunci-${provider.name}');
+        expect(loaded.customModel, 'model-${provider.name}');
+      }
+    });
+
     test('provider tidak dikenal jatuh ke none', () async {
       final store = _MemoryStore();
       store.values['byok_provider'] = 'vendor-aneh';

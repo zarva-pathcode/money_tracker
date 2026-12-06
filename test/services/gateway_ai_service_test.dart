@@ -218,6 +218,38 @@ void main() {
       },
     );
 
+    test('header BYOK mengenali openai, deepseek, dan groq', () async {
+      for (final provider in const [
+        ByokProviderType.openai,
+        ByokProviderType.deepseek,
+        ByokProviderType.groq,
+      ]) {
+        final client = _FakeClient(
+          (_) async => _jsonResponse(200, _successJson),
+        );
+        final service = _service(
+          client,
+          getByokConfig:
+              () => ByokConfig(
+                provider: provider,
+                apiKey: 'kunci-${provider.name}',
+                customModel: 'model-${provider.name}',
+              ),
+        );
+
+        await service.send(_request);
+
+        final sent = client.requests.single;
+        expect(
+          sent.headers['X-User-Provider'],
+          provider.name,
+          reason: provider.name,
+        );
+        expect(sent.headers['X-User-Api-Key'], 'kunci-${provider.name}');
+        expect(sent.headers['X-User-Model'], 'model-${provider.name}');
+      }
+    });
+
     test('BYOK nonaktif tidak mengirim header pribadi', () async {
       final client = _FakeClient((_) async => _jsonResponse(200, _successJson));
       final service = _service(client, getByokConfig: () => ByokConfig.none);
