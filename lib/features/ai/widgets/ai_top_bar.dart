@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
-/// Header Asisten Keuangan: kembali, judul + rentang periode, percakapan baru.
+/// Header Asisten Keuangan: kembali, judul + rentang periode, riwayat, chat baru.
 class AiTopBar extends StatelessWidget {
   final String periodLabel;
   final VoidCallback onBack;
+  final VoidCallback? onOpenHistory;
   final VoidCallback onNewChat;
 
   const AiTopBar({
     super.key,
     required this.periodLabel,
     required this.onBack,
+    this.onOpenHistory,
     required this.onNewChat,
   });
 
@@ -28,7 +30,7 @@ class AiTopBar extends StatelessWidget {
             label: 'Kembali',
             onPressed: onBack,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -59,8 +61,18 @@ class AiTopBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
+          if (onOpenHistory != null) ...[
+            _CircleIconButton(
+              key: const Key('ai_history_button'),
+              icon: HugeIcons.strokeRoundedClock01,
+              label: 'Riwayat percakapan',
+              onPressed: onOpenHistory!,
+            ),
+            const SizedBox(width: 8),
+          ],
           _CircleIconButton(
+            key: const Key('ai_new_chat_button'),
             icon: HugeIcons.strokeRoundedPlusSign,
             label: 'Percakapan baru',
             onPressed: onNewChat,
@@ -77,6 +89,7 @@ class _CircleIconButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   const _CircleIconButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.onPressed,
@@ -91,8 +104,8 @@ class _CircleIconButton extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.55),
               shape: BoxShape.circle,
@@ -102,7 +115,7 @@ class _CircleIconButton extends StatelessWidget {
               onPressed: onPressed,
               tooltip: label,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               icon: HugeIcon(
                 icon: icon,
                 color: AppTheme.deepInk,

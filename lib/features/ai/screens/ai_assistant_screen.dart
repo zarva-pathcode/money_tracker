@@ -8,6 +8,7 @@ import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/period_helper.dart';
 
+import '../widgets/ai_chat_history_sheet.dart';
 import '../widgets/ai_error_view.dart';
 import '../widgets/ai_idle_view.dart';
 import '../widgets/ai_input_bar.dart';
@@ -50,9 +51,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _newChat() {
-    context.read<AiChatProvider>().reset();
+    context.read<AiChatProvider>().startNewSession();
     _controller.clear();
     FocusScope.of(context).unfocus();
+  }
+
+  void _openHistory() {
+    FocusScope.of(context).unfocus();
+    showAiChatHistorySheet(context);
   }
 
   Future<void> _copy(String text) async {
@@ -107,6 +113,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               AiTopBar(
                 periodLabel: periodLabel,
                 onBack: () => Navigator.of(context).pop(),
+                onOpenHistory: _openHistory,
                 onNewChat: _newChat,
               ),
               Expanded(
@@ -115,7 +122,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   switchInCurve: Curves.easeOut,
                   switchOutCurve: Curves.easeIn,
                   child: KeyedSubtree(
-                    key: ValueKey(provider.status),
+                    key: ValueKey(
+                      '${provider.status}_${provider.activeSessionId ?? 'new'}',
+                    ),
                     child: _bodyFor(provider),
                   ),
                 ),
@@ -146,10 +155,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       case AiChatStatus.success:
         final result = provider.success;
         if (result != null) {
+          final prev =
+              provider.history.length > 2
+                  ? provider.history.sublist(0, provider.history.length - 2)
+                  : const [];
           return AiResultView(
             prompt: provider.lastPrompt ?? '',
             result: result,
             mode: provider.mode,
+            previousMessages: List.unmodifiable(prev),
             onCopy: _copy,
             onRegenerate: provider.retry,
             onOpenStatistics: _openStatistics,

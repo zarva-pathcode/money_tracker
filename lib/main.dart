@@ -15,6 +15,7 @@ import 'providers/budget_provider.dart';
 import 'features/shell/screens/main_screen.dart';
 import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
+import 'services/ai_chat_history_service.dart';
 import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
 import 'services/byok_storage_service.dart';
@@ -248,6 +249,7 @@ class _MyAppState extends State<MyApp> {
           create: (ctx) {
             return AiChatProvider(
               aiService: gatewayAi,
+              historyService: AiChatHistoryService(),
               onQuotaSnapshot:
                   (quota, limit) => unawaited(
                     ctx.read<SettingsProvider>().recordChatQuota(

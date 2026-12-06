@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Composer Dock Terpadu AI, Grafik Kuota Circular+Linear, & Fix Border Input. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **513/513 lulus (0 failed)**. Riwayat: AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Asisten AI memakai Composer Dock terpadu (input multi-baris bersih tanpa kebocoran border `AppTheme`, pemilih mode Cepat/Thinking di zona jempol, badge circular ring kuota + bottom sheet grafik linear progress bar).
+- **Build Status:** ✅ Auto-Detect Provider BYOK & Riwayat Chatroom Asisten AI (Hive Offline-First). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **529/529 lulus (0 failed)**. Riwayat: BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Form BYOK mendeteksi provider secara lokal dari prefix key dengan opsi override manual `Ubah`; Asisten Keuangan menyimpan riwayat percakapan offline di Hive (`ai_chat_sessions`, maks 30 sesi) dengan sheet Riwayat & tombol Chat Baru di AppBar.
 
 ## In Progress
 
@@ -17,6 +17,30 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Auto-Detect Provider BYOK & Riwayat Chatroom Asisten AI (Hive Offline-First)
+
+- **Auto-Detect Provider BYOK (On-Device):** Membuat `ByokKeyDetector` (`lib/services/byok_key_detector.dart`) untuk pencocokan pola prefix murni di perangkat tanpa probing jaringan (`AIza` Gemini, `sk-or-` OpenRouter, `gsk_` Groq, `sk-proj-`/`sk-svcacct-` OpenAI, 32-hex `sk-` DeepSeek ambigu, `sk-` lain OpenAI ambigu).
+- **Penyederhanaan Sheet BYOK:** `lib/features/settings/widgets/byok_settings_sheet.dart` menempatkan input API Key sebagai fokus utama di atas, menampilkan pill status deteksi real-time (`Terdeteksi: ...` + tombol `Ubah`), otomatis membuka selector 5 provider saat ambigu/tidak dikenal, dan menjaga pilihan manual agar tidak tertimpa edit minor (hanya reset saat key dikosongkan atau diganti total).
+- **Riwayat Chatroom AI (Hive Offline-First):** Menambahkan `AiChatSession` (`lib/models/ai_chat_session.dart` + serialisasi penuh `insightCard`/`suggestedActions`/`meta` di `AiChatMessage`) dan `AiChatHistoryService` (`lib/services/ai_chat_history_service.dart`, box `ai_chat_sessions`, maks 30 sesi terbaru, toleran entri korup).
+- **Integrasi Provider & UI Asisten AI:** Memperbarui `AiChatProvider` (auto-save pesan user & balasan AI berserial, `startNewSession`, `openSession`, `deleteSession`, cancel request in-flight saat berpindah sesi) dan `lib/main.dart`. Menambahkan tombol ikon `Riwayat` & `Chat Baru` di `AiTopBar`, serta `AiChatHistorySheet` (kelompok `Hari ini` / `Minggu ini` / `Lebih lama`, penanda sesi aktif, hapus sesi, empty state ramah).
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **529/529 lulus**.
+- **Chaos Note — Auto-Detect BYOK & Riwayat Chatroom AI**:
+  1. Skenario: Box Hive `ai_chat_sessions` berisi entri rusak/korup (string acak, integer, map dengan timestamp/messages tidak valid) atau jumlah sesi melebihi batas 30.
+     Titik gagal: `lib/services/ai_chat_history_service.dart` (`loadSessions`, `saveSession`).
+     Perilaku lama: Risiko `FormatException`/`TypeError` membuat seluruh riwayat gagal dimuat atau penyimpanan membengkak tanpa batas.
+     Perbaikan: Parsing per-entri dibungkus `try/catch` yang melewati entri korup dengan `AppLogger.warn`, dan `saveSession` otomatis memangkas sesi terlama di atas 30.
+     Bukti: `chaos: entri Hive korup dilewati aman tanpa crash`, `otomatis memangkas sesi terlama saat melebihi 30 sesi` (lulus).
+  2. Skenario: Pengguna berpindah sesi atau menghapus sesi aktif saat request AI masih berjalan (`in-flight`), atau penulisan ke Hive gagal saat chat berlangsung.
+     Titik gagal: `lib/providers/ai_chat_provider.dart` (`openSession`, `deleteSession`, `startNewSession`, `_safeSave`).
+     Perilaku lama: Respons telat dari request lama berisiko menimpa sesi yang baru dibuka, atau error I/O Hive membuat chat crash.
+     Perbaikan: Request token `_requestId++` + `_aiService.cancel()` membuang respons telat, dan `_safeSave` menangkap error Hive tanpa mengganggu UI chat.
+     Bukti: `chaos: pindah sesi atau chat baru saat request in-flight membatalkan respons telat`, `chaos: gagal menulis ke Hive tidak membuat chat crash` (lulus).
+  3. Skenario: Layar sempit `320×640` dengan `TextScaler.linear(2.0)` pada sheet BYOK (5 provider terbuka) dan `AiTopBar` + `AiChatHistorySheet`.
+     Titik gagal: `lib/features/ai/widgets/ai_chat_history_sheet.dart`, `lib/features/settings/widgets/byok_settings_sheet.dart`.
+     Perilaku lama: `Column` dengan `Flexible(ListView(shrinkWrap: true))` di dalam `AppGlassSheet` memicu `RenderFlex overflowed by 356 pixels on the bottom`.
+     Perbaikan: Menyelaraskan `AiChatHistorySheet` menggunakan `SingleChildScrollView(child: Column(...))` langsung di bawah `AppGlassSheet` dan `Wrap` pada badge/pill.
+     Bukti: `AppBar Riwayat & AiChatHistorySheet aman bebas overflow di 320px dan TextScaler 2.0`, `key ambigu atau asing membuka selector 5 provider otomatis dan aman di 320px + TextScaler 2.0` (lulus).
 
 ## Recently Completed (2026-12-06) — Composer Dock Terpadu AI, Grafik Kuota Circular+Linear, & Perbaikan Border Input
 

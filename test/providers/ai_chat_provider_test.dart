@@ -1,8 +1,41 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/models/ai_chat_session.dart';
 import 'package:money_tracker/providers/ai_chat_provider.dart';
+import 'package:money_tracker/services/ai_chat_history_service.dart';
 
 import '../helpers/fake_ai_service.dart';
+
+class _InMemorySessionStore implements AiChatSessionStore {
+  final Map<String, Map<String, dynamic>> data =
+      <String, Map<String, dynamic>>{};
+  bool failOnPut = false;
+
+  @override
+  Future<void> clear() async => data.clear();
+
+  @override
+  Future<void> delete(String id) async => data.remove(id);
+
+  @override
+  Future<void> deleteAll(Iterable<String> ids) async {
+    for (final id in ids) {
+      data.remove(id);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> readAll() async =>
+      Map<String, dynamic>.from(data);
+
+  @override
+  Future<void> put(String id, Map<String, dynamic> value) async {
+    if (failOnPut) {
+      throw StateError('Simulasi gagal simpan Hive');
+    }
+    data[id] = Map<String, dynamic>.from(value);
+  }
+}
 
 const _success = AiChatSuccess(
   reply: 'Pengeluaran minggu ini naik karena tiga transaksi.',
@@ -201,6 +234,168 @@ void main() {
         await future;
 
         expect(provider.status, AiChatStatus.success);
+      },
+    );
+  });
+
+  group('AiChatProvider — Riwayat Sesi', () {
+    test('auto-save saat pesan user dikirim dan setelah balasan AI', () async {
+      final store = _InMemorySessionStore();
+      final history = AiChatHistoryService(store: store);
+      final fake = FakeAiService();
+      var tick = DateTime(2026, 12, 6, 9, 0);
+      final provider = AiChatProvider(
+        aiService: fake,
+        historyService: history,
+        now: () {
+          tick = tick.add(const Duration(minutes: 1));
+          return tick;
+        },
+      );
+      addTearDown(provider.dispose);
+      await provider.loadSessions();
+
+      final pending = provider.ask('Kenapa pengeluaran bulan ini naik?');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(provider.activeSessionId, isNotNull);
+      expect(provider.sessions, hasLength(1));
+      expect(provider.sessions.single.messages, hasLength(1));
+      expect(store.data, hasLength(1));
+
+      fake.completeLast(_success);
+      await pending;
+
+      expect(provider.sessions.single.messages, hasLength(2));
+      final saved = AiChatSession.fromStorageMap(
+        store.data[provider.activeSessionId!]!,
+      );
+      expect(saved.messages, hasLength(2));
+      expect(saved.messages.last.insightCard?.value, 'Rp 520.000');
+    });
+
+    test('openSession memulihkan insightCard, actions, dan startNewSession mereset', () async {
+      final store = _InMemorySessionStore();
+      final history = AiChatHistoryService(store: store);
+      await history.saveSession(
+        AiChatSession(
+          id: 'lama_1',
+          title: 'Sesi Lama',
+          createdAt: DateTime(2026, 12, 5, 10, 0),
+          updatedAt: DateTime(2026, 12, 5, 10, 5),
+          messages: const [
+            AiChatMessage(role: 'user', text: 'Pertanyaan lama'),
+            AiChatMessage(
+              role: 'model',
+              text: 'Jawaban lama',
+              insightCard: AiInsightCard(title: 'Total', value: 'Rp 250.000'),
+              meta: AiResponseMeta(
+                modeUsed: AiChatMode.thinking,
+                isByok: true,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final fake = FakeAiService();
+      final provider = AiChatProvider(aiService: fake, historyService: history);
+      addTearDown(provider.dispose);
+      await provider.loadSessions();
+
+      provider.openSession('lama_1');
+      expect(provider.activeSessionId, 'lama_1');
+      expect(provider.status, AiChatStatus.success);
+      expect(provider.lastPrompt, 'Pertanyaan lama');
+      expect(provider.success?.reply, 'Jawaban lama');
+      expect(provider.success?.insightCard?.value, 'Rp 250.000');
+      expect(provider.success?.meta?.modeUsed, AiChatMode.thinking);
+
+      provider.startNewSession();
+      expect(provider.activeSessionId, isNull);
+      expect(provider.status, AiChatStatus.idle);
+      expect(provider.history, isEmpty);
+    });
+
+    test('deleteSession aktif mereset state ke idle bersih', () async {
+      final store = _InMemorySessionStore();
+      final history = AiChatHistoryService(store: store);
+      final fake = FakeAiService();
+      final provider = AiChatProvider(aiService: fake, historyService: history);
+      addTearDown(provider.dispose);
+
+      final future = provider.ask('Cek tabungan');
+      fake.completeLast(_success);
+      await future;
+
+      final activeId = provider.activeSessionId!;
+      await provider.deleteSession(activeId);
+
+      expect(provider.activeSessionId, isNull);
+      expect(provider.status, AiChatStatus.idle);
+      expect(provider.sessions, isEmpty);
+      expect(store.data, isEmpty);
+    });
+
+    test(
+      'chaos: pindah sesi atau chat baru saat request in-flight membatalkan respons telat',
+      () async {
+        final store = _InMemorySessionStore();
+        final history = AiChatHistoryService(store: store);
+        await history.saveSession(
+          AiChatSession(
+            id: 'sesi_target',
+            title: 'Target',
+            createdAt: DateTime(2026, 12, 5, 8, 0),
+            updatedAt: DateTime(2026, 12, 5, 8, 0),
+            messages: const [
+              AiChatMessage(role: 'user', text: 'Halo target'),
+              AiChatMessage(role: 'model', text: 'Balasan target'),
+            ],
+          ),
+        );
+
+        final fake = FakeAiService();
+        final provider = AiChatProvider(
+          aiService: fake,
+          historyService: history,
+        );
+        addTearDown(provider.dispose);
+        await provider.loadSessions();
+
+        final inFlight = provider.ask('Pertanyaan tertunda');
+        provider.openSession('sesi_target');
+
+        expect(fake.cancelCalled, isTrue);
+        expect(provider.activeSessionId, 'sesi_target');
+        expect(provider.success?.reply, 'Balasan target');
+
+        fake.completeLast(_success);
+        await inFlight;
+
+        expect(provider.activeSessionId, 'sesi_target');
+        expect(provider.success?.reply, 'Balasan target');
+      },
+    );
+
+    test(
+      'chaos: gagal menulis ke Hive tidak membuat chat crash',
+      () async {
+        final store = _InMemorySessionStore()..failOnPut = true;
+        final history = AiChatHistoryService(store: store);
+        final fake = FakeAiService();
+        final provider = AiChatProvider(
+          aiService: fake,
+          historyService: history,
+        );
+        addTearDown(provider.dispose);
+
+        final future = provider.ask('Tetap jalan meski Hive error');
+        fake.completeLast(_success);
+        await future;
+
+        expect(provider.status, AiChatStatus.success);
+        expect(provider.success?.reply, _success.reply);
       },
     );
   });

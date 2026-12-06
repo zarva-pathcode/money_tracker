@@ -11,6 +11,7 @@ class AiResultView extends StatelessWidget {
   final String prompt;
   final AiChatSuccess result;
   final AiChatMode mode;
+  final List<AiChatMessage> previousMessages;
   final Future<void> Function(String text) onCopy;
   final VoidCallback onRegenerate;
   final VoidCallback onOpenStatistics;
@@ -20,6 +21,7 @@ class AiResultView extends StatelessWidget {
     required this.prompt,
     required this.result,
     required this.mode,
+    this.previousMessages = const <AiChatMessage>[],
     required this.onCopy,
     required this.onRegenerate,
     required this.onOpenStatistics,
@@ -35,6 +37,13 @@ class AiResultView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          for (final message in previousMessages) ...[
+            if (message.role == 'user')
+              AiUserBubble(text: message.text)
+            else
+              _PreviousReplyCard(message: message),
+            const SizedBox(height: 16),
+          ],
           AiUserBubble(text: prompt),
           const SizedBox(height: 16),
           AiCardSurface(
@@ -142,5 +151,46 @@ class AiResultView extends StatelessWidget {
       ),
       AiSuggestedActionType.custom => null,
     };
+  }
+}
+
+class _PreviousReplyCard extends StatelessWidget {
+  const _PreviousReplyCard({required this.message});
+
+  final AiChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    return AiCardSurface(
+      fillColor: Colors.white.withValues(alpha: 0.64),
+      borderColor: Colors.white.withValues(alpha: 0.85),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Asisten Keuangan',
+            style: TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message.text,
+            style: const TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 14,
+              height: 21 / 14,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          if (message.insightCard != null) ...[
+            const SizedBox(height: 14),
+            AiInsightCardView(card: message.insightCard!),
+          ],
+        ],
+      ),
+    );
   }
 }

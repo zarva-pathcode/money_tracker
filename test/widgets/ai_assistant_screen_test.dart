@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/models/ai_chat_session.dart';
 import 'package:money_tracker/providers/ai_chat_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/ai_chat_history_service.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -88,8 +90,36 @@ class _MemoryStore implements SecureKeyValueStore {
   Future<void> delete(String key) async => _values.remove(key);
 }
 
+class _InMemoryHistoryStore implements AiChatSessionStore {
+  final Map<String, Map<String, dynamic>> data =
+      <String, Map<String, dynamic>>{};
+
+  @override
+  Future<void> clear() async => data.clear();
+
+  @override
+  Future<void> delete(String id) async => data.remove(id);
+
+  @override
+  Future<void> deleteAll(Iterable<String> ids) async {
+    for (final id in ids) {
+      data.remove(id);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> readAll() async =>
+      Map<String, dynamic>.from(data);
+
+  @override
+  Future<void> put(String id, Map<String, dynamic> value) async {
+    data[id] = Map<String, dynamic>.from(value);
+  }
+}
+
 Widget _buildApp({
   required FakeAiService ai,
+  AiChatProvider? chatProvider,
   VoidCallback? onOpenStatistics,
   bool largeText = false,
   bool byokActive = false,
@@ -113,8 +143,8 @@ Widget _buildApp({
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ChangeNotifierProvider<ByokProvider>.value(value: byok),
-      ChangeNotifierProvider<AiChatProvider>(
-        create: (_) => AiChatProvider(aiService: ai),
+      ChangeNotifierProvider<AiChatProvider>.value(
+        value: chatProvider ?? AiChatProvider(aiService: ai),
       ),
     ],
     child: MaterialApp(
@@ -449,6 +479,133 @@ void main() {
 
         expect(find.byKey(const Key('ai_quota_linear_bar')), findsOneWidget);
         expect(find.text('Sisa kuota hari ini: 6 dari 20'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'AppBar Riwayat membuka AiChatHistorySheet empty state, buka sesi, dan hapus sesi aktif',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final store = _InMemoryHistoryStore();
+        final historyService = AiChatHistoryService(store: store);
+        final ai = FakeAiService();
+        final chatProvider = AiChatProvider(
+          aiService: ai,
+          historyService: historyService,
+        );
+        await chatProvider.loadSessions();
+
+        await tester.pumpWidget(
+          _buildApp(ai: ai, chatProvider: chatProvider),
+        );
+        await tester.pumpAndSettle();
+
+        // Empty state riwayat.
+        await tester.tap(find.byKey(const Key('ai_history_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('ai_history_empty_state')), findsOneWidget);
+        await tester.tap(find.text('Tutup'));
+        await tester.pumpAndSettle();
+
+        // Buat 2 sesi berbeda (hari ini & minggu ini) lewat ask lalu reset.
+        await tester.tap(find.byKey(const Key('ai_prompt_0')));
+        await tester.pump();
+        ai.completeLast(_success);
+        await tester.pumpAndSettle();
+
+        // Simpan satu sesi lama di minggu ini & lebih lama ke store lalu reload.
+        final now = DateTime.now();
+        await historyService.saveSession(
+          AiChatSession(
+            id: 'minggu_ini_1',
+            title: 'Evaluasi makan minggu lalu',
+            createdAt: now.subtract(const Duration(days: 3)),
+            updatedAt: now.subtract(const Duration(days: 3)),
+            messages: const [
+              AiChatMessage(role: 'user', text: 'Evaluasi makan minggu lalu'),
+              AiChatMessage(role: 'model', text: 'Pengeluaran makan stabil.'),
+            ],
+          ),
+        );
+        await historyService.saveSession(
+          AiChatSession(
+            id: 'lebih_lama_1',
+            title: 'Arsip bulan kemarin',
+            createdAt: now.subtract(const Duration(days: 20)),
+            updatedAt: now.subtract(const Duration(days: 20)),
+            messages: const [
+              AiChatMessage(role: 'user', text: 'Arsip bulan kemarin'),
+              AiChatMessage(role: 'model', text: 'Ringkasan bulan lalu.'),
+            ],
+          ),
+        );
+        await chatProvider.loadSessions();
+
+        await tester.tap(find.byKey(const Key('ai_history_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Hari ini'), findsOneWidget);
+        expect(find.text('Minggu ini'), findsOneWidget);
+        expect(find.text('Lebih lama'), findsOneWidget);
+        expect(find.text('Aktif'), findsOneWidget);
+
+        // Buka sesi minggu ini -> layar berpindah ke jawaban sesi tersebut.
+        await tester.tap(find.byKey(const Key('ai_history_item_minggu_ini_1')));
+        await tester.pumpAndSettle();
+        expect(find.text('Pengeluaran makan stabil.'), findsOneWidget);
+
+        // Buka riwayat lagi lalu hapus sesi yang sedang aktif -> reset ke idle.
+        await tester.tap(find.byKey(const Key('ai_history_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('ai_history_delete_minggu_ini_1')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('ai_history_item_minggu_ini_1')), findsNothing);
+        await tester.tap(find.text('Tutup'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AppBar Riwayat & AiChatHistorySheet aman bebas overflow di 320px dan TextScaler 2.0',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final store = _InMemoryHistoryStore();
+        final historyService = AiChatHistoryService(store: store);
+        final now = DateTime.now();
+        await historyService.saveSession(
+          AiChatSession(
+            id: 's1',
+            title: 'Analisis anggaran belanja bulanan keluarga besar',
+            createdAt: now,
+            updatedAt: now,
+            messages: const [
+              AiChatMessage(role: 'user', text: 'Analisis anggaran'),
+              AiChatMessage(role: 'model', text: 'Anggaran aman.'),
+            ],
+          ),
+        );
+
+        final ai = FakeAiService();
+        final chatProvider = AiChatProvider(
+          aiService: ai,
+          historyService: historyService,
+        );
+        await chatProvider.loadSessions();
+        chatProvider.openSession('s1');
+
+        await tester.pumpWidget(
+          _buildApp(ai: ai, chatProvider: chatProvider, largeText: true),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const Key('ai_history_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('ai_history_sheet_title')), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

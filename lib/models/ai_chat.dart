@@ -35,10 +35,64 @@ int? _parsePositiveQuota(dynamic value) {
 class AiChatMessage {
   final String role;
   final String text;
+  final AiInsightCard? insightCard;
+  final List<AiSuggestedAction> suggestedActions;
+  final AiResponseMeta? meta;
 
-  const AiChatMessage({required this.role, required this.text});
+  const AiChatMessage({
+    required this.role,
+    required this.text,
+    this.insightCard,
+    this.suggestedActions = const <AiSuggestedAction>[],
+    this.meta,
+  });
 
+  /// Payload ringkas untuk kontrak request HTTP `/v1/chat`.
   Map<String, dynamic> toJson() => {'role': role, 'text': text};
+
+  /// Serialisasi penuh untuk penyimpanan riwayat offline di Hive.
+  Map<String, dynamic> toStorageMap() => <String, dynamic>{
+    'role': role,
+    'text': text,
+    if (insightCard != null) 'insight_card': insightCard!.toJson(),
+    if (suggestedActions.isNotEmpty)
+      'suggested_actions':
+          suggestedActions.map((action) => action.toJson()).toList(),
+    if (meta != null) 'meta': meta!.toJson(),
+  };
+
+  factory AiChatMessage.fromStorageMap(Map<dynamic, dynamic> raw) {
+    final json = Map<String, dynamic>.from(raw);
+    final role = _stringOrNull(json['role']);
+    final rawText = json['text'];
+    if ((role != 'user' && role != 'model') || rawText is! String) {
+      throw const FormatException('Entri pesan AI tidak valid.');
+    }
+
+    final rawActions = json['suggested_actions'];
+    final actions =
+        rawActions is List
+            ? rawActions
+                .map(AiSuggestedAction.fromJson)
+                .toList(growable: false)
+            : const <AiSuggestedAction>[];
+    final rawInsight = json['insight_card'];
+    final rawMeta = json['meta'];
+
+    return AiChatMessage(
+      role: role!,
+      text: rawText,
+      insightCard:
+          rawInsight is Map
+              ? AiInsightCard.fromJson(Map<String, dynamic>.from(rawInsight))
+              : null,
+      suggestedActions: actions,
+      meta:
+          rawMeta is Map
+              ? AiResponseMeta.fromJson(Map<String, dynamic>.from(rawMeta))
+              : null,
+    );
+  }
 }
 
 /// Mode model AI: cepat atau penalaran lebih dalam.
@@ -72,6 +126,13 @@ class AiResponseMeta {
       isByok: json['isByok'] == true,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'modeUsed': modeUsed.name,
+    if (providerUsed != null) 'providerUsed': providerUsed,
+    'isFallback': isFallback,
+    'isByok': isByok,
+  };
 }
 
 /// Request ke AI Gateway.
@@ -119,6 +180,12 @@ class AiInsightRow {
       tone: _toneFromJson(_stringOrNull(json['tone'])),
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'label': label,
+    'value': value,
+    'tone': tone.name,
+  };
 }
 
 /// Kartu insight opsional yang menyertai jawaban asisten.
@@ -163,6 +230,15 @@ class AiInsightCard {
       rows: rows,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'title': title,
+    if (deltaLabel != null) 'delta_label': deltaLabel,
+    'delta_tone': deltaTone.name,
+    'value': value,
+    if (subvalue != null) 'subvalue': subvalue,
+    if (rows.isNotEmpty) 'rows': rows.map((row) => row.toJson()).toList(),
+  };
 }
 
 /// Jenis aksi yang bisa dijalankan dari jawaban asisten.
@@ -205,6 +281,17 @@ class AiSuggestedAction {
       type: type,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'label': label,
+    'type': switch (type) {
+      AiSuggestedActionType.copy => 'copy',
+      AiSuggestedActionType.regenerate => 'regenerate',
+      AiSuggestedActionType.openStatistics => 'open_statistics',
+      AiSuggestedActionType.custom => 'custom',
+    },
+  };
 }
 
 /// Response sukses dari AI Gateway.

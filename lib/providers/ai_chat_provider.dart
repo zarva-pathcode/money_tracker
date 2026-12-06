@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/ai_chat.dart';
+import '../models/ai_chat_session.dart';
+import '../services/ai_chat_history_service.dart';
 import '../services/ai_service.dart';
 import '../utils/app_logger.dart';
 
@@ -10,23 +14,33 @@ enum AiChatStatus { idle, loading, success, error }
 /// Sumber `financialContext` yang dipanggil setiap kali mengirim pesan.
 typedef AiFinancialContextBuilder = Map<String, dynamic> Function();
 
-/// Menyimpan state percakapan Asisten Keuangan.
+/// Menyimpan state percakapan dan riwayat sesi Asisten Keuangan.
 ///
-/// Provider hanya menjembatani UI dan [AiService]; tidak ada I/O atau
-/// perhitungan bisnis di sini. Request yang sudah dibatalkan tidak boleh
-/// menimpa state terbaru, sehingga setiap request memakai token urut.
+/// Provider hanya menjembatani UI, [AiService], dan [AiChatHistoryService];
+/// tidak ada I/O langsung atau perhitungan bisnis di sini. Request yang sudah
+/// dibatalkan tidak boleh menimpa state terbaru.
 class AiChatProvider extends ChangeNotifier {
   AiChatProvider({
     required AiService aiService,
+    AiChatHistoryService? historyService,
+    DateTime Function()? now,
     AiFinancialContextBuilder? financialContextBuilder,
     void Function(int remainingQuota)? onQuotaUpdated,
     void Function(int remainingQuota, int? quotaLimit)? onQuotaSnapshot,
   }) : _aiService = aiService,
+       _historyService = historyService,
+       _now = now ?? DateTime.now,
        _financialContextBuilder = financialContextBuilder,
        _onQuotaUpdated = onQuotaUpdated,
-       _onQuotaSnapshot = onQuotaSnapshot;
+       _onQuotaSnapshot = onQuotaSnapshot {
+    if (_historyService != null) {
+      unawaited(loadSessions());
+    }
+  }
 
   final AiService _aiService;
+  final AiChatHistoryService? _historyService;
+  final DateTime Function() _now;
   final AiFinancialContextBuilder? _financialContextBuilder;
   final void Function(int remainingQuota)? _onQuotaUpdated;
   final void Function(int remainingQuota, int? quotaLimit)? _onQuotaSnapshot;
@@ -37,8 +51,13 @@ class AiChatProvider extends ChangeNotifier {
   String? _lastPrompt;
   List<AiChatMessage> _history = const <AiChatMessage>[];
   AiChatMode _mode = AiChatMode.fast;
+  String? _activeSessionId;
+  List<AiChatSession> _sessions = const <AiChatSession>[];
+  bool _isHistoryLoaded = false;
   int _requestId = 0;
+  int _sessionCounter = 0;
   bool _disposed = false;
+  Future<void> _saveChain = Future<void>.value();
 
   AiChatStatus get status => _status;
   AiChatMode get mode => _mode;
@@ -47,6 +66,29 @@ class AiChatProvider extends ChangeNotifier {
   String? get lastPrompt => _lastPrompt;
   bool get isLoading => _status == AiChatStatus.loading;
   List<AiChatMessage> get history => List<AiChatMessage>.unmodifiable(_history);
+  String? get activeSessionId => _activeSessionId;
+  List<AiChatSession> get sessions =>
+      List<AiChatSession>.unmodifiable(_sessions);
+  bool get isHistoryLoaded => _isHistoryLoaded;
+
+  /// Memuat daftar sesi percakapan dari Hive secara offline-first.
+  Future<void> loadSessions() async {
+    final service = _historyService;
+    if (service == null) return;
+    try {
+      final loaded = await service.loadSessions();
+      if (_disposed) return;
+      _sessions = loaded;
+      _isHistoryLoaded = true;
+      _notify();
+    } catch (error, stackTrace) {
+      if (_disposed) return;
+      _isHistoryLoaded = true;
+      AppLogger.warn('AI_HISTORY', 'Gagal memuat riwayat sesi', error);
+      AppLogger.debug('AI_HISTORY', stackTrace.toString());
+      _notify();
+    }
+  }
 
   /// Mengganti mode untuk request berikutnya.
   void setMode(AiChatMode mode) {
@@ -62,17 +104,38 @@ class AiChatProvider extends ChangeNotifier {
     if (trimmed.isEmpty) return;
 
     final requestId = ++_requestId;
+    final gatewayHistory = _gatewayHistory();
+    final now = _now();
+    final sessionId = _ensureActiveSessionId(now);
+    final existingSession = _findSession(sessionId);
+    final pendingMessages = <AiChatMessage>[
+      ..._history,
+      AiChatMessage(role: 'user', text: trimmed),
+    ];
+    final pendingSession = AiChatSession(
+      id: sessionId,
+      title: existingSession?.title ?? AiChatSession.buildTitle(trimmed),
+      createdAt: existingSession?.createdAt ?? now,
+      updatedAt: now,
+      messages: List<AiChatMessage>.unmodifiable(pendingMessages),
+    );
+    _upsertMemorySession(pendingSession);
+
     _lastPrompt = trimmed;
     _status = AiChatStatus.loading;
     _success = null;
     _error = null;
     _notify();
 
+    if (_historyService != null) {
+      _enqueueHistoryOp(() => _safeSave(pendingSession));
+    }
+
     try {
       final response = await _aiService.send(
         AiChatRequest(
           message: trimmed,
-          history: _history,
+          history: gatewayHistory,
           financialContext: _buildFinancialContext(),
           mode: _mode,
         ),
@@ -87,7 +150,15 @@ class AiChatProvider extends ChangeNotifier {
           _success = success;
           _error = null;
           _status = AiChatStatus.success;
-          _history = _appendExchange(trimmed, success.reply);
+          _history = _appendExchange(trimmed, success);
+          final replyTime = _now();
+          final currentSession = _findSession(sessionId) ?? pendingSession;
+          final completedSession = currentSession.copyWith(
+            updatedAt: replyTime,
+            messages: List<AiChatMessage>.unmodifiable(_history),
+          );
+          _upsertMemorySession(completedSession);
+
           if (success.remainingQuota != null) {
             _onQuotaUpdated?.call(success.remainingQuota!);
             _onQuotaSnapshot?.call(success.remainingQuota!, success.quotaLimit);
@@ -96,6 +167,11 @@ class AiChatProvider extends ChangeNotifier {
             'AI',
             'state=success replyLength=${success.reply.length}',
           );
+          _notify();
+          if (_historyService != null) {
+            await _enqueueHistoryOp(() => _safeSave(completedSession));
+          }
+          return;
         case AiChatError error:
           _success = null;
           _error = error;
@@ -154,17 +230,92 @@ class AiChatProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// Memulai percakapan baru dan membuang riwayat.
-  void reset() {
+  /// Memulai sesi kosong baru dan membatalkan request yang sedang berjalan.
+  void startNewSession() {
     _requestId++;
     _aiService.cancel();
+    _activeSessionId = null;
     _history = const <AiChatMessage>[];
     _lastPrompt = null;
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
-    AppLogger.debug('AI', 'state=idle (reset)');
+    AppLogger.debug('AI', 'state=idle (new session)');
     _notify();
+  }
+
+  /// Alias reset percakapan ke sesi kosong baru.
+  void reset() => startNewSession();
+
+  /// Membuka sesi lama dari riwayat dan membatalkan request yang sedang berjalan.
+  void openSession(String id) {
+    final session = _findSession(id);
+    if (session == null) return;
+
+    _requestId++;
+    _aiService.cancel();
+    _activeSessionId = session.id;
+
+    final msgs = session.messages;
+    if (msgs.isEmpty) {
+      _history = const <AiChatMessage>[];
+      _lastPrompt = null;
+      _success = null;
+      _error = null;
+      _status = AiChatStatus.idle;
+      _notify();
+      return;
+    }
+
+    final lastMsg = msgs.last;
+    if (lastMsg.role == 'model') {
+      _history = List<AiChatMessage>.unmodifiable(msgs);
+      _lastPrompt =
+          msgs
+              .where((entry) => entry.role == 'user')
+              .map((entry) => entry.text)
+              .lastOrNull ??
+          session.title;
+      _success = AiChatSuccess(
+        reply: lastMsg.text,
+        insightCard: lastMsg.insightCard,
+        suggestedActions: lastMsg.suggestedActions,
+        meta: lastMsg.meta,
+      );
+      _error = null;
+      _status = AiChatStatus.success;
+    } else {
+      _history = List<AiChatMessage>.unmodifiable(
+        msgs.sublist(0, msgs.length - 1),
+      );
+      _lastPrompt = lastMsg.text;
+      _success = null;
+      _error = const AiChatError(
+        code: 'UNFINISHED_REPLY',
+        message: 'Jawaban sebelumnya belum selesai diterima. Coba kirim ulang.',
+        retryable: true,
+      );
+      _status = AiChatStatus.error;
+    }
+    _notify();
+  }
+
+  /// Menghapus sesi dari riwayat; bila sesi aktif ikut terhapus, reset bersih.
+  Future<void> deleteSession(String id) async {
+    final wasActive = _activeSessionId == id;
+    _sessions = _sessions
+        .where((session) => session.id != id)
+        .toList(growable: false);
+
+    if (wasActive) {
+      startNewSession();
+    } else {
+      _notify();
+    }
+
+    if (_historyService != null) {
+      await _enqueueHistoryOp(() => _safeDelete(id));
+    }
   }
 
   Map<String, dynamic> _buildFinancialContext() {
@@ -178,13 +329,23 @@ class AiChatProvider extends ChangeNotifier {
     }
   }
 
-  List<AiChatMessage> _appendExchange(String prompt, String reply) {
-    final next = <AiChatMessage>[
+  List<AiChatMessage> _gatewayHistory() {
+    if (_history.length <= 10) return _history;
+    return _history.sublist(_history.length - 10);
+  }
+
+  List<AiChatMessage> _appendExchange(String prompt, AiChatSuccess success) {
+    return List<AiChatMessage>.unmodifiable(<AiChatMessage>[
       ..._history,
       AiChatMessage(role: 'user', text: prompt),
-      AiChatMessage(role: 'model', text: reply),
-    ];
-    return next.length <= 10 ? next : next.sublist(next.length - 10);
+      AiChatMessage(
+        role: 'model',
+        text: success.reply,
+        insightCard: success.insightCard,
+        suggestedActions: success.suggestedActions,
+        meta: success.meta,
+      ),
+    ]);
   }
 
   void _dropLastExchange(String prompt) {
@@ -196,7 +357,63 @@ class AiChatProvider extends ChangeNotifier {
         next.last.text == prompt) {
       next.removeLast();
     }
-    _history = next;
+    _history = List<AiChatMessage>.unmodifiable(next);
+  }
+
+  String _ensureActiveSessionId(DateTime now) {
+    if (_activeSessionId != null) return _activeSessionId!;
+    _sessionCounter++;
+    final generated = 'ai_${now.microsecondsSinceEpoch}_$_sessionCounter';
+    _activeSessionId = generated;
+    return generated;
+  }
+
+  AiChatSession? _findSession(String id) {
+    for (final session in _sessions) {
+      if (session.id == id) return session;
+    }
+    return null;
+  }
+
+  void _upsertMemorySession(AiChatSession updated) {
+    final next = <AiChatSession>[
+      updated,
+      ..._sessions.where((session) => session.id != updated.id),
+    ];
+    next.sort((a, b) {
+      final byUpdated = b.updatedAt.compareTo(a.updatedAt);
+      if (byUpdated != 0) return byUpdated;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    _sessions =
+        next.length <= AiChatHistoryService.maxSessions
+            ? List<AiChatSession>.unmodifiable(next)
+            : List<AiChatSession>.unmodifiable(
+              next.sublist(0, AiChatHistoryService.maxSessions),
+            );
+  }
+
+  Future<void> _enqueueHistoryOp(Future<void> Function() op) {
+    _saveChain = _saveChain.then((_) => op());
+    return _saveChain;
+  }
+
+  Future<void> _safeSave(AiChatSession session) async {
+    try {
+      await _historyService?.saveSession(session);
+    } catch (error, stackTrace) {
+      AppLogger.warn('AI_HISTORY', 'Gagal menyimpan sesi AI', error);
+      AppLogger.debug('AI_HISTORY', stackTrace.toString());
+    }
+  }
+
+  Future<void> _safeDelete(String id) async {
+    try {
+      await _historyService?.deleteSession(id);
+    } catch (error, stackTrace) {
+      AppLogger.warn('AI_HISTORY', 'Gagal menghapus sesi AI', error);
+      AppLogger.debug('AI_HISTORY', stackTrace.toString());
+    }
   }
 
   void _notify() {
