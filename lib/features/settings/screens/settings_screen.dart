@@ -11,6 +11,7 @@ import 'package:money_tracker/providers/settings_provider.dart';
 import 'reminder_settings_screen.dart';
 import 'subscription_screen.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/services/ai_gateway_config.dart';
 import 'package:money_tracker/services/backup_restore_service.dart';
 import 'package:money_tracker/services/pdf_export_service.dart';
 import 'package:money_tracker/services/export_service.dart';
@@ -26,9 +27,9 @@ import '../widgets/settings_section.dart';
 import '../widgets/widget_settings_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
-  final VoidCallback? onOpenAiAssistant;
+  final bool? gatewayConfiguredOverride;
 
-  const SettingsScreen({super.key, this.onOpenAiAssistant});
+  const SettingsScreen({super.key, this.gatewayConfiguredOverride});
 
   final String _privacyPolicyUrl =
       'https://doc-hosting.flycricket.io/money-tracker-privacy-policy/1d30a982-afeb-484e-b862-fafa71e1646b/privacy';
@@ -117,19 +118,6 @@ class SettingsScreen extends StatelessWidget {
               ),
           SettingsSection(
             children: [
-              if (onOpenAiAssistant != null) ...[
-                SettingsTile(
-                  key: const Key('settings_ai_assistant_tile'),
-                  icon: FontAwesomeIcons.comments,
-                  iconColor: AppTheme.electricCobalt,
-                  title: 'Asisten Keuangan',
-                  subtitle: 'Tanya ringkasan dan sisa jatah',
-                  trailingText: 'Buka',
-                  trailingColor: AppTheme.electricCobalt,
-                  onTap: onOpenAiAssistant,
-                ),
-                const SettingsDivider(),
-              ],
               SettingsTile(
                 icon: FontAwesomeIcons.calendarDay,
                 iconColor: AppTheme.electricCobalt,
@@ -200,6 +188,45 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Widget Android',
                 trailingText: 'Recent',
                 onTap: () => showWidgetSettingsSheet(context),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          // 1b. AI & Pemindai Struk (Kontrol Teknis)
+          const SettingsSectionHeader(title: 'AI & Pemindai Struk')
+              .animate(delay: 60.ms)
+              .fadeIn(duration: 400.ms, curve: Curves.easeOut)
+              .slideY(
+                begin: 0.1,
+                end: 0,
+                duration: 400.ms,
+                curve: Curves.easeOutQuad,
+              ),
+          SettingsSection(
+            children: [
+              SettingsToggleTile(
+                key: const Key('settings_ocr_offline_toggle'),
+                icon: FontAwesomeIcons.wifi,
+                iconColor: AppTheme.deepInk,
+                title: 'Scan Struk Offline Saja',
+                subtitle:
+                    settingsProvider.ocrOfflineOnly
+                        ? 'Aktif · Hanya pakai pemindai lokal di perangkat'
+                        : 'Nonaktif · Coba AI Vision dulu lalu fallback lokal',
+                value: settingsProvider.ocrOfflineOnly,
+                onChanged: (val) => settingsProvider.setOcrOfflineOnly(val),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                key: const Key('settings_ai_quota_tile'),
+                icon: FontAwesomeIcons.gaugeHigh,
+                iconColor: AppTheme.electricCobalt,
+                title: 'Status & Kuota AI',
+                subtitle: _quotaSummarySubtitle(settingsProvider),
+                trailingText: _quotaSummaryTrailing(settingsProvider),
+                onTap: () => _showQuotaDetailsDialog(context, settingsProvider),
               ),
             ],
           ),
@@ -370,6 +397,101 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
         ],
       ),
+    );
+  }
+
+  bool get _isGatewayConfigured =>
+      gatewayConfiguredOverride ?? AiGatewayConfig.isConfigured;
+
+  String _quotaSummaryTrailing(SettingsProvider settings) {
+    if (!_isGatewayConfigured) return 'Mode Lokal';
+    final chat = settings.lastKnownChatQuota;
+    final ocr = settings.lastKnownOcrQuota;
+    if (chat != null && ocr != null) return 'Chat $chat · Scan $ocr';
+    if (chat != null) return 'Chat $chat';
+    if (ocr != null) return 'Scan $ocr';
+    return 'Aktif';
+  }
+
+  String _quotaSummarySubtitle(SettingsProvider settings) {
+    if (!_isGatewayConfigured) return 'Gateway AI belum dikonfigurasi';
+    final chat = settings.lastKnownChatQuota;
+    final ocr = settings.lastKnownOcrQuota;
+    if (chat != null && ocr != null) {
+      return 'Sisa kuota harian terakhir diketahui';
+    }
+    if (chat != null) return 'Kuota scan tampil setelah dipakai';
+    if (ocr != null) return 'Kuota chat tampil setelah dipakai';
+    return 'Kuota harian tampil setelah dipakai';
+  }
+
+  String _formatQuotaLabel(int? quota) {
+    if (quota == null) return 'Belum dipakai hari ini';
+    if (quota == 0) return 'Habis (reset besok)';
+    return '$quota tersisa';
+  }
+
+  void _showQuotaDetailsDialog(
+    BuildContext context,
+    SettingsProvider settings,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            title: const Text(
+              'Status & Kuota AI',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppTheme.deepInk,
+              ),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _QuotaInfoRow(
+                  label: 'Gateway AI',
+                  value:
+                      _isGatewayConfigured
+                          ? 'Terhubung'
+                          : 'Belum dikonfigurasi',
+                ),
+                const SizedBox(height: 10),
+                _QuotaInfoRow(
+                  label: 'Asisten Chat',
+                  value: _formatQuotaLabel(settings.lastKnownChatQuota),
+                ),
+                const SizedBox(height: 10),
+                _QuotaInfoRow(
+                  label: 'Scan Struk AI',
+                  value: _formatQuotaLabel(settings.lastKnownOcrQuota),
+                ),
+                const SizedBox(height: 10),
+                _QuotaInfoRow(
+                  label: 'Mode Scan Struk',
+                  value:
+                      settings.ocrOfflineOnly
+                          ? 'Offline Saja'
+                          : 'AI + Fallback Lokal',
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Kuota chat dan scan dihitung terpisah per hari dari respons server terakhir.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateText),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
     );
   }
 
@@ -673,6 +795,43 @@ class SettingsScreen extends StatelessWidget {
           }
         }
       },
+    );
+  }
+}
+
+class _QuotaInfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _QuotaInfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppTheme.slateText,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppTheme.deepInk,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

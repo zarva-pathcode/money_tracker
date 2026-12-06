@@ -25,6 +25,7 @@ class GatewayOcrService implements ReceiptOcrService {
   final http.Client _client;
   final Duration _timeout;
   final ReceiptImageLoader _imageLoader;
+  final void Function(int remainingQuota)? _onQuotaUpdated;
 
   Completer<void>? _abort;
 
@@ -35,17 +36,23 @@ class GatewayOcrService implements ReceiptOcrService {
     http.Client? client,
     Duration timeout = const Duration(seconds: 30),
     ReceiptImageLoader? imageLoader,
+    void Function(int remainingQuota)? onQuotaUpdated,
   }) : _baseUrl = baseUrl.trim(),
        _appToken = appToken.trim(),
        _deviceIdProvider = deviceIdProvider,
        _client = client ?? http.Client(),
        _timeout = timeout,
-       _imageLoader = imageLoader ?? _loadAndCompress;
+       _imageLoader = imageLoader ?? _loadAndCompress,
+       _onQuotaUpdated = onQuotaUpdated;
 
   bool get _isConfigured => _baseUrl.isNotEmpty && _appToken.isNotEmpty;
 
   @override
-  Future<ReceiptOcrResult> extractReceipt(String imagePath) async {
+  Future<ReceiptOcrResult> extractReceipt(
+    String imagePath, {
+    void Function(OcrProcessingUpdate update)? onProgress,
+    Future<String?>? precomputedLocalText,
+  }) async {
     if (!_isConfigured) {
       AppLogger.warn('OCR', 'CONFIG_ERROR: gateway OCR belum dikonfigurasi');
       throw const ReceiptOcrException(
@@ -79,8 +86,21 @@ class GatewayOcrService implements ReceiptOcrService {
       }
       if (abort.isCompleted) throw const ReceiptOcrCancelled();
 
+      onProgress?.call(
+        const OcrProcessingUpdate(stage: OcrProcessingStage.optimizing),
+      );
       final image = await _imageLoader(imagePath);
       if (abort.isCompleted) throw const ReceiptOcrCancelled();
+
+      onProgress?.call(
+        OcrProcessingUpdate(
+          stage: OcrProcessingStage.compressed,
+          compressedBytes: image.sizeInBytes,
+        ),
+      );
+      onProgress?.call(
+        const OcrProcessingUpdate(stage: OcrProcessingStage.analyzingCloud),
+      );
 
       AppLogger.debug(
         'OCR',
@@ -230,6 +250,13 @@ class GatewayOcrService implements ReceiptOcrService {
       throw _invalidResponse;
     }
 
+    final remainingQuota = _parseQuota(
+      decoded['remainingQuota'] ?? decoded['remaining_quota'],
+    );
+    if (remainingQuota != null) {
+      _onQuotaUpdated?.call(remainingQuota);
+    }
+
     return ReceiptOcrResult(
       source: ReceiptOcrSource.gateway,
       merchant: merchant,
@@ -238,6 +265,7 @@ class GatewayOcrService implements ReceiptOcrService {
       category: _nonEmptyString(decoded['category']),
       items: _parseItems(decoded['items']),
       confidence: _nonEmptyString(decoded['confidence']),
+      remainingQuota: remainingQuota,
     );
   }
 
@@ -261,6 +289,9 @@ class GatewayOcrService implements ReceiptOcrService {
             : statusCode >= 500 || statusCode == 408;
 
     AppLogger.warn('OCR', 'HTTP $statusCode code=$code retryable=$retryable');
+    if (statusCode == 429 || code == 'RATE_LIMITED') {
+      _onQuotaUpdated?.call(0);
+    }
 
     return ReceiptOcrException(
       code: code,
@@ -298,6 +329,13 @@ class GatewayOcrService implements ReceiptOcrService {
     if (value is! String) return null;
     final trimmed = value.trim();
     return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static int? _parseQuota(dynamic value) {
+    if (value is num && value.isFinite && value >= 0) {
+      return value.toInt();
+    }
+    return null;
   }
 
   static String _fallbackReason(int statusCode) {

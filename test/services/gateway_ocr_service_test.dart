@@ -196,5 +196,32 @@ void main() {
         ),
       );
     });
+
+    test('HTTP 200 memetakan remainingQuota dan HTTP 429 melapor 0', () async {
+      final captured = <int>[];
+      var call = 0;
+      final client = _FakeClient((_) async {
+        call++;
+        if (call == 1) return _jsonResponse(200, _successJson);
+        return _jsonResponse(429, '{"code":"RATE_LIMITED","message":"Habis"}');
+      });
+      final service = GatewayOcrService(
+        baseUrl: 'https://worker.example.com/',
+        appToken: 'app-token',
+        deviceIdProvider: () async => 'device-12345678',
+        client: client,
+        imageLoader: (_) async => _payload,
+        onQuotaUpdated: captured.add,
+      );
+
+      final ok = await service.extractReceipt('struk.jpg');
+      expect(ok.remainingQuota, 4);
+
+      await expectLater(
+        service.extractReceipt('struk.jpg'),
+        throwsA(isA<ReceiptOcrException>()),
+      );
+      expect(captured, [4, 0]);
+    });
   });
 }

@@ -3,7 +3,8 @@ import '../utils/receipt_parser.dart';
 import 'ocr_service.dart';
 import 'receipt_ocr_service.dart';
 
-typedef OcrTextReader = Future<String> Function(String imagePath);
+typedef OcrTextReader =
+    Future<String> Function(String imagePath, {String? precomputedPass0Text});
 
 /// OCR lokal: MLKit `OcrService.extractText` + `ReceiptParser`.
 class LocalOcrService implements ReceiptOcrService {
@@ -13,8 +14,20 @@ class LocalOcrService implements ReceiptOcrService {
   final OcrTextReader _textReader;
 
   @override
-  Future<ReceiptOcrResult> extractReceipt(String imagePath) async {
-    final rawText = await _textReader(imagePath);
+  Future<ReceiptOcrResult> extractReceipt(
+    String imagePath, {
+    void Function(OcrProcessingUpdate update)? onProgress,
+    Future<String?>? precomputedLocalText,
+  }) async {
+    String? pass0;
+    if (precomputedLocalText != null) {
+      try {
+        pass0 = await precomputedLocalText;
+      } catch (_) {
+        pass0 = null;
+      }
+    }
+    final rawText = await _textReader(imagePath, precomputedPass0Text: pass0);
     return ReceiptOcrResult(
       source: ReceiptOcrSource.local,
       merchant: _firstMeaningfulLine(rawText),

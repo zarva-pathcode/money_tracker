@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:money_tracker/features/scan/screens/custom_camera_screen.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/services/ocr_service.dart';
+import 'package:money_tracker/services/receipt_image_processor.dart';
 import 'package:money_tracker/services/receipt_ocr_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -15,10 +19,34 @@ import '../widgets/scan_processing_view.dart';
 import '../widgets/scan_result_view.dart';
 
 class ScanReceiptScreen extends StatefulWidget {
-  /// Langsung buka kamera setelah layar tampil.
+  /// Langsung buka kamera custom jika tidak ada gambar awal.
   final bool autoStartScan;
 
-  const ScanReceiptScreen({super.key, this.autoStartScan = false});
+  /// Path gambar hasil Preview & Crop untuk langsung diproses paralel.
+  final String? initialImagePath;
+
+  /// Menandai apakah [initialImagePath] adalah file sementara yang aman dihapus.
+  final bool isTemporaryImage;
+
+  /// Seam opsional untuk Quick-Pass MLKit pada unit/widget test.
+  final Future<ReceiptOcrPreview?> Function(String imagePath)? previewExtractor;
+
+  /// Seam opsional untuk navigasi "Scan Ulang" pada test.
+  final WidgetBuilder? cameraScreenBuilder;
+
+  /// Seam opsional untuk navigasi "Gunakan & Lanjut" / "Isi Manual" pada test.
+  final Widget Function(double? amount, ReceiptOcrResult? result)?
+  addExpenseScreenBuilder;
+
+  const ScanReceiptScreen({
+    super.key,
+    this.autoStartScan = false,
+    this.initialImagePath,
+    this.isTemporaryImage = false,
+    this.previewExtractor,
+    this.cameraScreenBuilder,
+    this.addExpenseScreenBuilder,
+  });
 
   @override
   State<ScanReceiptScreen> createState() => _ScanReceiptScreenState();
@@ -31,6 +59,14 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   double? _detectedTotal;
   String? _errorMessage;
 
+  ReceiptOcrPreview? _preview;
+  OcrProcessingUpdate? _progress;
+  int? _compressedBytes;
+  Duration _elapsed = Duration.zero;
+  Timer? _elapsedTimer;
+  int _activeRequestId = 0;
+  bool _cleanedUpTemp = false;
+
   ReceiptOcrService? _ocrService;
 
   @override
@@ -38,12 +74,16 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
     super.initState();
     AppLogger.debug(
       'OCR',
-      'ScanReceiptScreen init autoStart=${widget.autoStartScan}',
+      'ScanReceiptScreen init autoStart=${widget.autoStartScan} '
+          'hasInitial=${widget.initialImagePath != null}',
     );
-    // Kamera dibuka dari route yang sudah aktif. Ini menghindari push route
-    // baru tepat setelah activity kamera kembali (layar hitam di sebagian
-    // perangkat).
-    if (widget.autoStartScan) {
+    if (widget.initialImagePath != null) {
+      _image = File(widget.initialImagePath!);
+      _isProcessing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _processImage(widget.initialImagePath!);
+      });
+    } else if (widget.autoStartScan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _startScanSequence();
       });
@@ -54,33 +94,67 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ocrService = context.read<ReceiptOcrService>();
-    AppLogger.debug('OCR', 'ScanReceiptScreen provider=${_ocrService != null}');
   }
 
   @override
   void dispose() {
+    _activeRequestId++;
+    _stopElapsedTimer();
     _ocrService?.cancel();
-    // Recognizer MLKit dipakai bersama; tutup agar resource platform bersih.
     OcrService.dispose();
+    _cleanupTempOnce();
     super.dispose();
   }
 
-  /// Alur manual (fallback): buka kamera dulu, lalu proses hasilnya.
-  Future<void> _startScanSequence() async {
-    final result = await OcrService.scanDocument();
-    if (!mounted) return;
-
-    if (result.status == ScanReceiptStatus.success &&
-        result.imagePath != null) {
-      await _processImage(result.imagePath!);
-      return;
-    }
-    if (result.status == ScanReceiptStatus.cancelled) return;
-
-    _showScanError(
-      result.message ??
-          'Gagal memindai struk. Coba lagi dengan pencahayaan yang cukup.',
+  void _cleanupTempOnce() {
+    if (_cleanedUpTemp) return;
+    _cleanedUpTemp = true;
+    unawaited(
+      ReceiptImageProcessor.safeDeleteIfTemporary(
+        widget.initialImagePath,
+        isTemporary: widget.isTemporaryImage,
+      ),
     );
+  }
+
+  void _startElapsedTimer() {
+    _stopElapsedTimer();
+    final stopwatch = Stopwatch()..start();
+    _elapsed = Duration.zero;
+    _elapsedTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted) return;
+      setState(() => _elapsed = stopwatch.elapsed);
+    });
+  }
+
+  void _stopElapsedTimer() {
+    _elapsedTimer?.cancel();
+    _elapsedTimer = null;
+  }
+
+  Future<void> _startScanSequence() async {
+    _activeRequestId++;
+    _stopElapsedTimer();
+    _ocrService?.cancel();
+    _cleanupTempOnce();
+    if (!mounted) return;
+    await Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder:
+            widget.cameraScreenBuilder ?? (_) => const CustomCameraScreen(),
+      ),
+    );
+  }
+
+  void _cancelActiveScan() {
+    _activeRequestId++;
+    _stopElapsedTimer();
+    _ocrService?.cancel();
+    _cleanupTempOnce();
+    if (mounted) {
+      Navigator.maybePop(context);
+    }
   }
 
   void _showScanError(String message) {
@@ -96,9 +170,8 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
       );
   }
 
-  /// Proses hybrid: gateway dulu, fallback MLKit lokal bila perlu.
+  /// Proses paralel: Quick-Pass MLKit (`boundingBox` + pass-0) & `HybridOcrService`.
   Future<void> _processImage(String imagePath) async {
-    AppLogger.debug('OCR', '_processImage start');
     final service = _ocrService;
     if (service == null) {
       AppLogger.error('OCR', 'ReceiptOcrService tidak tersedia');
@@ -106,40 +179,77 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
       return;
     }
 
+    final requestId = ++_activeRequestId;
+    final file = File(imagePath);
+
     try {
-      final file = File(imagePath);
-      try {
-        final length = await file.length();
-        final extension =
-            imagePath.contains('.')
-                ? imagePath.split('.').last.toLowerCase()
-                : 'none';
-        AppLogger.debug('OCR', 'Scan image bytes=$length ext=$extension');
-        if (length == 0) {
-          if (mounted) {
+      if (file.existsSync() && file.lengthSync() == 0) {
+        if (!mounted || requestId != _activeRequestId) return;
+        setState(() {
+          _image = file;
+          _isProcessing = false;
+          _errorMessage = 'Gambar hasil scan kosong. Coba ambil foto ulang.';
+        });
+        return;
+      }
+    } catch (error) {
+      AppLogger.warn('OCR', 'Gagal membaca metadata gambar', error);
+    }
+
+    if (!mounted || requestId != _activeRequestId) return;
+    setState(() {
+      _image = file;
+      _isProcessing = true;
+      _errorMessage = null;
+      _detectedTotal = null;
+      _result = null;
+      _preview = null;
+      _compressedBytes = null;
+      _progress = const OcrProcessingUpdate(
+        stage: OcrProcessingStage.optimizing,
+      );
+    });
+    _startElapsedTimer();
+
+    // Jalur A: Quick-Pass MLKit paralel untuk boundingBox & reuse pass-0.
+    final previewFuture =
+        (widget.previewExtractor ?? OcrService.extractPreviewWithBoxes)(
+          imagePath,
+        );
+    final precomputedTextFuture = previewFuture
+        .then((p) {
+          if (mounted && requestId == _activeRequestId && p != null) {
             setState(() {
-              _isProcessing = false;
-              _errorMessage =
-                  'Gambar hasil scan kosong. Coba ambil foto ulang.';
+              _preview = p;
+              _progress = OcrProcessingUpdate(
+                stage: OcrProcessingStage.detectingText,
+                compressedBytes: _compressedBytes,
+                detectedBlockCount: p.boxes.length,
+                isOfflineMode: _progress?.isOfflineMode ?? false,
+              );
             });
           }
-          return;
-        }
-      } catch (error) {
-        AppLogger.warn('OCR', 'Gagal membaca metadata gambar', error);
-      }
+          return p?.rawText;
+        })
+        .catchError((_) => null);
 
-      setState(() {
-        _image = file;
-        _isProcessing = true;
-        _errorMessage = null;
-        _detectedTotal = null;
-        _result = null;
-      });
+    try {
+      final result = await service.extractReceipt(
+        imagePath,
+        onProgress: (update) {
+          if (!mounted || requestId != _activeRequestId) return;
+          setState(() {
+            if (update.compressedBytes != null) {
+              _compressedBytes = update.compressedBytes;
+            }
+            _progress = update;
+          });
+        },
+        precomputedLocalText: precomputedTextFuture,
+      );
 
-      final result = await service.extractReceipt(imagePath);
-      if (!mounted) return;
-
+      if (!mounted || requestId != _activeRequestId) return;
+      _stopElapsedTimer();
       setState(() {
         _result = result;
         _detectedTotal = result.total;
@@ -153,46 +263,54 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
         }
       });
     } on ReceiptOcrCancelled {
-      // Layar sudah dibuang atau user menekan batal; tidak perlu fallback.
+      _stopElapsedTimer();
       return;
     } catch (error, stackTrace) {
       AppLogger.error('OCR', 'Scan Sequence gagal', error, stackTrace);
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-          _errorMessage = OcrService.mapError(error);
-        });
-      }
+      _stopElapsedTimer();
+      if (!mounted || requestId != _activeRequestId) return;
+      setState(() {
+        _isProcessing = false;
+        _errorMessage = OcrService.mapError(error);
+      });
     }
   }
 
   void _proceedWithAmount(double? amount) {
+    _cleanupTempOnce();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder:
-            (context) => AddExpenseScreen(
-              preSelectedCategory: _result?.category,
-              initialTransactionType: 'expense',
-              preFilledAmount: amount,
-              preFilledNote: _result?.merchant,
-              preFilledDate: _result?.date,
-            ),
+            (_) =>
+                widget.addExpenseScreenBuilder?.call(amount, _result) ??
+                AddExpenseScreen(
+                  preSelectedCategory: _result?.category,
+                  initialTransactionType: 'expense',
+                  preFilledAmount: amount,
+                  preFilledNote: _result?.merchant,
+                  preFilledDate: _result?.date,
+                ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isOfflineOnly =
+        context.select<SettingsProvider?, bool>(
+          (s) => s?.ocrOfflineOnly ?? false,
+        );
+
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg,
       body: PastelMeshBackground(
         child: Column(
           children: [
             AppBar(
-              title: const Text(
-                'Scan Struk Belanja',
-                style: TextStyle(
+              title: Text(
+                _isProcessing ? 'Menganalisis Struk' : 'Scan Struk Belanja',
+                style: const TextStyle(
                   color: AppTheme.deepInk,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -209,7 +327,15 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
                 child: Column(
                   children: [
                     if (_isProcessing) ...[
-                      const ScanProcessingView(),
+                      ScanProcessingView(
+                        image: _image,
+                        preview: _preview,
+                        progress: _progress,
+                        compressedBytes: _compressedBytes,
+                        elapsed: _elapsed,
+                        isOfflineOnly: isOfflineOnly,
+                        onCancel: _cancelActiveScan,
+                      ),
                     ] else if (_image == null) ...[
                       ScanInitialView(onStartScan: _startScanSequence),
                     ] else ...[

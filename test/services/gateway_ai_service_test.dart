@@ -246,5 +246,54 @@ void main() {
       expect(error.retryable, isFalse);
       expect(client.requests, isEmpty);
     });
+
+    test('HTTP 200 memetakan remainingQuota dan memanggil onQuotaUpdated', () async {
+      final captured = <int>[];
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          200,
+          '{"reply":"Halo","remainingQuota":7}',
+        ),
+      );
+      final service = GatewayAiService(
+        baseUrl: 'https://worker.example.com/',
+        appToken: 'app-token',
+        deviceIdProvider: () async => 'device-12345678',
+        client: client,
+        onQuotaUpdated: captured.add,
+      );
+
+      final result = await service.send(_request);
+
+      expect(result, isA<AiChatSuccess>());
+      expect((result as AiChatSuccess).remainingQuota, 7);
+      expect(captured, [7]);
+    });
+
+    test('remainingQuota negatif atau string diabaikan (null) dan HTTP 429 melapor 0', () async {
+      final captured = <int>[];
+      var call = 0;
+      final client = _FakeClient((_) async {
+        call++;
+        if (call == 1) {
+          return _jsonResponse(200, '{"reply":"Ok","remainingQuota":"lima"}');
+        }
+        return _jsonResponse(429, '{"code":"RATE_LIMITED","message":"Habis"}');
+      });
+      final service = GatewayAiService(
+        baseUrl: 'https://worker.example.com/',
+        appToken: 'app-token',
+        deviceIdProvider: () async => 'device-12345678',
+        client: client,
+        onQuotaUpdated: captured.add,
+      );
+
+      final first = await service.send(_request);
+      final second = await service.send(_request);
+
+      expect((first as AiChatSuccess).remainingQuota, isNull);
+      expect((second as AiChatError).code, 'RATE_LIMITED');
+      expect(captured, [0]);
+    });
   });
 }

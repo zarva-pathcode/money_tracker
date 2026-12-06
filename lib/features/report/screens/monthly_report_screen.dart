@@ -23,13 +23,16 @@ import '../widgets/income_category_breakdown.dart';
 import '../widgets/monthly_cashflow_list.dart';
 import '../widgets/monthly_donut_card.dart';
 import '../widgets/monthly_spline_card.dart';
+import '../widgets/report_ai_entry_card.dart';
 import '../widgets/report_stat_grid.dart';
 import '../widgets/wealth_summary_card.dart';
 import '../widgets/yearly_charts.dart';
 import '../widgets/yoy_comparison_card.dart';
 
 class MonthlyReportScreen extends StatefulWidget {
-  const MonthlyReportScreen({super.key});
+  final VoidCallback? onAiTap;
+
+  const MonthlyReportScreen({super.key, this.onAiTap});
 
   @override
   State<MonthlyReportScreen> createState() => _MonthlyReportScreenState();
@@ -386,6 +389,10 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               ),
           const SizedBox(height: 16),
           WealthSummaryCard(allTimeBalance: allTimeBal, totalGoals: totalGoals),
+          if (widget.onAiTap != null) ...[
+            const SizedBox(height: 16),
+            ReportAiEntryCard(onTap: widget.onAiTap!),
+          ],
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

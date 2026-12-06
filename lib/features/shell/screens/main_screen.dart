@@ -14,7 +14,7 @@ import 'package:money_tracker/features/report/screens/monthly_report_screen.dart
 import 'package:money_tracker/features/plan/screens/plan_screen.dart';
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
-import 'package:money_tracker/features/scan/screens/scan_receipt_screen.dart';
+import 'package:money_tracker/features/scan/screens/custom_camera_screen.dart';
 import 'package:money_tracker/features/settings/screens/subscription_screen.dart';
 import 'package:money_tracker/services/speech_service.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
@@ -68,12 +68,12 @@ class _MainScreenState extends State<MainScreen>
             ),
         onScanTap: _startScanFromHome,
         onSavingsTap: () => _onNavItemSelected(2, goToGoals: true),
-        onRecurringTap: () => _push(const SubscriptionScreen()),
+        onAiTap: _openAiAssistant,
         onManageBudgetTap: () => _onNavItemSelected(2),
       ),
-      const MonthlyReportScreen(),
+      MonthlyReportScreen(onAiTap: _openAiAssistant),
       PlanScreen(key: _planKey),
-      SettingsScreen(onOpenAiAssistant: _openAiAssistant),
+      const SettingsScreen(),
     ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -381,12 +381,9 @@ class _MainScreenState extends State<MainScreen>
   Future<void> _startScanFromHome() async {
     AppLogger.debug('OCR', 'Alur scan dari Beranda dimulai');
     if (!mounted) return;
-    // Layar scan dibuka lebih dulu, kamera dijalankan dari route ini.
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ScanReceiptScreen(autoStartScan: true),
-      ),
+      MaterialPageRoute(builder: (_) => const CustomCameraScreen()),
     );
   }
 

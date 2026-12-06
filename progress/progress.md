@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Fix layar hitam + transaksi OCR terlihat + OCR Hybrid. `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **434/434 lulus (0 failed)**. Riwayat: Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — audit Batch 1–7 ditutup. Fase AI: layar 4-state + `GatewayAiService` HTTP; logging debug terpusat aktif. **AI Agent berjalan dengan aman setelah worker diperbaiki** (dikonfirmasi user, 2026-12-06). OCR struk kini hybrid: `POST /v1/ocr` online-first + fallback MLKit lokal.
+- **Build Status:** ✅ Penempatan AI Asisten + Kuota Terpisah + Custom Camera OCR ("Frosted Optical Studio"). `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **462/462 lulus (0 failed)**. Riwayat: AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Asisten Keuangan AI kini di Beranda (`Tanya AI`) & Statistik (`ReportAiEntryCard`), Pengaturan fokus kontrol teknis (`Scan Struk Offline Saja` + kuota terpisah `Chat` & `Scan`), dan scan struk memakai `CustomCameraScreen` → `ReceiptPreviewCropScreen` → `OpticalProcessingView`.
 
 ## In Progress
 
@@ -17,6 +17,38 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Penempatan AI Asisten, Kuota Terpisah, & Custom Camera OCR
+
+- **Topik 1 — Penempatan AI Asisten & Kontrol Teknis:**
+  - Beranda (`HomeHeroCard`): Quick Action ke-4 diganti menjadi **`Tanya AI`** (`Catat | Scan | Tabung | Tanya AI`); `Langganan Rutin` tetap tersedia di bottom sheet FAB `+` & Pengaturan.
+  - Statistik (`MonthlyReportScreen`): ditambah `ReportAiEntryCard` (glass card ramping monokrom + pill `#141824`) setelah `WealthSummaryCard` di tab Bulanan.
+  - Pengaturan (`SettingsScreen` & `SettingsProvider`): tile chat `Asisten Keuangan` dicabut; ditambah seksi `AI & Pemindai Struk` dengan toggle **`Scan Struk Offline Saja`** (`ocrOfflineOnly` persisten di Hive) serta baris **`Status & Kuota AI`** yang melacak kuota harian `/v1/chat` (`lastKnownChatQuota`) dan `/v1/ocr` (`lastKnownOcrQuota`) secara terpisah dari HTTP 200 / HTTP 429 (reset otomatis ke `null` keesokan hari).
+- **Topik 2 — Custom Camera OCR ("Frosted Optical Studio"):**
+  - Tambah `camera: ^0.11.1` (`0.11.4` resolved) & `<uses-permission android:name="android.permission.CAMERA" />`.
+  - Alur 4 tahap sesuai Kontrak Navigator Stack (maks kedalaman 2 di atas `MainScreen`): `CustomCameraScreen` (+ `CameraFallbackView` saat izin/kamera gagal + Galeri `image_picker`) → `ReceiptPreviewCropScreen` (pure-Flutter 4 sudut crop + putar 90° + `ReceiptImageProcessor` di `compute()` isolate) → `OpticalProcessingView` (eksekusi paralel MLKit Quick-Pass `boundingBox` + `HybridOcrService` stage events + reuse pass-0 lokal) → `ScanResultView` → `AddExpenseScreen`.
+- **Verifikasi:** `dart analyze` **0 error, 0 warning** (9 info pre-existing); `flutter test --reporter=compact` **462/462 lulus**.
+- **Chaos Note — Penempatan AI, Kuota Terpisah, & Custom Camera OCR:**
+  1. Skenario: Izin kamera ditolak permanen atau `CameraController.initialize()` melempar `CameraException`, serta app di-minimize (`paused`) lalu dibuka ulang (`resumed`).
+     Titik gagal: `lib/features/scan/screens/custom_camera_screen.dart` (`_initCamera`, `didChangeAppLifecycleState`).
+     Perilaku lama: Melempar ke kamera sistem atau berisiko blank screen / freeze saat lifecycle berubah.
+     Perbaikan: Menampilkan `CameraFallbackView` ramah (`Pilih dari Galeri`, `Buka Pengaturan`, `Catat manual saja`), melepas controller di `paused`/`inactive`, dan mengunci shutter dengan single-flight guard.
+     Bukti: `test/features/scan/custom_camera_screen_test.dart` (4/4 test lulus).
+  2. Skenario: Crop rect terbalik/kolaps (`< 15%`), gambar 0 byte/korup, atau user tap `Foto Ulang` pada foto dari galeri (`fromCamera: false`).
+     Titik gagal: `lib/services/receipt_image_processor.dart` (`clampNormalizedRect`, `process`, `safeDeleteIfTemporary`).
+     Perilaku lama: Berisiko `RangeError` saat crop atau menghapus foto asli galeri pengguna.
+     Perbaikan: Clamping normalized rect minimal `0.15`, fallback aman ke gambar asli pada 0-byte/korup, dan `safeDeleteIfTemporary` hanya menghapus file sementara aplikasi (`isTemporary == true`).
+     Bukti: `test/services/receipt_image_processor_test.dart` & `test/features/scan/receipt_preview_crop_screen_test.dart` (6/6 test lulus).
+  3. Skenario: User membatalkan scan di tengah proses paralel (`Batalkan Scan`), atau mengaktifkan `ocrOfflineOnly = true`, atau menekan `Foto Ulang` / `Catat manual saja` / `Simpan` pada alur penuh.
+     Titik gagal: `lib/features/scan/screens/scan_receipt_screen.dart` & `lib/services/hybrid_ocr_service.dart`.
+     Perilaku lama: Berisiko `MainScreen` ter-pop (black screen) atau request gateway tetap jalan saat mode offline aktif.
+     Perbaikan: Kontrak Navigator Stack `push` + `pushReplacement`, abort HTTP + request token `_activeRequestId`, hapus temp crop aman, dan `HybridOcrService` melewati `_gateway` sepenuhnya saat `isOfflineOnly == true`.
+     Bukti: `test/features/scan/scan_navigation_stack_test.dart` & `test/services/hybrid_ocr_service_test.dart` (lulus).
+  4. Skenario: `remainingQuota` bernilai string/negatif, HTTP `429`, berganti hari, atau Hive gagal tulis saat menyimpan kuota terpisah Chat & OCR.
+     Titik gagal: `lib/models/ai_chat.dart`, `lib/services/gateway_ocr_service.dart`, `lib/providers/settings_provider.dart`.
+     Perilaku lama: Kuota tidak terlacak atau berisiko saling menimpa / crash saat tulis setting gagal.
+     Perbaikan: Parser aman non-negatif, dua key Hive terpisah (`ai_chat_remaining_quota` & `ai_ocr_remaining_quota`) dengan validasi same-day dan catch error Hive ramah.
+     Bukti: `test/services/gateway_ai_service_test.dart`, `test/services/gateway_ocr_service_test.dart`, `test/providers/settings_provider_ai_controls_test.dart` (lulus).
 
 ## Recently Completed (2026-12-06) — Tanggal OCR & Filter Bulan
 

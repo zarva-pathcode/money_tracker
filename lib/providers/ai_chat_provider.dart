@@ -19,11 +19,14 @@ class AiChatProvider extends ChangeNotifier {
   AiChatProvider({
     required AiService aiService,
     AiFinancialContextBuilder? financialContextBuilder,
+    void Function(int remainingQuota)? onQuotaUpdated,
   }) : _aiService = aiService,
-       _financialContextBuilder = financialContextBuilder;
+       _financialContextBuilder = financialContextBuilder,
+       _onQuotaUpdated = onQuotaUpdated;
 
   final AiService _aiService;
   final AiFinancialContextBuilder? _financialContextBuilder;
+  final void Function(int remainingQuota)? _onQuotaUpdated;
 
   AiChatStatus _status = AiChatStatus.idle;
   AiChatSuccess? _success;
@@ -71,6 +74,9 @@ class AiChatProvider extends ChangeNotifier {
           _error = null;
           _status = AiChatStatus.success;
           _history = _appendExchange(trimmed, success.reply);
+          if (success.remainingQuota != null) {
+            _onQuotaUpdated?.call(success.remainingQuota!);
+          }
           AppLogger.info(
             'AI',
             'state=success replyLength=${success.reply.length}',
@@ -79,6 +85,9 @@ class AiChatProvider extends ChangeNotifier {
           _success = null;
           _error = error;
           _status = AiChatStatus.error;
+          if (error.code == 'RATE_LIMITED') {
+            _onQuotaUpdated?.call(0);
+          }
           AppLogger.warn(
             'AI',
             'state=error code=${error.code} retryable=${error.retryable}',

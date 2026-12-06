@@ -3,7 +3,11 @@ import '../models/receipt_ocr_result.dart';
 /// Kontrak ekstraksi struk, baik lewat AI Gateway maupun MLKit lokal.
 abstract interface class ReceiptOcrService {
   /// Membaca satu gambar struk dan mengembalikan hasil terstruktur.
-  Future<ReceiptOcrResult> extractReceipt(String imagePath);
+  Future<ReceiptOcrResult> extractReceipt(
+    String imagePath, {
+    void Function(OcrProcessingUpdate update)? onProgress,
+    Future<String?>? precomputedLocalText,
+  });
 
   /// Membatalkan request yang sedang berjalan, jika ada.
   void cancel();

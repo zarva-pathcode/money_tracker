@@ -238,6 +238,10 @@ class _MyAppState extends State<MyApp> {
                 appToken: AiGatewayConfig.appToken,
                 deviceIdProvider: identity.getOrCreate,
                 timeout: AiGatewayConfig.timeout,
+                onQuotaUpdated:
+                    (quota) => unawaited(
+                      ctx.read<SettingsProvider>().recordChatQuota(quota),
+                    ),
               ),
               financialContextBuilder: () {
                 final analysis = ctx.read<AnalysisProvider>();
@@ -259,14 +263,19 @@ class _MyAppState extends State<MyApp> {
         ),
         Provider<ReceiptOcrService>(
           create:
-              (_) => HybridOcrService(
+              (ctx) => HybridOcrService(
                 gateway: GatewayOcrService(
                   baseUrl: AiGatewayConfig.baseUrl,
                   appToken: AiGatewayConfig.appToken,
                   deviceIdProvider: identity.getOrCreate,
                   timeout: AiGatewayConfig.timeout,
+                  onQuotaUpdated:
+                      (quota) => unawaited(
+                        ctx.read<SettingsProvider>().recordOcrQuota(quota),
+                      ),
                 ),
                 local: LocalOcrService(),
+                isOfflineOnly: () => ctx.read<SettingsProvider>().ocrOfflineOnly,
               ),
         ),
         ChangeNotifierProvider(

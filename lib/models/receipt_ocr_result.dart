@@ -1,5 +1,57 @@
+import 'dart:ui';
+
 /// Sumber hasil OCR struk: AI Gateway atau MLKit lokal.
 enum ReceiptOcrSource { gateway, local }
+
+/// Tahapan nyata dalam pipeline OCR untuk ditampilkan di Optical Processing UI.
+enum OcrProcessingStage {
+  optimizing,
+  compressed,
+  detectingText,
+  analyzingCloud,
+  fallbackLocal,
+}
+
+/// Event progres pipeline OCR.
+class OcrProcessingUpdate {
+  const OcrProcessingUpdate({
+    required this.stage,
+    this.compressedBytes,
+    this.detectedBlockCount,
+    this.isOfflineMode = false,
+  });
+
+  final OcrProcessingStage stage;
+  final int? compressedBytes;
+  final int? detectedBlockCount;
+  final bool isOfflineMode;
+}
+
+/// Kotak area teks terdeteksi hasil Quick-Pass MLKit dalam koordinat normalisasi `[0, 1]`.
+class OcrDetectedBox {
+  const OcrDetectedBox({
+    required this.normalizedRect,
+    this.isMonetaryCandidate = false,
+  });
+
+  final Rect normalizedRect;
+  final bool isMonetaryCandidate;
+}
+
+/// Hasil Quick-Pass MLKit: kotak teks + teks mentah pass-0 untuk reuse lokal.
+class ReceiptOcrPreview {
+  const ReceiptOcrPreview({
+    required this.imageWidth,
+    required this.imageHeight,
+    required this.boxes,
+    required this.rawText,
+  });
+
+  final int imageWidth;
+  final int imageHeight;
+  final List<OcrDetectedBox> boxes;
+  final String rawText;
+}
 
 /// Satu item yang terbaca dari struk.
 class ReceiptOcrItem {
@@ -26,6 +78,7 @@ class ReceiptOcrResult {
     this.confidence,
     this.rawOcrText,
     this.fallbackReason,
+    this.remainingQuota,
   });
 
   final String? merchant;
@@ -37,6 +90,7 @@ class ReceiptOcrResult {
   final ReceiptOcrSource source;
   final String? rawOcrText;
   final String? fallbackReason;
+  final int? remainingQuota;
 
   ReceiptOcrResult withFallbackReason(String reason) {
     return ReceiptOcrResult(
@@ -49,6 +103,7 @@ class ReceiptOcrResult {
       confidence: confidence,
       rawOcrText: rawOcrText,
       fallbackReason: reason,
+      remainingQuota: remainingQuota,
     );
   }
 }

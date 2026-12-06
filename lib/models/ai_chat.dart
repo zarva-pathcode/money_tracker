@@ -15,6 +15,13 @@ Map<String, dynamic> _mapOrEmpty(dynamic value) {
   return const <String, dynamic>{};
 }
 
+int? _parseNonNegativeQuota(dynamic value) {
+  if (value is num && value.isFinite && value >= 0) {
+    return value.toInt();
+  }
+  return null;
+}
+
 /// Satu pesan dalam riwayat percakapan.
 class AiChatMessage {
   final String role;
@@ -160,11 +167,13 @@ class AiChatSuccess extends AiChatResponse {
   final String reply;
   final AiInsightCard? insightCard;
   final List<AiSuggestedAction> suggestedActions;
+  final int? remainingQuota;
 
   const AiChatSuccess({
     required this.reply,
     this.insightCard,
     this.suggestedActions = const <AiSuggestedAction>[],
+    this.remainingQuota,
   });
 
   factory AiChatSuccess.fromJson(Map<String, dynamic> json) {
@@ -182,6 +191,9 @@ class AiChatSuccess extends AiChatResponse {
               ? AiInsightCard.fromJson(Map<String, dynamic>.from(rawInsight))
               : null,
       suggestedActions: actions,
+      remainingQuota: _parseNonNegativeQuota(
+        json['remainingQuota'] ?? json['remaining_quota'],
+      ),
     );
   }
 }

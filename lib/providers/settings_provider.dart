@@ -61,6 +61,7 @@ class SettingsProvider with ChangeNotifier {
   final HiveService _hiveService;
   final VoidCallback? onPeriodStartDayChanged;
   final Future<bool> Function() _notificationPermissionCheck;
+  final DateTime Function() _clock;
 
   bool _hasNotificationPermission = true;
   String? _notificationWarningReason;
@@ -76,9 +77,11 @@ class SettingsProvider with ChangeNotifier {
     required HiveService hiveService,
     this.onPeriodStartDayChanged,
     Future<bool> Function()? notificationPermissionCheck,
+    DateTime Function()? clock,
   }) : _hiveService = hiveService,
        _notificationPermissionCheck =
-           notificationPermissionCheck ?? NotificationService.hasPermission {
+           notificationPermissionCheck ?? NotificationService.hasPermission,
+       _clock = clock ?? DateTime.now {
     _loadSettings();
     unawaited(refreshNotificationPermission());
   }
@@ -223,6 +226,89 @@ class SettingsProvider with ChangeNotifier {
     await _hiveService.setSetting('period_start_day', day.clamp(1, 31));
     notifyListeners();
     onPeriodStartDayChanged?.call();
+  }
+
+  // --- AI & OCR Controls ---
+  static const String _ocrOfflineOnlyKey = 'ocr_offline_only';
+  static const String _chatQuotaKey = 'ai_chat_remaining_quota';
+  static const String _chatQuotaUpdatedAtKey = 'ai_chat_quota_updated_at';
+  static const String _ocrQuotaKey = 'ai_ocr_remaining_quota';
+  static const String _ocrQuotaUpdatedAtKey = 'ai_ocr_quota_updated_at';
+
+  bool get ocrOfflineOnly =>
+      _hiveService.getSetting(_ocrOfflineOnlyKey, false);
+
+  Future<void> setOcrOfflineOnly(bool value) async {
+    await _hiveService.setSetting(_ocrOfflineOnlyKey, value);
+    notifyListeners();
+  }
+
+  DateTime? get lastKnownChatQuotaUpdatedAt =>
+      _readQuotaDate(_chatQuotaUpdatedAtKey);
+
+  int? get lastKnownChatQuota =>
+      _readSameDayQuota(_chatQuotaKey, _chatQuotaUpdatedAtKey);
+
+  DateTime? get lastKnownOcrQuotaUpdatedAt =>
+      _readQuotaDate(_ocrQuotaUpdatedAtKey);
+
+  int? get lastKnownOcrQuota =>
+      _readSameDayQuota(_ocrQuotaKey, _ocrQuotaUpdatedAtKey);
+
+  Future<void> recordChatQuota(int remainingQuota, {DateTime? at}) =>
+      _recordQuota(
+        quotaKey: _chatQuotaKey,
+        updatedAtKey: _chatQuotaUpdatedAtKey,
+        remainingQuota: remainingQuota,
+        at: at,
+      );
+
+  Future<void> recordOcrQuota(int remainingQuota, {DateTime? at}) =>
+      _recordQuota(
+        quotaKey: _ocrQuotaKey,
+        updatedAtKey: _ocrQuotaUpdatedAtKey,
+        remainingQuota: remainingQuota,
+        at: at,
+      );
+
+  DateTime? _readQuotaDate(String updatedAtKey) {
+    final raw = _hiveService.getSetting<dynamic>(updatedAtKey, null);
+    if (raw is! String || raw.trim().isEmpty) return null;
+    return DateTime.tryParse(raw.trim());
+  }
+
+  int? _readSameDayQuota(String quotaKey, String updatedAtKey) {
+    final updatedAt = _readQuotaDate(updatedAtKey);
+    if (updatedAt == null) return null;
+    final now = _clock();
+    final sameDay =
+        updatedAt.year == now.year &&
+        updatedAt.month == now.month &&
+        updatedAt.day == now.day;
+    if (!sameDay) return null;
+    final rawQuota = _hiveService.getSetting<dynamic>(quotaKey, null);
+    if (rawQuota is int && rawQuota >= 0) return rawQuota;
+    if (rawQuota is num && rawQuota.isFinite && rawQuota >= 0) {
+      return rawQuota.toInt();
+    }
+    return null;
+  }
+
+  Future<void> _recordQuota({
+    required String quotaKey,
+    required String updatedAtKey,
+    required int remainingQuota,
+    DateTime? at,
+  }) async {
+    if (remainingQuota < 0) return;
+    final timestamp = (at ?? _clock()).toIso8601String();
+    try {
+      await _hiveService.setSetting(quotaKey, remainingQuota);
+      await _hiveService.setSetting(updatedAtKey, timestamp);
+      notifyListeners();
+    } catch (error) {
+      AppLogger.warn('SETTINGS', 'Gagal menyimpan sisa kuota AI', error);
+    }
   }
 
   Future<void> addReminder(String label, TimeOfDay time) async {

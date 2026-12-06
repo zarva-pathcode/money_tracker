@@ -19,6 +19,7 @@ class GatewayAiService implements AiService {
   final Future<String> Function() _deviceIdProvider;
   final http.Client _client;
   final Duration _timeout;
+  final void Function(int remainingQuota)? _onQuotaUpdated;
 
   Completer<void>? _abort;
 
@@ -28,11 +29,13 @@ class GatewayAiService implements AiService {
     required Future<String> Function() deviceIdProvider,
     http.Client? client,
     Duration timeout = const Duration(seconds: 30),
+    void Function(int remainingQuota)? onQuotaUpdated,
   }) : _baseUrl = baseUrl.trim(),
        _appToken = appToken.trim(),
        _deviceIdProvider = deviceIdProvider,
        _client = client ?? http.Client(),
-       _timeout = timeout;
+       _timeout = timeout,
+       _onQuotaUpdated = onQuotaUpdated;
 
   bool get _isConfigured => _baseUrl.isNotEmpty && _appToken.isNotEmpty;
 
@@ -205,6 +208,9 @@ class GatewayAiService implements AiService {
             'insight=${success.insightCard != null} '
             'actions=${success.suggestedActions.length}',
       );
+      if (success.remainingQuota != null) {
+        _onQuotaUpdated?.call(success.remainingQuota!);
+      }
       return success;
     } catch (error, stackTrace) {
       AppLogger.error('AI', 'INVALID_RESPONSE: gagal parse body', error);
@@ -249,6 +255,9 @@ class GatewayAiService implements AiService {
     }
 
     final error = AiChatError.fromJson(normalized);
+    if (statusCode == 429 || error.code == 'RATE_LIMITED') {
+      _onQuotaUpdated?.call(0);
+    }
     AppLogger.warn(
       'AI',
       'HTTP $statusCode code=${error.code} retryable=${error.retryable} '

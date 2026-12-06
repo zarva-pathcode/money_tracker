@@ -21,7 +21,7 @@ class HomeHeroCard extends StatelessWidget {
   final VoidCallback? onAddExpenseTap;
   final VoidCallback? onScanTap;
   final VoidCallback? onSavingsTap;
-  final VoidCallback? onRecurringTap;
+  final VoidCallback? onAiTap;
 
   const HomeHeroCard({
     super.key,
@@ -32,7 +32,7 @@ class HomeHeroCard extends StatelessWidget {
     this.onAddExpenseTap,
     this.onScanTap,
     this.onSavingsTap,
-    this.onRecurringTap,
+    this.onAiTap,
   });
 
   @override
@@ -306,7 +306,7 @@ class HomeHeroCard extends StatelessWidget {
                 if (onAddExpenseTap != null ||
                     onScanTap != null ||
                     onSavingsTap != null ||
-                    onRecurringTap != null) ...[
+                    onAiTap != null) ...[
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -330,9 +330,10 @@ class HomeHeroCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       _QuickActionSquircle(
-                        icon: HugeIcons.strokeRoundedRepeat,
-                        label: 'Rutin',
-                        onTap: onRecurringTap,
+                        key: const Key('home_ai_action'),
+                        icon: HugeIcons.strokeRoundedAnalytics01,
+                        label: 'Tanya AI',
+                        onTap: onAiTap,
                       ),
                     ],
                   ),

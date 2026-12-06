@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../models/receipt_ocr_result.dart';
 import '../utils/app_logger.dart';
 
 /// Status hasil pemindaian struk.
@@ -193,8 +194,97 @@ class OcrService {
         normalized.contains('camera_access');
   }
 
-  /// Ekstrak teks dengan 4 pass: original → contrast → binarize → combined
-  static Future<String> extractText(String imagePath) async {
+  /// Quick-Pass MLKit 1x tanpa preprocessing untuk visualisasi boundingBox
+  /// paralel dan reuse pass-0 saat fallback lokal.
+  static Future<ReceiptOcrPreview?> extractPreviewWithBoxes(
+    String imagePath,
+  ) async {
+    try {
+      final bytes = await File(imagePath).readAsBytes();
+      if (bytes.isEmpty) return null;
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
+        return null;
+      }
+      final oriented = img.bakeOrientation(decoded);
+      final inputImage = InputImage.fromFilePath(imagePath);
+      final recognized = await _recognizer.processImage(inputImage);
+
+      final lines = <({Rect rect, String text})>[];
+      for (final block in recognized.blocks) {
+        for (final line in block.lines) {
+          lines.add((rect: line.boundingBox, text: line.text));
+        }
+      }
+
+      final boxes = buildDetectedBoxes(
+        imageWidth: oriented.width,
+        imageHeight: oriented.height,
+        lines: lines,
+      );
+
+      return ReceiptOcrPreview(
+        imageWidth: oriented.width,
+        imageHeight: oriented.height,
+        boxes: boxes,
+        rawText: recognized.text.trim(),
+      );
+    } catch (error) {
+      AppLogger.debug('OCR', 'Quick-pass preview gagal', error);
+      return null;
+    }
+  }
+
+  /// Fungsi murni memetakan baris + `boundingBox` ke koordinat normalisasi `[0, 1]`.
+  static List<OcrDetectedBox> buildDetectedBoxes({
+    required int imageWidth,
+    required int imageHeight,
+    required List<({Rect rect, String text})> lines,
+  }) {
+    if (imageWidth <= 0 || imageHeight <= 0) return const <OcrDetectedBox>[];
+    final boxes = <OcrDetectedBox>[];
+    for (final line in lines) {
+      final left = (line.rect.left / imageWidth).clamp(0.0, 1.0);
+      final top = (line.rect.top / imageHeight).clamp(0.0, 1.0);
+      final right = (line.rect.right / imageWidth).clamp(0.0, 1.0);
+      final bottom = (line.rect.bottom / imageHeight).clamp(0.0, 1.0);
+      if (right <= left || bottom <= top) continue;
+      boxes.add(
+        OcrDetectedBox(
+          normalizedRect: Rect.fromLTRB(left, top, right, bottom),
+          isMonetaryCandidate: isMonetaryCandidateLine(line.text),
+        ),
+      );
+    }
+    return boxes;
+  }
+
+  static bool isMonetaryCandidateLine(String text) {
+    final lower = text.toLowerCase();
+    final hasTotalKeyword =
+        lower.contains('total') ||
+        lower.contains('jumlah') ||
+        lower.contains('bayar') ||
+        lower.contains('tagihan');
+    final hasAmountPattern = RegExp(r'\d{1,3}([.,]\d{3})+').hasMatch(lower);
+    return hasTotalKeyword && hasAmountPattern;
+  }
+
+  /// Ekstrak teks dengan 4 pass: original → contrast → binarize → combined.
+  /// Jika [precomputedPass0Text] sudah mengandung digit valid, pass-0 langsung dipakai ulang.
+  static Future<String> extractText(
+    String imagePath, {
+    String? precomputedPass0Text,
+  }) async {
+    if (precomputedPass0Text != null &&
+        _hasReadableText(precomputedPass0Text.trim())) {
+      AppLogger.debug(
+        'OCR',
+        'Reuse pass-0 Quick-Pass (${precomputedPass0Text.trim().length} chars)',
+      );
+      return precomputedPass0Text.trim();
+    }
+
     Uint8List? cachedBytes;
 
     for (int attempt = 0; attempt <= _maxRetries; attempt++) {

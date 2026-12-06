@@ -10,16 +10,42 @@ class HybridOcrService implements ReceiptOcrService {
   HybridOcrService({
     required ReceiptOcrService gateway,
     required ReceiptOcrService local,
+    bool Function()? isOfflineOnly,
   }) : _gateway = gateway,
-       _local = local;
+       _local = local,
+       _isOfflineOnly = isOfflineOnly;
 
   final ReceiptOcrService _gateway;
   final ReceiptOcrService _local;
+  final bool Function()? _isOfflineOnly;
 
   @override
-  Future<ReceiptOcrResult> extractReceipt(String imagePath) async {
+  Future<ReceiptOcrResult> extractReceipt(
+    String imagePath, {
+    void Function(OcrProcessingUpdate update)? onProgress,
+    Future<String?>? precomputedLocalText,
+  }) async {
+    if (_isOfflineOnly?.call() == true) {
+      onProgress?.call(
+        const OcrProcessingUpdate(
+          stage: OcrProcessingStage.fallbackLocal,
+          isOfflineMode: true,
+        ),
+      );
+      final localResult = await _local.extractReceipt(
+        imagePath,
+        onProgress: onProgress,
+        precomputedLocalText: precomputedLocalText,
+      );
+      return localResult.withFallbackReason('Mode offline aktif');
+    }
+
     try {
-      return await _gateway.extractReceipt(imagePath);
+      return await _gateway.extractReceipt(
+        imagePath,
+        onProgress: onProgress,
+        precomputedLocalText: precomputedLocalText,
+      );
     } on ReceiptOcrCancelled {
       rethrow;
     } on ReceiptOcrException catch (error) {
@@ -28,7 +54,14 @@ class HybridOcrService implements ReceiptOcrService {
               ? 'Mode offline/lokal'
               : error.fallbackReason;
       AppLogger.warn('OCR', 'Fallback lokal: ${error.code}');
-      final localResult = await _local.extractReceipt(imagePath);
+      onProgress?.call(
+        const OcrProcessingUpdate(stage: OcrProcessingStage.fallbackLocal),
+      );
+      final localResult = await _local.extractReceipt(
+        imagePath,
+        onProgress: onProgress,
+        precomputedLocalText: precomputedLocalText,
+      );
       return localResult.withFallbackReason(reason);
     } catch (error, stackTrace) {
       AppLogger.error(
@@ -37,7 +70,14 @@ class HybridOcrService implements ReceiptOcrService {
         error,
         stackTrace,
       );
-      final localResult = await _local.extractReceipt(imagePath);
+      onProgress?.call(
+        const OcrProcessingUpdate(stage: OcrProcessingStage.fallbackLocal),
+      );
+      final localResult = await _local.extractReceipt(
+        imagePath,
+        onProgress: onProgress,
+        precomputedLocalText: precomputedLocalText,
+      );
       return localResult.withFallbackReason('Mode offline/lokal');
     }
   }

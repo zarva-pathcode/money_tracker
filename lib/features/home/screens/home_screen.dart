@@ -18,7 +18,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onAddExpenseTap;
   final VoidCallback? onScanTap;
   final VoidCallback? onSavingsTap;
-  final VoidCallback? onRecurringTap;
+  final VoidCallback? onAiTap;
   final VoidCallback? onManageBudgetTap;
 
   const HomeScreen({
@@ -26,7 +26,7 @@ class HomeScreen extends StatefulWidget {
     this.onAddExpenseTap,
     this.onScanTap,
     this.onSavingsTap,
-    this.onRecurringTap,
+    this.onAiTap,
     this.onManageBudgetTap,
   });
 
@@ -144,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onAddExpenseTap: widget.onAddExpenseTap,
                   onScanTap: widget.onScanTap,
                   onSavingsTap: widget.onSavingsTap,
-                  onRecurringTap: widget.onRecurringTap,
+                  onAiTap: widget.onAiTap,
                 ),
               ),
             ),
