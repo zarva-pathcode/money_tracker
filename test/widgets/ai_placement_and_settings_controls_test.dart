@@ -5,9 +5,11 @@ import 'package:money_tracker/features/report/widgets/report_ai_entry_card.dart'
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
+import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/byok_storage_service.dart';
 import 'package:money_tracker/services/savings_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -25,9 +27,12 @@ MultiProvider _wrapWithProviders({
   final budget = BudgetProvider(hiveService: hive, expenseProvider: expense);
   final analysis = AnalysisProvider(expenseProvider: expense);
 
+  final byok = ByokProvider(storage: ByokStorageService());
+
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+      ChangeNotifierProvider<ByokProvider>.value(value: byok),
       ChangeNotifierProvider<ExpenseProvider>.value(value: expense),
       ChangeNotifierProvider<PlanProvider>.value(value: plan),
       ChangeNotifierProvider<BudgetProvider>.value(value: budget),
@@ -83,38 +88,39 @@ void main() {
       expect(aiTapped, 1);
     });
 
-    testWidgets('ReportAiEntryCard responsif pada lebar 320px dan TextScaler 2.0', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 700);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'ReportAiEntryCard responsif pada lebar 320px dan TextScaler 2.0',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      var tapped = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(20),
-                child: ReportAiEntryCard(onTap: () => tapped++),
+        var tapped = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: ReportAiEntryCard(onTap: () => tapped++),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('report_ai_entry_card')), findsOneWidget);
-      expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('report_ai_entry_card')), findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byKey(const Key('report_ai_entry_card')));
-      await tester.pump();
-      expect(tapped, 1);
-    });
+        await tester.tap(find.byKey(const Key('report_ai_entry_card')));
+        await tester.pump();
+        expect(tapped, 1);
+      },
+    );
 
     testWidgets(
       'SettingsScreen mencabut chat tile dan menampilkan toggle offline + kuota terpisah',

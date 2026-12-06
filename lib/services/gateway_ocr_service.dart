@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../models/ai_chat.dart';
+import '../models/byok_config.dart';
 import '../models/receipt_ocr_result.dart';
 import '../utils/app_logger.dart';
 import 'receipt_image_compressor.dart';
@@ -25,6 +27,7 @@ class GatewayOcrService implements ReceiptOcrService {
   final http.Client _client;
   final Duration _timeout;
   final ReceiptImageLoader _imageLoader;
+  final ByokConfig Function()? _getByokConfig;
   final void Function(int remainingQuota)? _onQuotaUpdated;
 
   Completer<void>? _abort;
@@ -36,6 +39,7 @@ class GatewayOcrService implements ReceiptOcrService {
     http.Client? client,
     Duration timeout = const Duration(seconds: 30),
     ReceiptImageLoader? imageLoader,
+    ByokConfig Function()? getByokConfig,
     void Function(int remainingQuota)? onQuotaUpdated,
   }) : _baseUrl = baseUrl.trim(),
        _appToken = appToken.trim(),
@@ -43,6 +47,7 @@ class GatewayOcrService implements ReceiptOcrService {
        _client = client ?? http.Client(),
        _timeout = timeout,
        _imageLoader = imageLoader ?? _loadAndCompress,
+       _getByokConfig = getByokConfig,
        _onQuotaUpdated = onQuotaUpdated;
 
   bool get _isConfigured => _baseUrl.isNotEmpty && _appToken.isNotEmpty;
@@ -102,10 +107,12 @@ class GatewayOcrService implements ReceiptOcrService {
         const OcrProcessingUpdate(stage: OcrProcessingStage.analyzingCloud),
       );
 
+      final byok = _byokOrNone();
       AppLogger.debug(
         'OCR',
         'POST /v1/ocr imageBytes=${image.sizeInBytes} '
-            'base64Length=${image.base64.length}',
+            'base64Length=${image.base64.length} '
+            'byok=${byok.isActive ? byok.provider.name : "none"}',
       );
 
       final requestBody = jsonEncode(<String, String>{
@@ -125,14 +132,16 @@ class GatewayOcrService implements ReceiptOcrService {
         );
       }
 
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-App-Token': _appToken,
+        'X-Device-Id': deviceId,
+      };
+      _addByokHeaders(headers, byok);
       final request =
           http.AbortableRequest('POST', _ocrUri(), abortTrigger: abort.future)
-            ..headers.addAll(<String, String>{
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'X-App-Token': _appToken,
-              'X-Device-Id': deviceId,
-            })
+            ..headers.addAll(headers)
             ..bodyBytes = requestBytes;
 
       final streamed = await _client.send(request).timeout(_timeout);
@@ -266,6 +275,12 @@ class GatewayOcrService implements ReceiptOcrService {
       items: _parseItems(decoded['items']),
       confidence: _nonEmptyString(decoded['confidence']),
       remainingQuota: remainingQuota,
+      meta:
+          decoded['meta'] is Map
+              ? AiResponseMeta.fromJson(
+                Map<String, dynamic>.from(decoded['meta'] as Map),
+              )
+              : null,
     );
   }
 
@@ -289,7 +304,7 @@ class GatewayOcrService implements ReceiptOcrService {
             : statusCode >= 500 || statusCode == 408;
 
     AppLogger.warn('OCR', 'HTTP $statusCode code=$code retryable=$retryable');
-    if (statusCode == 429 || code == 'RATE_LIMITED') {
+    if (code == 'RATE_LIMITED') {
       _onQuotaUpdated?.call(0);
     }
 
@@ -297,7 +312,7 @@ class GatewayOcrService implements ReceiptOcrService {
       code: code,
       message: message,
       retryable: retryable,
-      fallbackReason: _fallbackReason(statusCode),
+      fallbackReason: _fallbackReason(statusCode, code),
     );
   }
 
@@ -338,7 +353,18 @@ class GatewayOcrService implements ReceiptOcrService {
     return null;
   }
 
-  static String _fallbackReason(int statusCode) {
+  String _fallbackReason(int statusCode, String code) {
+    final byok = _byokOrNone();
+    if (statusCode == 422 && byok.provider == ByokProviderType.openrouter) {
+      return 'OCR BYOK khusus Gemini, memakai scan lokal';
+    }
+    if (code == 'INVALID_USER_API_KEY' ||
+        (statusCode == 401 && byok.isActive)) {
+      return 'Kunci API pribadi tidak valid, memakai scan lokal';
+    }
+    if (code == 'USER_KEY_RATE_LIMITED') {
+      return 'Kuota kunci pribadi habis, memakai scan lokal';
+    }
     if (statusCode == 429) {
       return 'Kuota AI harian habis, memakai scan lokal';
     }
@@ -352,6 +378,23 @@ class GatewayOcrService implements ReceiptOcrService {
       return 'Layanan AI sedang bermasalah, memakai scan lokal';
     }
     return 'Permintaan OCR ditolak, memakai scan lokal';
+  }
+
+  ByokConfig _byokOrNone() {
+    try {
+      return _getByokConfig?.call() ?? ByokConfig.none;
+    } catch (error) {
+      AppLogger.warn('BYOK', 'Gagal membaca konfigurasi OCR', error);
+      return ByokConfig.none;
+    }
+  }
+
+  static void _addByokHeaders(Map<String, String> headers, ByokConfig config) {
+    if (!config.isActive) return;
+    headers['X-User-Provider'] = config.provider.name;
+    headers['X-User-Api-Key'] = config.apiKey.trim();
+    final model = config.customModel.trim();
+    if (model.isNotEmpty) headers['X-User-Model'] = model;
   }
 
   static String _defaultCode(int statusCode) {

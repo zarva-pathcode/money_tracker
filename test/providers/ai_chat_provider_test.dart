@@ -143,6 +143,23 @@ void main() {
       expect(provider.history, hasLength(2));
     });
 
+    test('mode fast default dan thinking diteruskan ke request', () async {
+      final fake = FakeAiService();
+      final provider = AiChatProvider(aiService: fake);
+      addTearDown(provider.dispose);
+
+      final first = provider.ask('cepat');
+      expect(fake.requests.single.mode, AiChatMode.fast);
+      fake.completeLast(_success);
+      await first;
+
+      provider.setMode(AiChatMode.thinking);
+      final second = provider.ask('dalam');
+      expect(fake.requests.last.mode, AiChatMode.thinking);
+      fake.completeLast(_success);
+      await second;
+    });
+
     test('financialContext disusun ulang setiap kali mengirim pesan', () async {
       final fake = FakeAiService();
       var calls = 0;

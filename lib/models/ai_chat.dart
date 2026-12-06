@@ -32,20 +32,53 @@ class AiChatMessage {
   Map<String, dynamic> toJson() => {'role': role, 'text': text};
 }
 
+/// Mode model AI: cepat atau penalaran lebih dalam.
+enum AiChatMode { fast, thinking }
+
+/// Metadata respons AI Gateway.
+class AiResponseMeta {
+  const AiResponseMeta({
+    this.modeUsed = AiChatMode.fast,
+    this.providerUsed,
+    this.isFallback = false,
+    this.isByok = false,
+  });
+
+  final AiChatMode modeUsed;
+  final String? providerUsed;
+  final bool isFallback;
+  final bool isByok;
+
+  factory AiResponseMeta.fromJson(Map<String, dynamic> json) {
+    return AiResponseMeta(
+      modeUsed:
+          _stringOrNull(json['modeUsed']) == 'thinking'
+              ? AiChatMode.thinking
+              : AiChatMode.fast,
+      providerUsed: _stringOrNull(json['providerUsed']),
+      isFallback: json['isFallback'] == true,
+      isByok: json['isByok'] == true,
+    );
+  }
+}
+
 /// Request ke AI Gateway.
 class AiChatRequest {
   final String message;
   final List<AiChatMessage> history;
   final Map<String, dynamic> financialContext;
+  final AiChatMode mode;
 
   const AiChatRequest({
     required this.message,
     this.history = const <AiChatMessage>[],
     this.financialContext = const <String, dynamic>{},
+    this.mode = AiChatMode.fast,
   });
 
   Map<String, dynamic> toJson() => {
     'message': message,
+    'mode': mode.name,
     if (history.isNotEmpty)
       'history': history.map((entry) => entry.toJson()).toList(),
     'financialContext': financialContext,
@@ -168,12 +201,14 @@ class AiChatSuccess extends AiChatResponse {
   final AiInsightCard? insightCard;
   final List<AiSuggestedAction> suggestedActions;
   final int? remainingQuota;
+  final AiResponseMeta? meta;
 
   const AiChatSuccess({
     required this.reply,
     this.insightCard,
     this.suggestedActions = const <AiSuggestedAction>[],
     this.remainingQuota,
+    this.meta,
   });
 
   factory AiChatSuccess.fromJson(Map<String, dynamic> json) {
@@ -194,6 +229,12 @@ class AiChatSuccess extends AiChatResponse {
       remainingQuota: _parseNonNegativeQuota(
         json['remainingQuota'] ?? json['remaining_quota'],
       ),
+      meta:
+          json['meta'] is Map
+              ? AiResponseMeta.fromJson(
+                Map<String, dynamic>.from(json['meta'] as Map),
+              )
+              : null,
     );
   }
 }

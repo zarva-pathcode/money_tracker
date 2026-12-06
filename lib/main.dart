@@ -8,6 +8,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'providers/ai_chat_provider.dart';
 import 'providers/analysis_provider.dart';
+import 'providers/byok_provider.dart';
 import 'providers/expense_provider.dart';
 import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
@@ -16,6 +17,7 @@ import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
 import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
+import 'services/byok_storage_service.dart';
 import 'services/device_identity_service.dart';
 import 'services/gateway_ai_service.dart';
 import 'services/gateway_ocr_service.dart';
@@ -194,8 +196,20 @@ class _MyAppState extends State<MyApp> {
     final hs = widget.hiveService;
     final savingsService = SavingsService(hiveService: hs);
     final identity = DeviceIdentityService(hiveService: hs);
+    late final ByokProvider byokProvider;
+    final gatewayAi = GatewayAiService(
+      baseUrl: AiGatewayConfig.baseUrl,
+      appToken: AiGatewayConfig.appToken,
+      deviceIdProvider: identity.getOrCreate,
+      getByokConfig: () => byokProvider.config,
+    );
+    byokProvider = ByokProvider(
+      storage: ByokStorageService(),
+      verifier: gatewayAi.verifyByok,
+    );
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<ByokProvider>(create: (_) => byokProvider),
         ChangeNotifierProvider(
           create:
               (_) =>
@@ -233,16 +247,11 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider(
           create: (ctx) {
             return AiChatProvider(
-              aiService: GatewayAiService(
-                baseUrl: AiGatewayConfig.baseUrl,
-                appToken: AiGatewayConfig.appToken,
-                deviceIdProvider: identity.getOrCreate,
-                timeout: AiGatewayConfig.timeout,
-                onQuotaUpdated:
-                    (quota) => unawaited(
-                      ctx.read<SettingsProvider>().recordChatQuota(quota),
-                    ),
-              ),
+              aiService: gatewayAi,
+              onQuotaUpdated:
+                  (quota) => unawaited(
+                    ctx.read<SettingsProvider>().recordChatQuota(quota),
+                  ),
               financialContextBuilder: () {
                 final analysis = ctx.read<AnalysisProvider>();
                 final settings = ctx.read<SettingsProvider>();
@@ -269,6 +278,7 @@ class _MyAppState extends State<MyApp> {
                   appToken: AiGatewayConfig.appToken,
                   deviceIdProvider: identity.getOrCreate,
                   timeout: AiGatewayConfig.timeout,
+                  getByokConfig: () => byokProvider.config,
                   onQuotaUpdated:
                       (quota) => unawaited(
                         ctx.read<SettingsProvider>().recordOcrQuota(quota),

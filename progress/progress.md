@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Penempatan AI Asisten + Kuota Terpisah + Custom Camera OCR ("Frosted Optical Studio"). `dart analyze` 0 error/0 warning (9 info pre-existing). `flutter test --reporter=compact` **462/462 lulus (0 failed)**. Riwayat: AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Asisten Keuangan AI kini di Beranda (`Tanya AI`) & Statistik (`ReportAiEntryCard`), Pengaturan fokus kontrol teknis (`Scan Struk Offline Saja` + kuota terpisah `Chat` & `Scan`), dan scan struk memakai `CustomCameraScreen` → `ReceiptPreviewCropScreen` → `OpticalProcessingView`.
+- **Build Status:** ✅ Multi-Model AI + Metadata Respons + BYOK. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **494/494 lulus (0 failed)**. Riwayat: BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Asisten Keuangan punya mode `Cepat`/`Thinking`, caption metadata respons, dan BYOK (Gemini/OpenRouter) tersimpan aman di perangkat. Pengaturan punya baris `Kunci API Pribadi (BYOK)` + sheet verifikasi; OCR BYOK OpenRouter 422 otomatis fallback ke MLKit lokal.
 
 ## In Progress
 
@@ -17,6 +17,31 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Multi-Model, Metadata Respons, & BYOK
+
+- **Dependensi & keamanan:** `flutter_secure_storage ^10.3.4`; `flutter.minSdkVersion` (24) memenuhi min 23 plugin. `ByokConfig` + `ByokStorageService` (`SecureKeyValueStore`, commit marker provider) + `ByokProvider`; API key tidak pernah masuk Hive/log/debugPrint.
+- **Kontrak & gateway:** `AiChatMode` (`fast`/`thinking`), `AiResponseMeta`, `meta` di `AiChatSuccess`/`ReceiptOcrResult`. `GatewayAiService` mengirim `mode`, timeout 30/50 detik, header BYOK, `verifyByok()` 15 detik, dan mapping `INVALID_USER_API_KEY`/`USER_KEY_RATE_LIMITED`.
+- **OCR:** `GatewayOcrService` mengirim header BYOK + memparse `meta`; 422 OpenRouter menghasilkan `"OCR BYOK khusus Gemini, memakai scan lokal"` dan `HybridOcrService` fallback ke MLKit.
+- **UI Asisten:** `AiModeBar` (pill Cepat/Thinking + status kuota/BYOK) dan caption `Mode Cepat/Thinking · Server Cadangan · API Key Pribadi`.
+- **UI Pengaturan:** baris `Kunci API Pribadi (BYOK)` di bawah `Status & Kuota AI`; sheet provider, API key obscured, model kustom, Tes Koneksi, Simpan/Hapus, dan catatan privasi. Indikator kuota berubah menjadi `API Key Pribadi aktif` saat BYOK.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **494/494 lulus**.
+- **Chaos Note — BYOK & Mode AI**:
+  1. Skenario: secure storage gagal dibaca, atau penulisan kunci gagal di tengah proses.
+     Titik gagal: `lib/services/byok_storage_service.dart` (`load`, `save`).
+     Perilaku lama: konfigurasi bisa dibaca sebagai aktif dengan kunci kosong, atau kombinasi provider lama + kunci baru.
+     Perbaikan: `load` fallback ke `ByokConfig.none`; `save` menghapus provider (commit marker) sebelum menulis kunci, lalu menulis provider terakhir; `clear` menghapus provider lebih dulu.
+     Bukti: `kegagalan baca storage tidak melempar crash`, `kegagalan tulis tidak mengubah konfigurasi aktif` (lulus).
+  2. Skenario: BYOK OpenRouter dipakai untuk OCR dan worker membalas 422 `UPSTREAM_REJECTED`.
+     Titik gagal: `lib/services/gateway_ocr_service.dart` (`_fallbackReason`) → `lib/services/hybrid_ocr_service.dart`.
+     Perilaku lama: OCR gagal total atau fallback tanpa alasan yang jelas.
+     Perbaikan: alasan `"OCR BYOK khusus Gemini, memakai scan lokal"`; hybrid menjalankan `LocalOcrService`.
+     Bukti: `422 OpenRouter BYOK memakai alasan fallback khusus Gemini`, `fallback ke lokal saat BYOK OpenRouter ditolak 422` (lulus).
+  3. Skenario: kunci pribadi ditolak provider (`401 INVALID_USER_API_KEY`) atau kena limit (`429 USER_KEY_RATE_LIMITED`).
+     Titik gagal: `lib/services/gateway_ai_service.dart` (`_normalizeByokError`, `_parseError`) dan `lib/services/gateway_ocr_service.dart` (`_parseError`).
+     Perilaku lama: limit kunci pribadi bisa tercatat sebagai kuota aplikasi habis, pesan mentah membingungkan.
+     Perbaikan: pesan Indonesia yang mengarahkan ke Pengaturan; kuota aplikasi hanya dicatat untuk `RATE_LIMITED` aplikasi, bukan limit kunci pribadi.
+     Bukti: test mapping `INVALID_USER_API_KEY` & `USER_KEY_RATE_LIMITED` (lulus).
 
 ## Recently Completed (2026-12-06) — Penempatan AI Asisten, Kuota Terpisah, & Custom Camera OCR
 

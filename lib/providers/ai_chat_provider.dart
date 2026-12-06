@@ -33,15 +33,25 @@ class AiChatProvider extends ChangeNotifier {
   AiChatError? _error;
   String? _lastPrompt;
   List<AiChatMessage> _history = const <AiChatMessage>[];
+  AiChatMode _mode = AiChatMode.fast;
   int _requestId = 0;
   bool _disposed = false;
 
   AiChatStatus get status => _status;
+  AiChatMode get mode => _mode;
   AiChatSuccess? get success => _success;
   AiChatError? get error => _error;
   String? get lastPrompt => _lastPrompt;
   bool get isLoading => _status == AiChatStatus.loading;
   List<AiChatMessage> get history => List<AiChatMessage>.unmodifiable(_history);
+
+  /// Mengganti mode untuk request berikutnya.
+  void setMode(AiChatMode mode) {
+    if (_mode == mode) return;
+    _mode = mode;
+    AppLogger.debug('AI', 'mode=${mode.name}');
+    _notify();
+  }
 
   /// Mengirim pertanyaan baru. Prompt kosong diabaikan.
   Future<void> ask(String prompt) async {
@@ -61,6 +71,7 @@ class AiChatProvider extends ChangeNotifier {
           message: trimmed,
           history: _history,
           financialContext: _buildFinancialContext(),
+          mode: _mode,
         ),
       );
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/models/byok_config.dart';
 import 'package:money_tracker/services/gateway_ai_service.dart';
 
 class _FakeClient extends http.BaseClient {
@@ -41,6 +42,8 @@ GatewayAiService _service(
   String baseUrl = 'https://worker.example.com/',
   String appToken = 'app-token',
   Duration timeout = const Duration(seconds: 5),
+  Duration thinkingTimeout = const Duration(seconds: 50),
+  ByokConfig Function()? getByokConfig,
 }) {
   return GatewayAiService(
     baseUrl: baseUrl,
@@ -48,6 +51,8 @@ GatewayAiService _service(
     deviceIdProvider: () async => 'device-12345678',
     client: client,
     timeout: timeout,
+    thinkingTimeout: thinkingTimeout,
+    getByokConfig: getByokConfig,
   );
 }
 
@@ -106,6 +111,211 @@ void main() {
 
       final body = jsonDecode((sent as http.Request).body);
       expect(body, _request.toJson());
+      expect(body['mode'], 'fast');
+    });
+
+    test(
+      'mode thinking dikirim di body dan memakai timeout 50 detik',
+      () async {
+        final client = _FakeClient(
+          (_) async => _jsonResponse(200, _successJson),
+        );
+        final service = _service(client, timeout: const Duration(seconds: 30));
+
+        await service.send(
+          const AiChatRequest(
+            message: 'Analisis mendalam',
+            mode: AiChatMode.thinking,
+          ),
+        );
+
+        final sent = client.requests.single as http.Request;
+        final body = jsonDecode(sent.body) as Map<String, dynamic>;
+        expect(body['mode'], 'thinking');
+        expect(
+          service.timeoutFor(AiChatMode.fast),
+          const Duration(seconds: 30),
+        );
+        expect(
+          service.timeoutFor(AiChatMode.thinking),
+          const Duration(seconds: 50),
+        );
+      },
+    );
+
+    test('batas waktu request mengikuti mode fast/thinking', () async {
+      final client = _FakeClient((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        return _jsonResponse(200, _successJson);
+      });
+      final service = _service(
+        client,
+        timeout: const Duration(milliseconds: 20),
+        thinkingTimeout: const Duration(milliseconds: 100),
+      );
+
+      final fast = await service.send(
+        const AiChatRequest(message: 'cepat', mode: AiChatMode.fast),
+      );
+      expect((fast as AiChatError).code, 'CLIENT_TIMEOUT');
+
+      final thinking = await service.send(
+        const AiChatRequest(message: 'dalam', mode: AiChatMode.thinking),
+      );
+      expect(thinking, isA<AiChatSuccess>());
+    });
+
+    test('meta respons diparse ke AiChatSuccess', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          200,
+          '{"reply":"Halo","meta":{"modeUsed":"thinking",'
+          '"providerUsed":"openrouter","isFallback":true,"isByok":true}}',
+        ),
+      );
+
+      final result = await _service(
+        client,
+      ).send(const AiChatRequest(message: 'Halo', mode: AiChatMode.thinking));
+
+      final success = result as AiChatSuccess;
+      expect(success.meta?.modeUsed, AiChatMode.thinking);
+      expect(success.meta?.providerUsed, 'openrouter');
+      expect(success.meta?.isFallback, isTrue);
+      expect(success.meta?.isByok, isTrue);
+    });
+
+    test(
+      'BYOK aktif mengirim header pribadi tanpa membocorkan kunci ke log',
+      () async {
+        final logs = <String>[];
+        final original = debugPrint;
+        debugPrint = (String? message, {int? wrapWidth}) {
+          if (message != null) logs.add(message);
+        };
+        addTearDown(() => debugPrint = original);
+
+        final client = _FakeClient(
+          (_) async => _jsonResponse(200, _successJson),
+        );
+        final service = _service(
+          client,
+          getByokConfig:
+              () => const ByokConfig(
+                provider: ByokProviderType.gemini,
+                apiKey: 'kunci-sangat-rahasia',
+                customModel: 'gemini-2.5-flash',
+              ),
+        );
+
+        await service.send(_request);
+
+        final sent = client.requests.single;
+        expect(sent.headers['X-User-Provider'], 'gemini');
+        expect(sent.headers['X-User-Api-Key'], 'kunci-sangat-rahasia');
+        expect(sent.headers['X-User-Model'], 'gemini-2.5-flash');
+        expect(logs.join('\n'), isNot(contains('kunci-sangat-rahasia')));
+      },
+    );
+
+    test('BYOK nonaktif tidak mengirim header pribadi', () async {
+      final client = _FakeClient((_) async => _jsonResponse(200, _successJson));
+      final service = _service(client, getByokConfig: () => ByokConfig.none);
+
+      await service.send(_request);
+
+      final sent = client.requests.single;
+      expect(sent.headers.containsKey('X-User-Provider'), isFalse);
+      expect(sent.headers.containsKey('X-User-Api-Key'), isFalse);
+      expect(sent.headers.containsKey('X-User-Model'), isFalse);
+    });
+
+    test(
+      'INVALID_USER_API_KEY dipetakan ke pesan pengaturan yang jelas',
+      () async {
+        final client = _FakeClient(
+          (_) async => _jsonResponse(
+            401,
+            '{"error":"INVALID_USER_API_KEY","code":"INVALID_USER_API_KEY",'
+            '"message":"Provider menolak kunci.","retryable":false}',
+          ),
+        );
+
+        final result = await _service(client).send(_request);
+
+        final error = result as AiChatError;
+        expect(error.code, 'INVALID_USER_API_KEY');
+        expect(error.retryable, isFalse);
+        expect(error.message, contains('Pengaturan'));
+        expect(error.message, contains('kunci'));
+      },
+    );
+
+    test('USER_KEY_RATE_LIMITED dipetakan non-retryable', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          429,
+          '{"error":"USER_KEY_RATE_LIMITED","code":"USER_KEY_RATE_LIMITED",'
+          '"message":"Batas kunci pribadi.","retryable":false}',
+        ),
+      );
+
+      final result = await _service(client).send(_request);
+
+      final error = result as AiChatError;
+      expect(error.code, 'USER_KEY_RATE_LIMITED');
+      expect(error.retryable, isFalse);
+      expect(error.message, contains('kunci API pribadi'));
+    });
+
+    test('verifyByok mengirim header wajib dan memparse hasil valid', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          200,
+          '{"valid":true,"provider":"gemini","model":"gemini-2.5-flash"}',
+        ),
+      );
+      final service = _service(client);
+
+      final result = await service.verifyByok(
+        const ByokConfig(
+          provider: ByokProviderType.gemini,
+          apiKey: 'kunci-uji',
+          customModel: 'gemini-2.5-flash',
+        ),
+      );
+
+      expect(result.valid, isTrue);
+      expect(result.provider, 'gemini');
+      expect(result.model, 'gemini-2.5-flash');
+
+      final sent = client.requests.single;
+      expect(sent.url.toString(), 'https://worker.example.com/v1/byok/verify');
+      expect(sent.headers['X-App-Token'], 'app-token');
+      expect(sent.headers['X-Device-Id'], 'device-12345678');
+      expect(sent.headers['X-User-Provider'], 'gemini');
+      expect(sent.headers['X-User-Api-Key'], 'kunci-uji');
+      expect(sent.headers['X-User-Model'], 'gemini-2.5-flash');
+    });
+
+    test('verifyByok menolak kunci invalid dengan pesan jelas', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          401,
+          '{"error":"INVALID_USER_API_KEY","code":"INVALID_USER_API_KEY",'
+          '"message":"Kunci tidak valid.","retryable":false}',
+        ),
+      );
+
+      final result = await _service(client).verifyByok(
+        const ByokConfig(
+          provider: ByokProviderType.openrouter,
+          apiKey: 'kunci-salah',
+        ),
+      );
+
+      expect(result.valid, isFalse);
+      expect(result.message, contains('Pengaturan'));
     });
 
     test('HTTP 200 dengan reply kosong menjadi INVALID_RESPONSE', () async {
@@ -247,53 +457,60 @@ void main() {
       expect(client.requests, isEmpty);
     });
 
-    test('HTTP 200 memetakan remainingQuota dan memanggil onQuotaUpdated', () async {
-      final captured = <int>[];
-      final client = _FakeClient(
-        (_) async => _jsonResponse(
-          200,
-          '{"reply":"Halo","remainingQuota":7}',
-        ),
-      );
-      final service = GatewayAiService(
-        baseUrl: 'https://worker.example.com/',
-        appToken: 'app-token',
-        deviceIdProvider: () async => 'device-12345678',
-        client: client,
-        onQuotaUpdated: captured.add,
-      );
+    test(
+      'HTTP 200 memetakan remainingQuota dan memanggil onQuotaUpdated',
+      () async {
+        final captured = <int>[];
+        final client = _FakeClient(
+          (_) async =>
+              _jsonResponse(200, '{"reply":"Halo","remainingQuota":7}'),
+        );
+        final service = GatewayAiService(
+          baseUrl: 'https://worker.example.com/',
+          appToken: 'app-token',
+          deviceIdProvider: () async => 'device-12345678',
+          client: client,
+          onQuotaUpdated: captured.add,
+        );
 
-      final result = await service.send(_request);
+        final result = await service.send(_request);
 
-      expect(result, isA<AiChatSuccess>());
-      expect((result as AiChatSuccess).remainingQuota, 7);
-      expect(captured, [7]);
-    });
+        expect(result, isA<AiChatSuccess>());
+        expect((result as AiChatSuccess).remainingQuota, 7);
+        expect(captured, [7]);
+      },
+    );
 
-    test('remainingQuota negatif atau string diabaikan (null) dan HTTP 429 melapor 0', () async {
-      final captured = <int>[];
-      var call = 0;
-      final client = _FakeClient((_) async {
-        call++;
-        if (call == 1) {
-          return _jsonResponse(200, '{"reply":"Ok","remainingQuota":"lima"}');
-        }
-        return _jsonResponse(429, '{"code":"RATE_LIMITED","message":"Habis"}');
-      });
-      final service = GatewayAiService(
-        baseUrl: 'https://worker.example.com/',
-        appToken: 'app-token',
-        deviceIdProvider: () async => 'device-12345678',
-        client: client,
-        onQuotaUpdated: captured.add,
-      );
+    test(
+      'remainingQuota negatif atau string diabaikan (null) dan HTTP 429 melapor 0',
+      () async {
+        final captured = <int>[];
+        var call = 0;
+        final client = _FakeClient((_) async {
+          call++;
+          if (call == 1) {
+            return _jsonResponse(200, '{"reply":"Ok","remainingQuota":"lima"}');
+          }
+          return _jsonResponse(
+            429,
+            '{"code":"RATE_LIMITED","message":"Habis"}',
+          );
+        });
+        final service = GatewayAiService(
+          baseUrl: 'https://worker.example.com/',
+          appToken: 'app-token',
+          deviceIdProvider: () async => 'device-12345678',
+          client: client,
+          onQuotaUpdated: captured.add,
+        );
 
-      final first = await service.send(_request);
-      final second = await service.send(_request);
+        final first = await service.send(_request);
+        final second = await service.send(_request);
 
-      expect((first as AiChatSuccess).remainingQuota, isNull);
-      expect((second as AiChatError).code, 'RATE_LIMITED');
-      expect(captured, [0]);
-    });
+        expect((first as AiChatSuccess).remainingQuota, isNull);
+        expect((second as AiChatError).code, 'RATE_LIMITED');
+        expect(captured, [0]);
+      },
+    );
   });
 }

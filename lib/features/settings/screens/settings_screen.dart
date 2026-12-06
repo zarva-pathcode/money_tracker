@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
+import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'reminder_settings_screen.dart';
@@ -17,6 +18,7 @@ import 'package:money_tracker/services/pdf_export_service.dart';
 import 'package:money_tracker/services/export_service.dart';
 import 'package:money_tracker/services/import_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import '../widgets/byok_settings_sheet.dart';
 import '../widgets/export_import_sheet.dart';
 import '../widgets/notification_permission_banner.dart';
 import '../widgets/pdf_range_dialog.dart';
@@ -67,6 +69,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final expenseProvider = Provider.of<ExpenseProvider>(context);
     final settingsProvider = Provider.of<SettingsProvider>(context);
+    final byokProvider = Provider.of<ByokProvider>(context);
     final planProvider = Provider.of<PlanProvider>(context);
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final analysisProvider = Provider.of<AnalysisProvider>(context);
@@ -224,9 +227,34 @@ class SettingsScreen extends StatelessWidget {
                 icon: FontAwesomeIcons.gaugeHigh,
                 iconColor: AppTheme.electricCobalt,
                 title: 'Status & Kuota AI',
-                subtitle: _quotaSummarySubtitle(settingsProvider),
-                trailingText: _quotaSummaryTrailing(settingsProvider),
-                onTap: () => _showQuotaDetailsDialog(context, settingsProvider),
+                subtitle: _quotaSummarySubtitle(settingsProvider, byokProvider),
+                trailingText: _quotaSummaryTrailing(
+                  settingsProvider,
+                  byokProvider,
+                ),
+                onTap:
+                    () => _showQuotaDetailsDialog(
+                      context,
+                      settingsProvider,
+                      byokProvider,
+                    ),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                key: const Key('settings_byok_tile'),
+                icon: FontAwesomeIcons.key,
+                iconColor: AppTheme.amberWarning,
+                title: 'Kunci API Pribadi (BYOK)',
+                subtitle:
+                    byokProvider.isLoading
+                        ? 'Memuat konfigurasi...'
+                        : byokProvider.statusLabel,
+                trailingText: byokProvider.isActive ? 'Aktif' : 'Default',
+                trailingColor:
+                    byokProvider.isActive
+                        ? AppTheme.emeraldPositive
+                        : AppTheme.slateText,
+                onTap: () => _openByok(context),
               ),
             ],
           ),
@@ -403,7 +431,21 @@ class SettingsScreen extends StatelessWidget {
   bool get _isGatewayConfigured =>
       gatewayConfiguredOverride ?? AiGatewayConfig.isConfigured;
 
-  String _quotaSummaryTrailing(SettingsProvider settings) {
+  Future<void> _openByok(BuildContext context) async {
+    final changed = await showByokSettingsSheet(context);
+    if (!context.mounted || changed != true) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Pengaturan kunci API pribadi diperbarui.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  String _quotaSummaryTrailing(SettingsProvider settings, ByokProvider byok) {
+    if (byok.isActive) return 'Pribadi';
     if (!_isGatewayConfigured) return 'Mode Lokal';
     final chat = settings.lastKnownChatQuota;
     final ocr = settings.lastKnownOcrQuota;
@@ -413,7 +455,10 @@ class SettingsScreen extends StatelessWidget {
     return 'Aktif';
   }
 
-  String _quotaSummarySubtitle(SettingsProvider settings) {
+  String _quotaSummarySubtitle(SettingsProvider settings, ByokProvider byok) {
+    if (byok.isActive) {
+      return 'API Key Pribadi aktif, batas kuota harian dilewati';
+    }
     if (!_isGatewayConfigured) return 'Gateway AI belum dikonfigurasi';
     final chat = settings.lastKnownChatQuota;
     final ocr = settings.lastKnownOcrQuota;
@@ -434,6 +479,7 @@ class SettingsScreen extends StatelessWidget {
   void _showQuotaDetailsDialog(
     BuildContext context,
     SettingsProvider settings,
+    ByokProvider byok,
   ) {
     showDialog<void>(
       context: context,
@@ -462,8 +508,16 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 _QuotaInfoRow(
+                  label: 'Kunci API Pribadi',
+                  value: byok.isActive ? byok.statusLabel : 'Default Aplikasi',
+                ),
+                const SizedBox(height: 10),
+                _QuotaInfoRow(
                   label: 'Asisten Chat',
-                  value: _formatQuotaLabel(settings.lastKnownChatQuota),
+                  value:
+                      byok.isActive
+                          ? 'Dilewati (BYOK)'
+                          : _formatQuotaLabel(settings.lastKnownChatQuota),
                 ),
                 const SizedBox(height: 10),
                 _QuotaInfoRow(

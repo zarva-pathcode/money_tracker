@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/ai_chat_provider.dart';
+import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -11,6 +12,7 @@ import '../widgets/ai_error_view.dart';
 import '../widgets/ai_idle_view.dart';
 import '../widgets/ai_input_bar.dart';
 import '../widgets/ai_loading_view.dart';
+import '../widgets/ai_mode_bar.dart';
 import '../widgets/ai_result_view.dart';
 import '../widgets/ai_top_bar.dart';
 
@@ -79,8 +81,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AiChatProvider>();
+    final byok = context.watch<ByokProvider>();
     final payDay = context.select<SettingsProvider, int>(
       (settings) => settings.periodStartDay,
+    );
+    final remainingQuota = context.select<SettingsProvider, int?>(
+      (settings) => settings.lastKnownChatQuota,
     );
     final periodLabel = PeriodHelper.formatPeriodRange(
       payDay,
@@ -97,6 +103,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 periodLabel: periodLabel,
                 onBack: () => Navigator.of(context).pop(),
                 onNewChat: _newChat,
+              ),
+              AiModeBar(
+                mode: provider.mode,
+                onModeChanged: provider.setMode,
+                isByok: byok.isActive,
+                remainingQuota: remainingQuota,
               ),
               Expanded(
                 child: AnimatedSwitcher(
@@ -132,6 +144,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           return AiResultView(
             prompt: provider.lastPrompt ?? '',
             result: result,
+            mode: provider.mode,
             onCopy: _copy,
             onRegenerate: provider.retry,
             onOpenStatistics: _openStatistics,

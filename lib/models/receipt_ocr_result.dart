@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'ai_chat.dart';
+
 /// Sumber hasil OCR struk: AI Gateway atau MLKit lokal.
 enum ReceiptOcrSource { gateway, local }
 
@@ -79,6 +81,7 @@ class ReceiptOcrResult {
     this.rawOcrText,
     this.fallbackReason,
     this.remainingQuota,
+    this.meta,
   });
 
   final String? merchant;
@@ -91,6 +94,7 @@ class ReceiptOcrResult {
   final String? rawOcrText;
   final String? fallbackReason;
   final int? remainingQuota;
+  final AiResponseMeta? meta;
 
   ReceiptOcrResult withFallbackReason(String reason) {
     return ReceiptOcrResult(
@@ -104,6 +108,7 @@ class ReceiptOcrResult {
       rawOcrText: rawOcrText,
       fallbackReason: reason,
       remainingQuota: remainingQuota,
+      meta: meta,
     );
   }
 }

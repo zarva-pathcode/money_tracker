@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
 import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/providers/ai_chat_provider.dart';
+import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/byok_storage_service.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_ai_service.dart';
@@ -47,6 +49,16 @@ const _success = AiChatSuccess(
   ],
 );
 
+const _thinkingSuccess = AiChatSuccess(
+  reply: 'Analisis mendalam selesai.',
+  meta: AiResponseMeta(
+    modeUsed: AiChatMode.thinking,
+    providerUsed: 'openrouter',
+    isFallback: true,
+    isByok: true,
+  ),
+);
+
 const _timeout = AiChatError(
   code: 'GATEWAY_TIMEOUT',
   message: 'Permintaan melewati batas waktu atau batas akses sementara.',
@@ -54,15 +66,46 @@ const _timeout = AiChatError(
   retryAfterSeconds: 8,
 );
 
+class _MemoryStore implements SecureKeyValueStore {
+  _MemoryStore({this.provider, this.apiKey});
+
+  final String? provider;
+  final String? apiKey;
+  final Map<String, String> _values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async {
+    if (key == 'byok_provider' && provider != null) return provider;
+    if (key == 'byok_api_key' && apiKey != null) return apiKey;
+    return _values[key];
+  }
+
+  @override
+  Future<void> write(String key, String value) async => _values[key] = value;
+
+  @override
+  Future<void> delete(String key) async => _values.remove(key);
+}
+
 Widget _buildApp({
   required FakeAiService ai,
   VoidCallback? onOpenStatistics,
   bool largeText = false,
+  bool byokActive = false,
 }) {
   final settings = SettingsProvider(hiveService: FakeHiveService());
+  final byok = ByokProvider(
+    storage: ByokStorageService(
+      store: _MemoryStore(
+        provider: byokActive ? 'gemini' : null,
+        apiKey: byokActive ? 'kunci-pribadi' : null,
+      ),
+    ),
+  );
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+      ChangeNotifierProvider<ByokProvider>.value(value: byok),
       ChangeNotifierProvider<AiChatProvider>(
         create: (_) => AiChatProvider(aiService: ai),
       ),
@@ -135,6 +178,32 @@ void main() {
       expect(find.text('Salin'), findsOneWidget);
       expect(find.text('Buat Ulang'), findsOneWidget);
       expect(find.text('Statistik'), findsOneWidget);
+    });
+
+    testWidgets('selector Thinking mengirim mode thinking dan caption meta', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(390, 844));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai, byokActive: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('API Key Pribadi aktif'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ai_mode_thinking')));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      expect(ai.requests.single.mode, AiChatMode.thinking);
+
+      ai.completeLast(_thinkingSuccess);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Mode Thinking · Server Cadangan · API Key Pribadi'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('ai_meta_caption')), findsOneWidget);
     });
 
     testWidgets('Buat Ulang mengirim ulang prompt terakhir', (tester) async {

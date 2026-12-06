@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:money_tracker/models/byok_config.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
 import 'package:money_tracker/services/gateway_ocr_service.dart';
 import 'package:money_tracker/services/receipt_image_compressor.dart';
@@ -44,6 +45,7 @@ GatewayOcrService _service(
   String baseUrl = 'https://worker.example.com/',
   String appToken = 'app-token',
   Duration timeout = const Duration(seconds: 5),
+  ByokConfig Function()? getByokConfig,
 }) {
   return GatewayOcrService(
     baseUrl: baseUrl,
@@ -52,6 +54,7 @@ GatewayOcrService _service(
     client: client,
     timeout: timeout,
     imageLoader: (_) async => _payload,
+    getByokConfig: getByokConfig,
   );
 }
 
@@ -66,7 +69,13 @@ const _successJson = '''
     {"name": "Roti", "qty": 2, "price": 11250}
   ],
   "confidence": "high",
-  "remainingQuota": 4
+  "remainingQuota": 4,
+  "meta": {
+    "modeUsed": "fast",
+    "providerUsed": "gemini",
+    "isFallback": false,
+    "isByok": true
+  }
 }
 ''';
 
@@ -88,6 +97,8 @@ void main() {
       expect(result.confidence, 'high');
       expect(result.source, ReceiptOcrSource.gateway);
       expect(result.rawOcrText, isNull);
+      expect(result.meta?.providerUsed, 'gemini');
+      expect(result.meta?.isByok, isTrue);
 
       final sent = client.requests.single as http.Request;
       expect(sent.method, 'POST');
@@ -101,6 +112,57 @@ void main() {
       expect(body['imageBase64'], 'AQID');
       expect(body['mimeType'], 'image/jpeg');
       expect(sent.body, isNot(contains('data:image')));
+    });
+
+    test('BYOK aktif mengirim header pribadi ke OCR', () async {
+      final client = _FakeClient((_) async => _jsonResponse(200, _successJson));
+      final service = _service(
+        client,
+        getByokConfig:
+            () => const ByokConfig(
+              provider: ByokProviderType.gemini,
+              apiKey: 'kunci-ocr',
+              customModel: 'gemini-2.5-flash',
+            ),
+      );
+
+      await service.extractReceipt('struk.jpg');
+
+      final sent = client.requests.single;
+      expect(sent.headers['X-User-Provider'], 'gemini');
+      expect(sent.headers['X-User-Api-Key'], 'kunci-ocr');
+      expect(sent.headers['X-User-Model'], 'gemini-2.5-flash');
+    });
+
+    test('422 OpenRouter BYOK memakai alasan fallback khusus Gemini', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          422,
+          '{"code":"UPSTREAM_REJECTED","message":"Provider menolak OCR",'
+          '"retryable":false}',
+        ),
+      );
+      final service = _service(
+        client,
+        getByokConfig:
+            () => const ByokConfig(
+              provider: ByokProviderType.openrouter,
+              apiKey: 'kunci-openrouter',
+            ),
+      );
+
+      await expectLater(
+        service.extractReceipt('struk.jpg'),
+        throwsA(
+          isA<ReceiptOcrException>()
+              .having((e) => e.code, 'code', 'UPSTREAM_REJECTED')
+              .having(
+                (e) => e.fallbackReason,
+                'fallbackReason',
+                contains('khusus Gemini'),
+              ),
+        ),
+      );
     });
 
     test('HTTP 429 menjadi RATE_LIMITED dengan alasan kuota', () async {

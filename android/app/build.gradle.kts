@@ -25,6 +25,7 @@ android {
         applicationId = "com.moneytracker.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Flutter minSdk 24 memenuhi kebutuhan flutter_secure_storage (min 23).
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
