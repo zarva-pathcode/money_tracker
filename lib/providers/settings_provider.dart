@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../services/ai_gateway_config.dart';
 import '../services/hive_service.dart';
 import '../services/notification_service.dart';
 import '../utils/app_logger.dart';
@@ -232,11 +234,12 @@ class SettingsProvider with ChangeNotifier {
   static const String _ocrOfflineOnlyKey = 'ocr_offline_only';
   static const String _chatQuotaKey = 'ai_chat_remaining_quota';
   static const String _chatQuotaUpdatedAtKey = 'ai_chat_quota_updated_at';
+  static const String _chatQuotaLimitKey = 'ai_chat_quota_limit';
+  static const String _chatQuotaPeakKey = 'ai_chat_quota_peak';
   static const String _ocrQuotaKey = 'ai_ocr_remaining_quota';
   static const String _ocrQuotaUpdatedAtKey = 'ai_ocr_quota_updated_at';
 
-  bool get ocrOfflineOnly =>
-      _hiveService.getSetting(_ocrOfflineOnlyKey, false);
+  bool get ocrOfflineOnly => _hiveService.getSetting(_ocrOfflineOnlyKey, false);
 
   Future<void> setOcrOfflineOnly(bool value) async {
     await _hiveService.setSetting(_ocrOfflineOnlyKey, value);
@@ -249,19 +252,73 @@ class SettingsProvider with ChangeNotifier {
   int? get lastKnownChatQuota =>
       _readSameDayQuota(_chatQuotaKey, _chatQuotaUpdatedAtKey);
 
+  int? get lastKnownChatQuotaLimit =>
+      _readSameDayPositiveInt(_chatQuotaLimitKey, _chatQuotaUpdatedAtKey);
+
+  /// Acuan batas maksimum harian untuk rasio grafik kuota chat.
+  ///
+  /// Mengembalikan `null` jika kuota hari ini belum diketahui.
+  int? get chatQuotaReferenceMax {
+    final remaining = lastKnownChatQuota;
+    if (remaining == null) return null;
+    final limit = lastKnownChatQuotaLimit;
+    if (limit != null) {
+      return math.max(limit, remaining);
+    }
+    final peak = _readSameDayPositiveInt(
+      _chatQuotaPeakKey,
+      _chatQuotaUpdatedAtKey,
+    );
+    return math.max(
+      AiGatewayConfig.defaultDailyChatQuota,
+      math.max(peak ?? 0, remaining),
+    );
+  }
+
   DateTime? get lastKnownOcrQuotaUpdatedAt =>
       _readQuotaDate(_ocrQuotaUpdatedAtKey);
 
   int? get lastKnownOcrQuota =>
       _readSameDayQuota(_ocrQuotaKey, _ocrQuotaUpdatedAtKey);
 
-  Future<void> recordChatQuota(int remainingQuota, {DateTime? at}) =>
-      _recordQuota(
-        quotaKey: _chatQuotaKey,
-        updatedAtKey: _chatQuotaUpdatedAtKey,
-        remainingQuota: remainingQuota,
-        at: at,
+  Future<void> recordChatQuota(
+    int remainingQuota, {
+    int? quotaLimit,
+    DateTime? at,
+  }) async {
+    if (remainingQuota < 0) return;
+    final effectiveTime = at ?? _clock();
+    final sameDayExisting = _isSameDayAsStored(
+      _chatQuotaUpdatedAtKey,
+      effectiveTime,
+    );
+    final existingPeak =
+        sameDayExisting ? _readPositiveInt(_chatQuotaPeakKey) : null;
+    final candidatePeak =
+        remainingQuota > 0 ? remainingQuota + 1 : remainingQuota;
+    final nextPeak = math.max(existingPeak ?? 0, candidatePeak);
+
+    try {
+      await _hiveService.setSetting(_chatQuotaKey, remainingQuota);
+      await _hiveService.setSetting(
+        _chatQuotaUpdatedAtKey,
+        effectiveTime.toIso8601String(),
       );
+      if (nextPeak > 0) {
+        await _hiveService.setSetting(_chatQuotaPeakKey, nextPeak);
+      } else if (!sameDayExisting) {
+        await _hiveService.deleteSetting(_chatQuotaPeakKey);
+      }
+      if (quotaLimit != null && quotaLimit > 0) {
+        await _hiveService.setSetting(_chatQuotaLimitKey, quotaLimit);
+      } else if (!sameDayExisting) {
+        await _hiveService.deleteSetting(_chatQuotaLimitKey);
+      }
+      notifyListeners();
+    } catch (error) {
+      AppLogger.warn('SETTINGS', 'Gagal menyimpan sisa kuota AI', error);
+    }
+  }
 
   Future<void> recordOcrQuota(int remainingQuota, {DateTime? at}) =>
       _recordQuota(
@@ -275,6 +332,26 @@ class SettingsProvider with ChangeNotifier {
     final raw = _hiveService.getSetting<dynamic>(updatedAtKey, null);
     if (raw is! String || raw.trim().isEmpty) return null;
     return DateTime.tryParse(raw.trim());
+  }
+
+  bool _isSameDayAsStored(String updatedAtKey, DateTime reference) {
+    final updatedAt = _readQuotaDate(updatedAtKey);
+    if (updatedAt == null) return false;
+    return updatedAt.year == reference.year &&
+        updatedAt.month == reference.month &&
+        updatedAt.day == reference.day;
+  }
+
+  int? _readPositiveInt(String key) {
+    final raw = _hiveService.getSetting<dynamic>(key, null);
+    if (raw is int && raw > 0) return raw;
+    if (raw is num && raw.isFinite && raw > 0) return raw.toInt();
+    return null;
+  }
+
+  int? _readSameDayPositiveInt(String valueKey, String updatedAtKey) {
+    if (!_isSameDayAsStored(updatedAtKey, _clock())) return null;
+    return _readPositiveInt(valueKey);
   }
 
   int? _readSameDayQuota(String quotaKey, String updatedAtKey) {

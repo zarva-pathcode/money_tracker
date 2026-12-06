@@ -10,6 +10,10 @@ class AiGatewayConfig {
   /// Batas waktu satu request; worker punya timeout upstream 25 detik.
   static const Duration timeout = Duration(seconds: 30);
 
+  /// Acuan visual sementara jika gateway hanya mengirim `remainingQuota`
+  /// tanpa batas total harian (`quotaLimit`).
+  static const int defaultDailyChatQuota = 20;
+
   static bool get isConfigured =>
       baseUrl.trim().isNotEmpty && appToken.trim().isNotEmpty;
 }

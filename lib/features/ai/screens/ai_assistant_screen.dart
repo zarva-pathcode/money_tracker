@@ -12,7 +12,6 @@ import '../widgets/ai_error_view.dart';
 import '../widgets/ai_idle_view.dart';
 import '../widgets/ai_input_bar.dart';
 import '../widgets/ai_loading_view.dart';
-import '../widgets/ai_mode_bar.dart';
 import '../widgets/ai_result_view.dart';
 import '../widgets/ai_top_bar.dart';
 
@@ -88,6 +87,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final remainingQuota = context.select<SettingsProvider, int?>(
       (settings) => settings.lastKnownChatQuota,
     );
+    final quotaLimit = context.select<SettingsProvider, int?>(
+      (settings) => settings.lastKnownChatQuotaLimit,
+    );
+    final quotaReferenceMax = context.select<SettingsProvider, int?>(
+      (settings) => settings.chatQuotaReferenceMax,
+    );
     final periodLabel = PeriodHelper.formatPeriodRange(
       payDay,
     ).replaceFirst(' - ', ' – ');
@@ -104,12 +109,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 onBack: () => Navigator.of(context).pop(),
                 onNewChat: _newChat,
               ),
-              AiModeBar(
-                mode: provider.mode,
-                onModeChanged: provider.setMode,
-                isByok: byok.isActive,
-                remainingQuota: remainingQuota,
-              ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
@@ -124,6 +123,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               AiInputBar(
                 controller: _controller,
                 isLoading: provider.isLoading,
+                mode: provider.mode,
+                onModeChanged: provider.setMode,
+                isByok: byok.isActive,
+                remainingQuota: remainingQuota,
+                quotaLimit: quotaLimit,
+                quotaReferenceMax: quotaReferenceMax,
                 onSubmit: _submit,
                 onStop: provider.cancel,
               ),

@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Preset BYOK OpenAI/DeepSeek/Groq. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **502/502 lulus (0 failed)**. Riwayat: Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — BYOK mendukung 6 pilihan (`Default Aplikasi`, Gemini, OpenRouter, OpenAI, DeepSeek, Groq), label dan hint model per provider, serta fallback OCR 422 untuk semua provider non-Gemini.
+- **Build Status:** ✅ Composer Dock Terpadu AI, Grafik Kuota Circular+Linear, & Fix Border Input. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **513/513 lulus (0 failed)**. Riwayat: AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Asisten AI memakai Composer Dock terpadu (input multi-baris bersih tanpa kebocoran border `AppTheme`, pemilih mode Cepat/Thinking di zona jempol, badge circular ring kuota + bottom sheet grafik linear progress bar).
 
 ## In Progress
 
@@ -17,6 +17,30 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Composer Dock Terpadu AI, Grafik Kuota Circular+Linear, & Perbaikan Border Input
+
+- **Tata Letak Composer Dock:** Menghapus `AiModeBar` di bawah header `AiTopBar` sehingga bagian atas layar kembali simetris dan lega. Pemilih mode `Cepat / Thinking` dipindahkan ke `AiModeSegmentedSwitch` di baris aksi bawah dalam kartu kaca `AiInputBar` (zona jempol).
+- **Grafik Kuota Circular + Linear:** Menambahkan `AiQuotaRingBadge` (`CustomPainter` circular progress ring + animasi `TweenAnimationBuilder` + angka `tabular-nums`) di composer dock; saat diketuk membuka `AppGlassSheet` berisi grafik linear progress bar (`ai_quota_linear_bar`), status kuota/BYOK, dan catatan reset harian.
+- **Kejujuran Rasio Kuota:** Menambahkan parsing opsional `quotaLimit`/`dailyLimit` di `AiChatSuccess`, `onQuotaSnapshot` di `GatewayAiService` & `AiChatProvider`, serta penyimpanan `ai_chat_quota_limit` & `ai_chat_quota_peak` harian di `SettingsProvider` (`AiGatewayConfig.defaultDailyChatQuota = 20` sebagai acuan visual sementara).
+- **Perbaikan Border `TextField`:** Mengganti `InputDecoration.collapsed` di `AiInputBar` dengan `InputDecoration` eksplisit (`filled: false`, `fillColor: Colors.transparent`, `InputBorder.none` pada seluruh 6 properti border) dan dukungan 1–4 baris ketikan dengan `TextInputAction.send`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **513/513 lulus**.
+- **Chaos Note — Composer Dock & Grafik Kuota AI**:
+  1. Skenario: `TextField` di `AiInputBar` dirender di bawah `AppTheme.lightTheme` yang mengeset `filled: true` & `OutlineInputBorder(radius: 16)`.
+     Titik gagal: `lib/features/ai/widgets/ai_input_bar.dart` (`InputDecoration.collapsed`).
+     Perilaku lama: `enabledBorder`, `focusedBorder`, dan `filled` mewarisi tema global sehingga muncul border kotak abu-abu/biru di dalam pill composer.
+     Perbaikan: Override eksplisit `filled: false`, `fillColor: Colors.transparent`, dan `InputBorder.none` di seluruh state border; test diarahkan memakai `AppTheme.lightTheme`.
+     Bukti: `chaos: TextField di composer tidak mewarisi border kotak dari AppTheme.lightTheme` (lulus).
+  2. Skenario: Data kuota ekstrem (`remainingQuota = null`, `0`, `45` dengan `quotaLimit = 20`, `quotaLimit <= 0`, `referenceMax = 0`, atau `daily_limit` string) dan pergantian hari kalender.
+     Titik gagal: `lib/features/ai/widgets/ai_quota_ring_badge.dart` (`AiQuotaVisualState.resolve`), `lib/models/ai_chat.dart`, `lib/providers/settings_provider.dart`.
+     Perilaku lama: Risiko pembagian nol / progress > 1.0 atau angka kuota total palsu.
+     Perbaikan: Clamp aman `[0.0, 1.0]`, `_parsePositiveQuota` menolak `<= 0` & `NaN`/`Infinity`, serta reset limit/peak saat hari berganti.
+     Bukti: `chaos: remaining > limit, limit <= 0, dan referenceMax 0 tetap finite [0, 1]`, `quotaLimit valid diparse ke snapshot sedangkan 0/negatif/string diabaikan`, `quotaLimit valid tersimpan, nilai tak valid diabaikan, dan peak harian adaptif` (lulus).
+  3. Skenario: Layar sempit `320×640` dengan `TextScaler.linear(2.0)` pada seluruh state (termasuk saat tombol `Stop` tampil) dan saat membuka sheet grafik linear.
+     Titik gagal: `lib/features/ai/widgets/ai_input_bar.dart` & `lib/features/ai/widgets/ai_quota_ring_badge.dart`.
+     Perilaku lama: `Row` satu baris berpotensi `RenderFlex overflow` ketika lebar sempit atau skala teks 2.0x.
+     Perbaikan: `LayoutBuilder` adaptif + `Expanded(SingleChildScrollView)` untuk switcher mode + `Wrap` di baris aksi compact + `SingleChildScrollView` di sheet.
+     Bukti: `320px dan text scale 2.0 tidak overflow pada result`, `320px dan text scale 2.0 tidak overflow pada error`, `kuota circular ring & sheet linear bebas overflow pada 320px dan text scale 2.0` (lulus).
 
 ## Recently Completed (2026-12-06) — Preset BYOK OpenAI, DeepSeek, & Groq
 

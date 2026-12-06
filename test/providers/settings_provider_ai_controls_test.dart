@@ -86,5 +86,33 @@ void main() {
       expect(provider.lastKnownChatQuota, isNull);
       expect(provider.lastKnownOcrQuota, isNull);
     });
+
+    test('quotaLimit valid tersimpan, nilai tak valid diabaikan, dan peak harian adaptif', () async {
+      var current = DateTime(2026, 12, 6, 11, 0);
+      final hive = FakeHiveService();
+      final provider = SettingsProvider(
+        hiveService: hive,
+        notificationPermissionCheck: () async => true,
+        clock: () => current,
+      );
+
+      expect(provider.chatQuotaReferenceMax, isNull);
+
+      await provider.recordChatQuota(28);
+      expect(provider.lastKnownChatQuotaLimit, isNull);
+      expect(provider.chatQuotaReferenceMax, 29);
+
+      await provider.recordChatQuota(8, quotaLimit: 0);
+      expect(provider.lastKnownChatQuotaLimit, isNull);
+
+      await provider.recordChatQuota(8, quotaLimit: 20);
+      expect(provider.lastKnownChatQuotaLimit, 20);
+      expect(provider.chatQuotaReferenceMax, 20);
+
+      current = current.add(const Duration(days: 1));
+      expect(provider.lastKnownChatQuota, isNull);
+      expect(provider.lastKnownChatQuotaLimit, isNull);
+      expect(provider.chatQuotaReferenceMax, isNull);
+    });
   });
 }

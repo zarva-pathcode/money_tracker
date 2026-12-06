@@ -24,6 +24,13 @@ int? _parseNonNegativeQuota(dynamic value) {
   return null;
 }
 
+int? _parsePositiveQuota(dynamic value) {
+  if (value is num && value.isFinite && value > 0) {
+    return value.toInt();
+  }
+  return null;
+}
+
 /// Satu pesan dalam riwayat percakapan.
 class AiChatMessage {
   final String role;
@@ -206,6 +213,7 @@ class AiChatSuccess extends AiChatResponse {
   final AiInsightCard? insightCard;
   final List<AiSuggestedAction> suggestedActions;
   final int? remainingQuota;
+  final int? quotaLimit;
   final AiResponseMeta? meta;
 
   const AiChatSuccess({
@@ -213,6 +221,7 @@ class AiChatSuccess extends AiChatResponse {
     this.insightCard,
     this.suggestedActions = const <AiSuggestedAction>[],
     this.remainingQuota,
+    this.quotaLimit,
     this.meta,
   });
 
@@ -233,6 +242,12 @@ class AiChatSuccess extends AiChatResponse {
       suggestedActions: actions,
       remainingQuota: _parseNonNegativeQuota(
         json['remainingQuota'] ?? json['remaining_quota'],
+      ),
+      quotaLimit: _parsePositiveQuota(
+        json['quotaLimit'] ??
+            json['quota_limit'] ??
+            json['dailyLimit'] ??
+            json['daily_limit'],
       ),
       meta:
           json['meta'] is Map

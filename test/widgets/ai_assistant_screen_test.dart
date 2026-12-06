@@ -7,6 +7,7 @@ import 'package:money_tracker/providers/ai_chat_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_ai_service.dart';
@@ -92,8 +93,14 @@ Widget _buildApp({
   VoidCallback? onOpenStatistics,
   bool largeText = false,
   bool byokActive = false,
+  int? remainingQuota,
+  int? quotaLimit,
 }) {
-  final settings = SettingsProvider(hiveService: FakeHiveService());
+  final hive = FakeHiveService();
+  final settings = SettingsProvider(hiveService: hive);
+  if (remainingQuota != null) {
+    settings.recordChatQuota(remainingQuota, quotaLimit: quotaLimit);
+  }
   final byok = ByokProvider(
     storage: ByokStorageService(
       store: _MemoryStore(
@@ -111,7 +118,7 @@ Widget _buildApp({
       ),
     ],
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true),
+      theme: AppTheme.lightTheme,
       home: AiAssistantScreen(onOpenStatistics: onOpenStatistics),
       builder:
           largeText
@@ -188,7 +195,15 @@ void main() {
       await tester.pumpWidget(_buildApp(ai: ai, byokActive: true));
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('ai_mode_status')), findsOneWidget);
+      expect(find.text('BYOK'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ai_mode_status')));
+      await tester.pumpAndSettle();
       expect(find.text('API Key Pribadi aktif'), findsOneWidget);
+      expect(find.byKey(const Key('ai_quota_linear_bar')), findsOneWidget);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const Key('ai_mode_thinking')));
       await tester.pump();
 
@@ -385,5 +400,57 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Coba Lagi'), findsOneWidget);
     });
+
+    testWidgets(
+      'chaos: TextField di composer tidak mewarisi border kotak dari AppTheme.lightTheme',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final ai = FakeAiService();
+        await tester.pumpWidget(_buildApp(ai: ai));
+        await tester.pumpAndSettle();
+
+        final fieldFinder = find.byKey(const Key('ai_input_field'));
+        expect(fieldFinder, findsOneWidget);
+
+        TextField field = tester.widget<TextField>(fieldFinder);
+        expect(field.decoration?.filled, isFalse);
+        expect(field.decoration?.border, InputBorder.none);
+        expect(field.decoration?.enabledBorder, InputBorder.none);
+        expect(field.decoration?.focusedBorder, InputBorder.none);
+
+        await tester.tap(fieldFinder);
+        await tester.pump();
+        field = tester.widget<TextField>(fieldFinder);
+        expect(field.decoration?.filled, isFalse);
+        expect(field.decoration?.focusedBorder, InputBorder.none);
+      },
+    );
+
+    testWidgets(
+      'kuota circular ring & sheet linear bebas overflow pada 320px dan text scale 2.0',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final ai = FakeAiService();
+        await tester.pumpWidget(
+          _buildApp(
+            ai: ai,
+            largeText: true,
+            remainingQuota: 6,
+            quotaLimit: 20,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('6/20'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('ai_mode_status')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('ai_quota_linear_bar')), findsOneWidget);
+        expect(find.text('Sisa kuota hari ini: 6 dari 20'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -544,5 +544,49 @@ void main() {
         expect(captured, [0]);
       },
     );
+
+    test(
+      'quotaLimit valid diparse ke snapshot sedangkan 0/negatif/string diabaikan',
+      () async {
+        final snapshots = <(int, int?)>[];
+        var call = 0;
+        final client = _FakeClient((_) async {
+          call++;
+          if (call == 1) {
+            return _jsonResponse(
+              200,
+              '{"reply":"Halo","remainingQuota":12,"quotaLimit":20}',
+            );
+          }
+          if (call == 2) {
+            return _jsonResponse(
+              200,
+              '{"reply":"Halo","remainingQuota":11,"quotaLimit":0}',
+            );
+          }
+          return _jsonResponse(
+            200,
+            '{"reply":"Halo","remainingQuota":10,"daily_limit":"invalid"}',
+          );
+        });
+        final service = GatewayAiService(
+          baseUrl: 'https://worker.example.com/',
+          appToken: 'app-token',
+          deviceIdProvider: () async => 'device-12345678',
+          client: client,
+          onQuotaSnapshot:
+              (remaining, limit) => snapshots.add((remaining, limit)),
+        );
+
+        final r1 = await service.send(_request) as AiChatSuccess;
+        final r2 = await service.send(_request) as AiChatSuccess;
+        final r3 = await service.send(_request) as AiChatSuccess;
+
+        expect(r1.quotaLimit, 20);
+        expect(r2.quotaLimit, isNull);
+        expect(r3.quotaLimit, isNull);
+        expect(snapshots, [(12, 20), (11, null), (10, null)]);
+      },
+    );
   });
 }

@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
-/// Input melayang di bawah: kirim pertanyaan atau hentikan proses.
-class AiInputBar extends StatelessWidget {
+import 'ai_mode_segmented_switch.dart';
+import 'ai_quota_ring_badge.dart';
+
+/// Composer dock terpadu di bawah layar: input pertanyaan, pemilih mode,
+/// indikator kuota circular, dan tombol kirim/hentikan.
+class AiInputBar extends StatefulWidget {
   final TextEditingController controller;
   final bool isLoading;
+  final AiChatMode mode;
+  final ValueChanged<AiChatMode> onModeChanged;
+  final bool isByok;
+  final int? remainingQuota;
+  final int? quotaLimit;
+  final int? quotaReferenceMax;
   final ValueChanged<String> onSubmit;
   final VoidCallback onStop;
 
@@ -13,24 +24,59 @@ class AiInputBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.isLoading,
+    required this.mode,
+    required this.onModeChanged,
+    required this.isByok,
+    this.remainingQuota,
+    this.quotaLimit,
+    this.quotaReferenceMax,
     required this.onSubmit,
     required this.onStop,
   });
 
   @override
+  State<AiInputBar> createState() => _AiInputBarState();
+}
+
+class _AiInputBarState extends State<AiInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (_isFocused == _focusNode.hasFocus) return;
+    setState(() => _isFocused = _focusNode.hasFocus);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final borderColor =
+        _isFocused
+            ? AppTheme.deepInk.withValues(alpha: 0.24)
+            : Colors.white.withValues(alpha: 0.94);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.fromLTRB(18, 7, 7, 7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.78),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.9),
-            width: 1.2,
-          ),
+          color: Colors.white.withValues(alpha: 0.82),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: borderColor, width: 1.2),
           boxShadow: [
             BoxShadow(
               color: AppTheme.deepInk.withValues(alpha: 0.08),
@@ -39,59 +85,140 @@ class AiInputBar extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child:
-                  isLoading
-                      ? const Text(
-                        'Menyusun analisis...',
-                        key: Key('ai_streaming_placeholder'),
-                        style: TextStyle(
-                          color: AppTheme.mutedText,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      )
-                      : TextField(
-                        key: const Key('ai_input_field'),
-                        controller: controller,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: onSubmit,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: AppTheme.deepInk,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        cursorColor: AppTheme.electricCobalt,
-                        decoration: const InputDecoration.collapsed(
-                          hintText: 'Tanya pengeluaran atau cashflow...',
-                          hintStyle: TextStyle(
-                            color: AppTheme.slateText,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ),
-            ),
-            const SizedBox(width: 8),
-            if (isLoading)
-              _StopPill(onTap: onStop)
+            if (widget.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'Menyusun analisis...',
+                  key: Key('ai_streaming_placeholder'),
+                  style: TextStyle(
+                    color: AppTheme.mutedText,
+                    fontSize: 14,
+                    height: 20 / 14,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              )
             else
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: controller,
-                builder: (context, value, _) {
-                  final enabled = value.text.trim().isNotEmpty;
-                  return _SendButton(
-                    enabled: enabled,
-                    onTap: enabled ? () => onSubmit(controller.text) : null,
-                  );
-                },
+              TextField(
+                key: const Key('ai_input_field'),
+                controller: widget.controller,
+                focusNode: _focusNode,
+                textInputAction: TextInputAction.send,
+                onSubmitted: widget.onSubmit,
+                minLines: 1,
+                maxLines: 4,
+                style: const TextStyle(
+                  color: AppTheme.deepInk,
+                  fontSize: 14,
+                  height: 20 / 14,
+                  fontWeight: FontWeight.w400,
+                ),
+                cursorColor: AppTheme.electricCobalt,
+                // Override eksplisit agar border & fill dari AppTheme tidak bocor.
+                decoration: const InputDecoration(
+                  hintText: 'Tanya pengeluaran atau cashflow...',
+                  hintStyle: TextStyle(
+                    color: AppTheme.slateText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  filled: false,
+                  fillColor: Colors.transparent,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 4),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                ),
               ),
+            const SizedBox(height: 10),
+            _buildActionRow(context),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildActionRow(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final modeSwitch = AiModeSegmentedSwitch(
+      mode: widget.mode,
+      onModeChanged: widget.onModeChanged,
+    );
+    final quotaBadge = AiQuotaRingBadge(
+      key: const Key('ai_mode_status'),
+      isByok: widget.isByok,
+      remainingQuota: widget.remainingQuota,
+      quotaLimit: widget.quotaLimit,
+      quotaReferenceMax: widget.quotaReferenceMax,
+    );
+    final actionButton =
+        widget.isLoading
+            ? _StopPill(onTap: widget.onStop)
+            : ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (context, value, _) {
+                final enabled = value.text.trim().isNotEmpty;
+                return _SendButton(
+                  enabled: enabled,
+                  onTap: enabled ? () => widget.onSubmit(widget.controller.text) : null,
+                );
+              },
+            );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 285 || textScale > 1.35;
+        if (!compact) {
+          return Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: modeSwitch,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              quotaBadge,
+              const SizedBox(width: 8),
+              actionButton,
+            ],
+          );
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: modeSwitch,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [quotaBadge, actionButton],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -116,8 +243,8 @@ class _SendButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            width: 40,
-            height: 40,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color:
                   enabled
@@ -158,7 +285,7 @@ class _StopPill extends StatelessWidget {
           customBorder: const StadiumBorder(),
           child: Container(
             height: 36,
-            padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+            padding: const EdgeInsets.fromLTRB(14, 8, 16, 8),
             decoration: BoxDecoration(
               color: AppTheme.deepInk,
               borderRadius: BorderRadius.circular(999),

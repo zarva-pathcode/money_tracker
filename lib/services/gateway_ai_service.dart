@@ -23,6 +23,7 @@ class GatewayAiService implements AiService {
   final Duration _thinkingTimeout;
   final ByokConfig Function()? _getByokConfig;
   final void Function(int remainingQuota)? _onQuotaUpdated;
+  final void Function(int remainingQuota, int? quotaLimit)? _onQuotaSnapshot;
 
   Completer<void>? _abort;
 
@@ -35,6 +36,7 @@ class GatewayAiService implements AiService {
     Duration thinkingTimeout = const Duration(seconds: 50),
     ByokConfig Function()? getByokConfig,
     void Function(int remainingQuota)? onQuotaUpdated,
+    void Function(int remainingQuota, int? quotaLimit)? onQuotaSnapshot,
   }) : _baseUrl = baseUrl.trim(),
        _appToken = appToken.trim(),
        _deviceIdProvider = deviceIdProvider,
@@ -42,7 +44,8 @@ class GatewayAiService implements AiService {
        _timeout = timeout,
        _thinkingTimeout = thinkingTimeout,
        _getByokConfig = getByokConfig,
-       _onQuotaUpdated = onQuotaUpdated;
+       _onQuotaUpdated = onQuotaUpdated,
+       _onQuotaSnapshot = onQuotaSnapshot;
 
   bool get _isConfigured => _baseUrl.isNotEmpty && _appToken.isNotEmpty;
 
@@ -435,6 +438,7 @@ class GatewayAiService implements AiService {
       );
       if (success.remainingQuota != null) {
         _onQuotaUpdated?.call(success.remainingQuota!);
+        _onQuotaSnapshot?.call(success.remainingQuota!, success.quotaLimit);
       }
       return success;
     } catch (error, stackTrace) {
@@ -482,6 +486,7 @@ class GatewayAiService implements AiService {
     final error = _normalizeByokError(AiChatError.fromJson(normalized));
     if (error.code == 'RATE_LIMITED') {
       _onQuotaUpdated?.call(0);
+      _onQuotaSnapshot?.call(0, null);
     }
     AppLogger.warn(
       'AI',

@@ -248,9 +248,12 @@ class _MyAppState extends State<MyApp> {
           create: (ctx) {
             return AiChatProvider(
               aiService: gatewayAi,
-              onQuotaUpdated:
-                  (quota) => unawaited(
-                    ctx.read<SettingsProvider>().recordChatQuota(quota),
+              onQuotaSnapshot:
+                  (quota, limit) => unawaited(
+                    ctx.read<SettingsProvider>().recordChatQuota(
+                      quota,
+                      quotaLimit: limit,
+                    ),
                   ),
               financialContextBuilder: () {
                 final analysis = ctx.read<AnalysisProvider>();
