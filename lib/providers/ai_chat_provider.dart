@@ -56,6 +56,9 @@ class AiChatProvider extends ChangeNotifier {
   bool _isHistoryLoaded = false;
   int _requestId = 0;
   int _sessionCounter = 0;
+  Duration? _lastThinkingDuration;
+  bool _isFreshReply = false;
+  int _replySequence = 0;
   bool _disposed = false;
   Future<void> _saveChain = Future<void>.value();
 
@@ -70,6 +73,9 @@ class AiChatProvider extends ChangeNotifier {
   List<AiChatSession> get sessions =>
       List<AiChatSession>.unmodifiable(_sessions);
   bool get isHistoryLoaded => _isHistoryLoaded;
+  Duration? get lastThinkingDuration => _lastThinkingDuration;
+  bool get isFreshReply => _isFreshReply;
+  int get replySequence => _replySequence;
 
   /// Memuat daftar sesi percakapan dari Hive secara offline-first.
   Future<void> loadSessions() async {
@@ -122,6 +128,8 @@ class AiChatProvider extends ChangeNotifier {
     _upsertMemorySession(pendingSession);
 
     _lastPrompt = trimmed;
+    _lastThinkingDuration = null;
+    _isFreshReply = false;
     _status = AiChatStatus.loading;
     _success = null;
     _error = null;
@@ -152,6 +160,10 @@ class AiChatProvider extends ChangeNotifier {
           _status = AiChatStatus.success;
           _history = _appendExchange(trimmed, success);
           final replyTime = _now();
+          _lastThinkingDuration =
+              replyTime.isAfter(now) ? replyTime.difference(now) : Duration.zero;
+          _isFreshReply = true;
+          _replySequence++;
           final currentSession = _findSession(sessionId) ?? pendingSession;
           final completedSession = currentSession.copyWith(
             updatedAt: replyTime,
@@ -226,6 +238,8 @@ class AiChatProvider extends ChangeNotifier {
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
+    _lastThinkingDuration = null;
+    _isFreshReply = false;
     AppLogger.debug('AI', 'state=idle (cancel)');
     _notify();
   }
@@ -240,6 +254,8 @@ class AiChatProvider extends ChangeNotifier {
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
+    _lastThinkingDuration = null;
+    _isFreshReply = false;
     AppLogger.debug('AI', 'state=idle (new session)');
     _notify();
   }
@@ -255,6 +271,8 @@ class AiChatProvider extends ChangeNotifier {
     _requestId++;
     _aiService.cancel();
     _activeSessionId = session.id;
+    _lastThinkingDuration = null;
+    _isFreshReply = false;
 
     final msgs = session.messages;
     if (msgs.isEmpty) {

@@ -264,6 +264,7 @@ void main() {
 
       await tester.tap(find.text('Buat Ulang'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(ai.requests, hasLength(2));
       expect(ai.requests.last.message, ai.requests.first.message);
@@ -606,6 +607,82 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('ai_history_sheet_title')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'AiLoadingView interaktif menampilkan stopwatch, toggle accordion, tanpa teks dummy lama, dan pill durasi di hasil',
+      (tester) async {
+        _setViewport(tester, const Size(390, 844));
+        final ai = FakeAiService();
+        await tester.pumpWidget(_buildApp(ai: ai));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('ai_mode_thinking')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('ai_prompt_0')));
+        await tester.pump();
+
+        expect(find.text('Sedang berpikir mendalam'), findsOneWidget);
+        expect(find.text('0 dtk'), findsOneWidget);
+        expect(find.byKey(const Key('ai_thinking_steps')), findsOneWidget);
+        expect(
+          find.textContaining('Pengeluaran minggu ke-3 tercatat lebih tinggi'),
+          findsNothing,
+        );
+
+        await tester.pump(const Duration(seconds: 2));
+        expect(find.text('2 dtk'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('ai_thinking_header')));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        ai.completeLast(_thinkingSuccess);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('ai_thinking_summary_pill')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Berpikir selama'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('ai_thinking_summary_pill')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Mengevaluasi tren & peluang hemat terbaik'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'chaos: AiLoadingView & AiResultView bebas overflow di 320px + TextScaler 2.0 dan bersih tanpa pending timer saat Stop',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final ai = FakeAiService();
+        await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+        await tester.pumpAndSettle();
+
+        final prompt = find.byKey(const Key('ai_prompt_0'));
+        await tester.ensureVisible(prompt);
+        await tester.pumpAndSettle();
+        await tester.tap(prompt);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.byKey(const Key('ai_loading_view')), findsOneWidget);
+        await tester.drag(
+          find.byKey(const Key('ai_loading_view')),
+          const Offset(0, -200),
+        );
+        await tester.pump();
+        expect(find.byKey(const Key('ai_thinking_header')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const Key('ai_stop_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Ada yang ingin dicek hari ini?'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

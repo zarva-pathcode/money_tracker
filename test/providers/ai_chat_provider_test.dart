@@ -398,5 +398,39 @@ void main() {
         expect(provider.success?.reply, _success.reply);
       },
     );
+
+    test(
+      'lastThinkingDuration dan isFreshReply terukur saat ask() dan direset saat startNewSession/openSession',
+      () async {
+        final store = _InMemorySessionStore();
+        final history = AiChatHistoryService(store: store);
+        final fake = FakeAiService();
+        var clock = DateTime(2026, 12, 6, 10, 0, 0);
+        final provider = AiChatProvider(
+          aiService: fake,
+          historyService: history,
+          now: () => clock,
+        );
+        addTearDown(provider.dispose);
+
+        final future = provider.ask('Hitung durasi berpikir');
+        clock = clock.add(const Duration(seconds: 3));
+        fake.completeLast(_success);
+        await future;
+
+        expect(provider.lastThinkingDuration, const Duration(seconds: 3));
+        expect(provider.isFreshReply, isTrue);
+        expect(provider.replySequence, 1);
+
+        final savedId = provider.activeSessionId!;
+        provider.startNewSession();
+        expect(provider.lastThinkingDuration, isNull);
+        expect(provider.isFreshReply, isFalse);
+
+        provider.openSession(savedId);
+        expect(provider.lastThinkingDuration, isNull);
+        expect(provider.isFreshReply, isFalse);
+      },
+    );
   });
 }

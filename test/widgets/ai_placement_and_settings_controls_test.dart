@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/features/home/widgets/home_hero_card.dart';
 import 'package:money_tracker/features/report/widgets/report_ai_entry_card.dart';
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
+import 'package:money_tracker/features/settings/widgets/ai_quota_status_sheet.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
@@ -177,8 +178,79 @@ void main() {
         await tester.tap(find.byKey(const Key('settings_ai_quota_tile')));
         await tester.pumpAndSettle();
         expect(find.text('Status & Kuota AI'), findsWidgets);
+        expect(find.byKey(const Key('settings_quota_chat_card')), findsOneWidget);
+        expect(find.byKey(const Key('settings_quota_ocr_card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('settings_quota_manage_byok_button')),
+          findsOneWidget,
+        );
         expect(find.text('7 tersisa'), findsOneWidget);
         expect(find.text('3 tersisa'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AiQuotaStatusSheet kuota habis & BYOK aktif bebas overflow di 320px dan TextScaler 2.0',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        await settings.recordChatQuota(0);
+        await settings.recordOcrQuota(0);
+
+        var byokOpened = 0;
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            hive: hive,
+            settings: settings,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+                child: Builder(
+                  builder:
+                      (context) => Scaffold(
+                        body: Center(
+                          child: ElevatedButton(
+                            onPressed:
+                                () => showAiQuotaStatusSheet(
+                                  context,
+                                  isGatewayConfigured: true,
+                                  onOpenByok: () => byokOpened++,
+                                ),
+                            child: const Text('Buka'),
+                          ),
+                        ),
+                      ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Buka'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Habis (reset besok)'), findsNWidgets(2));
+        expect(find.text('Gateway Terhubung'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('settings_quota_manage_byok_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('settings_quota_manage_byok_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(byokOpened, 1);
       },
     );
   });

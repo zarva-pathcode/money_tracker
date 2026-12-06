@@ -18,6 +18,7 @@ import 'package:money_tracker/services/pdf_export_service.dart';
 import 'package:money_tracker/services/export_service.dart';
 import 'package:money_tracker/services/import_service.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import '../widgets/ai_quota_status_sheet.dart';
 import '../widgets/byok_settings_sheet.dart';
 import '../widgets/export_import_sheet.dart';
 import '../widgets/notification_permission_banner.dart';
@@ -232,11 +233,15 @@ class SettingsScreen extends StatelessWidget {
                   settingsProvider,
                   byokProvider,
                 ),
+                trailingColor: _quotaSummaryTrailingColor(
+                  settingsProvider,
+                  byokProvider,
+                ),
                 onTap:
-                    () => _showQuotaDetailsDialog(
+                    () => showAiQuotaStatusSheet(
                       context,
-                      settingsProvider,
-                      byokProvider,
+                      isGatewayConfigured: _isGatewayConfigured,
+                      onOpenByok: () => _openByok(context),
                     ),
               ),
               const SettingsDivider(),
@@ -455,6 +460,21 @@ class SettingsScreen extends StatelessWidget {
     return 'Aktif';
   }
 
+  Color _quotaSummaryTrailingColor(
+    SettingsProvider settings,
+    ByokProvider byok,
+  ) {
+    if (byok.isActive) return AppTheme.emeraldPositive;
+    if (!_isGatewayConfigured) return AppTheme.slateText;
+    final chat = settings.lastKnownChatQuota;
+    final ocr = settings.lastKnownOcrQuota;
+    if (chat == 0 || ocr == 0) return AppTheme.redDanger;
+    if ((chat != null && chat <= 2) || (ocr != null && ocr <= 2)) {
+      return AppTheme.amberWarning;
+    }
+    return AppTheme.electricCobalt;
+  }
+
   String _quotaSummarySubtitle(SettingsProvider settings, ByokProvider byok) {
     if (byok.isActive) {
       return 'API Key Pribadi aktif, batas kuota harian dilewati';
@@ -468,85 +488,6 @@ class SettingsScreen extends StatelessWidget {
     if (chat != null) return 'Kuota scan tampil setelah dipakai';
     if (ocr != null) return 'Kuota chat tampil setelah dipakai';
     return 'Kuota harian tampil setelah dipakai';
-  }
-
-  String _formatQuotaLabel(int? quota) {
-    if (quota == null) return 'Belum dipakai hari ini';
-    if (quota == 0) return 'Habis (reset besok)';
-    return '$quota tersisa';
-  }
-
-  void _showQuotaDetailsDialog(
-    BuildContext context,
-    SettingsProvider settings,
-    ByokProvider byok,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            title: const Text(
-              'Status & Kuota AI',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppTheme.deepInk,
-              ),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _QuotaInfoRow(
-                  label: 'Gateway AI',
-                  value:
-                      _isGatewayConfigured
-                          ? 'Terhubung'
-                          : 'Belum dikonfigurasi',
-                ),
-                const SizedBox(height: 10),
-                _QuotaInfoRow(
-                  label: 'Kunci API Pribadi',
-                  value: byok.isActive ? byok.statusLabel : 'Default Aplikasi',
-                ),
-                const SizedBox(height: 10),
-                _QuotaInfoRow(
-                  label: 'Asisten Chat',
-                  value:
-                      byok.isActive
-                          ? 'Dilewati (BYOK)'
-                          : _formatQuotaLabel(settings.lastKnownChatQuota),
-                ),
-                const SizedBox(height: 10),
-                _QuotaInfoRow(
-                  label: 'Scan Struk AI',
-                  value: _formatQuotaLabel(settings.lastKnownOcrQuota),
-                ),
-                const SizedBox(height: 10),
-                _QuotaInfoRow(
-                  label: 'Mode Scan Struk',
-                  value:
-                      settings.ocrOfflineOnly
-                          ? 'Offline Saja'
-                          : 'AI + Fallback Lokal',
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Kuota chat dan scan dihitung terpisah per hari dari respons server terakhir.',
-                  style: TextStyle(fontSize: 12, color: AppTheme.slateText),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Tutup'),
-              ),
-            ],
-          ),
-    );
   }
 
   void _exportToJson(
@@ -849,43 +790,6 @@ class SettingsScreen extends StatelessWidget {
           }
         }
       },
-    );
-  }
-}
-
-class _QuotaInfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _QuotaInfoRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppTheme.slateText,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppTheme.deepInk,
-              fontWeight: FontWeight.w700,
-              fontFeatures: AppTheme.tabularFigures,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

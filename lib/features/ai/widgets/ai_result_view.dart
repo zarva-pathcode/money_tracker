@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 import 'ai_insight_card.dart';
+import 'ai_loading_view.dart';
 import 'ai_thread_parts.dart';
 
 /// State hasil: pertanyaan pengguna, jawaban asisten, insight, dan aksi.
@@ -12,6 +14,9 @@ class AiResultView extends StatelessWidget {
   final AiChatSuccess result;
   final AiChatMode mode;
   final List<AiChatMessage> previousMessages;
+  final Duration? thinkingDuration;
+  final bool animateReply;
+  final int replySequence;
   final Future<void> Function(String text) onCopy;
   final VoidCallback onRegenerate;
   final VoidCallback onOpenStatistics;
@@ -22,6 +27,9 @@ class AiResultView extends StatelessWidget {
     required this.result,
     required this.mode,
     this.previousMessages = const <AiChatMessage>[],
+    this.thinkingDuration,
+    this.animateReply = false,
+    this.replySequence = 0,
     required this.onCopy,
     required this.onRegenerate,
     required this.onOpenStatistics,
@@ -88,15 +96,18 @@ class AiResultView extends StatelessWidget {
                     fontWeight: FontWeight.w400,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  result.reply,
-                  style: const TextStyle(
-                    color: AppTheme.deepInk,
-                    fontSize: 14,
-                    height: 21 / 14,
-                    fontWeight: FontWeight.w400,
+                if (thinkingDuration != null) ...[
+                  const SizedBox(height: 10),
+                  _ThinkingDurationPill(
+                    duration: thinkingDuration!,
+                    mode: result.meta?.modeUsed ?? mode,
                   ),
+                ],
+                const SizedBox(height: 12),
+                _AnimatedReplyText(
+                  key: ValueKey('reply_${replySequence}_${result.reply.hashCode}'),
+                  text: result.reply,
+                  animate: animateReply,
                 ),
                 if (result.insightCard != null) ...[
                   const SizedBox(height: 14),
@@ -191,6 +202,205 @@ class _PreviousReplyCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ThinkingDurationPill extends StatefulWidget {
+  const _ThinkingDurationPill({required this.duration, required this.mode});
+
+  final Duration duration;
+  final AiChatMode mode;
+
+  @override
+  State<_ThinkingDurationPill> createState() => _ThinkingDurationPillState();
+}
+
+class _ThinkingDurationPillState extends State<_ThinkingDurationPill> {
+  bool _expanded = false;
+
+  String _durationLabel() {
+    final seconds = widget.duration.inSeconds;
+    if (seconds < 1) return 'Berpikir selama < 1 dtk';
+    return 'Berpikir selama $seconds dtk';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = aiThinkingStepsFor(widget.mode);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          key: const Key('ai_thinking_summary_pill'),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _expanded = !_expanded);
+          },
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppTheme.deepInk.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedClock01,
+                  color: AppTheme.slateText,
+                  size: 13,
+                  strokeWidth: 1.8,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    _durationLabel(),
+                    style: const TextStyle(
+                      color: AppTheme.slateText,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                AnimatedRotation(
+                  turns: _expanded ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: AppTheme.slateText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedCrossFade(
+          firstChild: const SizedBox.shrink(),
+          secondChild: Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.deepInk.withValues(alpha: 0.035),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 5),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedTick02,
+                          color: AppTheme.emeraldPositive,
+                          size: 13,
+                          strokeWidth: 2.0,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          steps[i],
+                          style: const TextStyle(
+                            color: AppTheme.slateText,
+                            fontSize: 12,
+                            height: 17 / 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          crossFadeState:
+              _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+          duration: const Duration(milliseconds: 180),
+        ),
+      ],
+    );
+  }
+}
+
+class _AnimatedReplyText extends StatefulWidget {
+  const _AnimatedReplyText({
+    super.key,
+    required this.text,
+    required this.animate,
+  });
+
+  final String text;
+  final bool animate;
+
+  @override
+  State<_AnimatedReplyText> createState() => _AnimatedReplyTextState();
+}
+
+class _AnimatedReplyTextState extends State<_AnimatedReplyText>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate && widget.text.isNotEmpty) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 450),
+      )..forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) {
+      return Text(
+        widget.text,
+        style: const TextStyle(
+          color: AppTheme.deepInk,
+          fontSize: 14,
+          height: 21 / 14,
+          fontWeight: FontWeight.w400,
+        ),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final t = Curves.easeOut.transform(controller.value);
+        final runes = widget.text.runes.toList(growable: false);
+        final visibleCount = (runes.length * t).ceil().clamp(0, runes.length);
+        final visibleText =
+            visibleCount >= runes.length
+                ? widget.text
+                : String.fromCharCodes(runes.take(visibleCount));
+        return Text(
+          visibleText,
+          style: const TextStyle(
+            color: AppTheme.deepInk,
+            fontSize: 14,
+            height: 21 / 14,
+            fontWeight: FontWeight.w400,
+          ),
+        );
+      },
     );
   }
 }

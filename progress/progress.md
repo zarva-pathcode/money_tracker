@@ -7,7 +7,7 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Auto-Detect Provider BYOK & Riwayat Chatroom Asisten AI (Hive Offline-First). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **529/529 lulus (0 failed)**. Riwayat: BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **Build Status:** ✅ Pengalaman "AI Sedang Berpikir" Interaktif (Tactile Sheen + Fast Reveal). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **533/533 lulus (0 failed)**. Riwayat: AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
 - **App Status:** Functional — Form BYOK mendeteksi provider secara lokal dari prefix key dengan opsi override manual `Ubah`; Asisten Keuangan menyimpan riwayat percakapan offline di Hive (`ai_chat_sessions`, maks 30 sesi) dengan sheet Riwayat & tombol Chat Baru di AppBar.
 
 ## In Progress
@@ -17,6 +17,40 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Pengalaman "AI Sedang Berpikir" Interaktif (Tactile Sheen + Fast Reveal)
+
+- **Kartu *Thinking* Interaktif (`AiLoadingView`):** Mengganti loading statis dan teks dummy lama dengan `StatefulWidget` ringan (`RepaintBoundary`, 1 `AnimationController` tanpa animasi `BackdropFilter`, 1 `Timer.periodic` 1 detik): garis kilau tipis `2px` di tepi atas kartu, titik berdenyut, stopwatch `tabular-nums`, accordion tahap analisis progresif sesuai mode (`Cepat` 3 tahap, `Thinking` 4 tahap), pratinjau skeleton shimmer halus, serta kontinuitas `previousMessages`.
+- **Jejak Durasi & *Fast Reveal* (`AiResultView` & `AiChatProvider`):** Menambahkan pelacakan `lastThinkingDuration`, `isFreshReply`, dan `replySequence` di `AiChatProvider`. `AiResultView` menampilkan pill accordion `Berpikir selama X dtk` yang bisa diketuk, serta efek *fast reveal* 450ms + `HapticFeedback.lightImpact()` hanya untuk respons baru (sesi dari Riwayat tetap tampil instan).
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **533/533 lulus**.
+- **Chaos Note — AI Thinking UX**:
+  1. Skenario: Pengguna menekan tombol `Stop` atau keluar layar (`dispose`) saat stopwatch `Timer.periodic` dan `AnimationController` sedang berjalan.
+     Titik gagal: `lib/features/ai/widgets/ai_loading_view.dart` (`dispose`).
+     Perilaku lama: Tidak ada timer/controller.
+     Perbaikan: Membatalkan `_timer?.cancel()` dan `_controller.dispose()` di `dispose()` serta mengecek `if (!mounted) return;` di callback timer.
+     Bukti: `chaos: AiLoadingView & AiResultView bebas overflow di 320px + TextScaler 2.0 dan bersih tanpa pending timer saat Stop` (lulus).
+  2. Skenario: Layar sempit `320×640` dengan `TextScaler.linear(2.0)` saat `AiLoadingView` menampilkan accordion tahap berpikir dan stopwatch.
+     Titik gagal: `lib/features/ai/widgets/ai_loading_view.dart` & `lib/features/ai/widgets/ai_result_view.dart`.
+     Perilaku lama: Risiko overflow horizontal pada header/pill durasi.
+     Perbaikan: Menggunakan `Expanded`/`Flexible` pada teks header & pill durasi.
+     Bukti: `chaos: AiLoadingView & AiResultView bebas overflow di 320px + TextScaler 2.0 dan bersih tanpa pending timer saat Stop` (lulus).
+
+## Recently Completed (2026-12-06) — Pembaruan UI Status & Kuota AI di Pengaturan
+
+- **Sheet Kaca Status & Kuota AI:** Mengganti `AlertDialog` lama di `SettingsScreen` dengan `AiQuotaStatusSheet` (`lib/features/settings/widgets/ai_quota_status_sheet.dart`) berbasis `AppGlassSheet`, menampilkan badge status (`BYOK Aktif` / `Gateway Terhubung` / `Mode Lokal`), 2 kartu metrik terpisah (`Asisten Chat` & `Scan Struk AI`) lengkap dengan grafik linear progress bar beranimasi (`AiQuotaVisualState.resolve`), kartu ringkasan teknis, serta tombol CTA `#141824` untuk mengelola BYOK.
+- **Indikator Warna Trailing:** `SettingsScreen` kini memberi warna semantik pada trailing teks kuota (emerald BYOK, merah habis, amber menipis `<= 2`, biru normal, slate lokal).
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **530/530 lulus**.
+- **Chaos Note — UI Status & Kuota AI**:
+  1. Skenario: Kuota chat dan scan bernilai `0` (habis) atau `null` (belum dipakai), serta layar sempit `320×640` dengan `TextScaler.linear(2.0)`.
+     Titik gagal: `lib/features/settings/widgets/ai_quota_status_sheet.dart`.
+     Perilaku lama: `AlertDialog` statis tanpa visualisasi kuota.
+     Perbaikan: `SingleChildScrollView` di bawah `AppGlassSheet`, `Flexible`/`Expanded` pada baris label-nilai, serta `AiQuotaVisualState.resolve` yang aman dari pembagian nol.
+     Bukti: `AiQuotaStatusSheet kuota habis & BYOK aktif bebas overflow di 320px dan TextScaler 2.0` (lulus).
+  2. Skenario: Pengguna mengetuk tombol kelola BYOK langsung dari dalam sheet Status & Kuota AI.
+     Titik gagal: `lib/features/settings/widgets/ai_quota_status_sheet.dart` (`onOpenByok`).
+     Perilaku lama: Tidak ada jalur langsung dari detail kuota ke pengaturan BYOK.
+     Perbaikan: Menutup sheet kuota sebelum memanggil callback `onOpenByok()` agar tidak terjadi sheet bertumpuk.
+     Bukti: `AiQuotaStatusSheet kuota habis & BYOK aktif bebas overflow di 320px dan TextScaler 2.0` (`byokOpened == 1`, lulus).
 
 ## Recently Completed (2026-12-06) — Auto-Detect Provider BYOK & Riwayat Chatroom Asisten AI (Hive Offline-First)
 

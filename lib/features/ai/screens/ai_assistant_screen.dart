@@ -31,6 +31,7 @@ class AiAssistantScreen extends StatefulWidget {
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final TextEditingController _controller = TextEditingController();
+  int _lastHandledReplySequence = 0;
 
   @override
   void dispose() {
@@ -103,6 +104,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       payDay,
     ).replaceFirst(' - ', ' – ');
 
+    if (provider.isFreshReply &&
+        provider.replySequence != _lastHandledReplySequence) {
+      _lastHandledReplySequence = provider.replySequence;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) HapticFeedback.lightImpact();
+      });
+    }
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
@@ -151,7 +160,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   Widget _bodyFor(AiChatProvider provider) {
     switch (provider.status) {
       case AiChatStatus.loading:
-        return AiLoadingView(prompt: provider.lastPrompt ?? '');
+        return AiLoadingView(
+          prompt: provider.lastPrompt ?? '',
+          mode: provider.mode,
+          previousMessages: provider.history,
+        );
       case AiChatStatus.success:
         final result = provider.success;
         if (result != null) {
@@ -164,6 +177,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             result: result,
             mode: provider.mode,
             previousMessages: List.unmodifiable(prev),
+            thinkingDuration: provider.lastThinkingDuration,
+            animateReply: provider.isFreshReply,
+            replySequence: provider.replySequence,
             onCopy: _copy,
             onRegenerate: provider.retry,
             onOpenStatistics: _openStatistics,
