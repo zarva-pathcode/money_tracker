@@ -12,6 +12,7 @@ class HiveService {
   static const String correctionsBoxName = 'word_corrections';
   static const String subscriptionsBoxName = 'subscriptions';
   static const String aiChatSessionsBoxName = 'ai_chat_sessions';
+  static const String financialPlanBoxName = 'financial_plan_storage';
 
   Future<void> init() async {
     final appDocumentDirectory =
@@ -34,6 +35,7 @@ class HiveService {
     await Hive.openBox(correctionsBoxName);
     await Hive.openBox(subscriptionsBoxName);
     await Hive.openBox(aiChatSessionsBoxName);
+    await Hive.openBox(financialPlanBoxName);
   }
 
   Box<Expense> getExpenseBox() {

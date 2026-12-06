@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
+import 'models/budget_item.dart';
 import 'providers/ai_chat_provider.dart';
 import 'providers/analysis_provider.dart';
 import 'providers/byok_provider.dart';
 import 'providers/expense_provider.dart';
+import 'providers/financial_plan_provider.dart';
 import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
 import 'features/shell/screens/main_screen.dart';
@@ -20,8 +22,10 @@ import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
 import 'services/byok_storage_service.dart';
 import 'services/device_identity_service.dart';
+import 'services/financial_plan_storage_service.dart';
 import 'services/gateway_ai_service.dart';
 import 'services/gateway_ocr_service.dart';
+import 'services/gateway_planner_service.dart';
 import 'services/hive_service.dart';
 import 'services/hybrid_ocr_service.dart';
 import 'services/local_ocr_service.dart';
@@ -246,6 +250,60 @@ class _MyAppState extends State<MyApp> {
               ),
         ),
         ChangeNotifierProvider(
+          create:
+              (ctx) => FinancialPlanProvider(
+                storage: FinancialPlanStorageService(),
+                aiService: GatewayPlannerService(
+                  baseUrl: AiGatewayConfig.baseUrl,
+                  appToken: AiGatewayConfig.appToken,
+                  deviceIdProvider: identity.getOrCreate,
+                  getByokConfig: () => byokProvider.config,
+                  onQuotaSnapshot:
+                      (quota, limit) => unawaited(
+                        ctx.read<SettingsProvider>().recordChatQuota(
+                          quota,
+                          quotaLimit: limit,
+                        ),
+                      ),
+                ),
+                onApplyCategoryBudgets: (categoryBudgets) async {
+                  final bp = ctx.read<BudgetProvider>();
+                  for (final entry in categoryBudgets.entries) {
+                    if (entry.value <= 0) continue;
+                    final existing = bp.budgets
+                        .where(
+                          (b) =>
+                              BudgetProvider.normalizeCategory(b.category) ==
+                              BudgetProvider.normalizeCategory(entry.key),
+                        )
+                        .firstOrNull;
+                    if (existing != null) {
+                      await bp.updateBudget(
+                        BudgetItem(
+                          id: existing.id,
+                          category: existing.category,
+                          limitAmount: entry.value.toDouble(),
+                          threshold: existing.threshold,
+                          granularity: 'monthly',
+                        ),
+                      );
+                    } else {
+                      await bp.addBudget(
+                        BudgetItem(
+                          id:
+                              'plan_${entry.key}_${DateTime.now().microsecondsSinceEpoch}',
+                          category: entry.key,
+                          limitAmount: entry.value.toDouble(),
+                          threshold: 80.0,
+                          granularity: 'monthly',
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+        ),
+        ChangeNotifierProvider(
           create: (ctx) {
             return AiChatProvider(
               aiService: gatewayAi,
@@ -270,6 +328,11 @@ class _MyAppState extends State<MyApp> {
                   categoryTotals: analysis.getCategoryTotals(
                     transactions: analysis.activePeriodTransactions(payDay),
                   ),
+                  activePlanSummary:
+                      ctx
+                          .read<FinancialPlanProvider>()
+                          .activePlan
+                          ?.toAiContextSummary(),
                 );
               },
             );

@@ -14,8 +14,12 @@ import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
+import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/features/planner/screens/financial_plan_result_screen.dart';
+import 'package:money_tracker/features/planner/screens/financial_planner_wizard_screen.dart';
+import 'package:money_tracker/features/planner/widgets/planner_entry_card.dart';
 import 'package:money_tracker/utils/period_helper.dart';
 import '../widgets/category_breakdown_list.dart';
 import '../widgets/category_detail_bottom_sheet.dart';
@@ -173,6 +177,17 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
         ),
       ),
     );
+  }
+
+  FinancialPlanProvider? _safeReadPlanner(
+    BuildContext context, {
+    bool listen = true,
+  }) {
+    try {
+      return Provider.of<FinancialPlanProvider>(context, listen: listen);
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   void _showYearPickerSheet(BuildContext context) {
@@ -389,6 +404,36 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               ),
           const SizedBox(height: 16),
           WealthSummaryCard(allTimeBalance: allTimeBal, totalGoals: totalGoals),
+          if (_safeReadPlanner(context) case final planner?) ...[
+            const SizedBox(height: 16),
+            PlannerEntryCard(
+              activePlan: planner.activePlan,
+              onTap: () {
+                final active = planner.activePlan;
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder:
+                        (_) =>
+                            active != null
+                                ? FinancialPlanResultScreen(
+                                  profile: active,
+                                  onRecalculate: () {
+                                    Navigator.of(context).pop();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder:
+                                            (_) =>
+                                                const FinancialPlannerWizardScreen(),
+                                      ),
+                                    );
+                                  },
+                                )
+                                : const FinancialPlannerWizardScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
           if (widget.onAiTap != null) ...[
             const SizedBox(height: 16),
             ReportAiEntryCard(onTap: widget.onAiTap!),

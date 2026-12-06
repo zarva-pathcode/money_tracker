@@ -1,0 +1,883 @@
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:intl/intl.dart';
+import 'package:money_tracker/features/settings/widgets/byok_settings_sheet.dart';
+import 'package:money_tracker/models/financial_plan.dart';
+import 'package:money_tracker/providers/byok_provider.dart';
+import 'package:money_tracker/providers/financial_plan_provider.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/services/financial_planner_engine.dart';
+import 'package:money_tracker/services/gateway_planner_service.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+import 'package:provider/provider.dart';
+
+import '../widgets/planner_follow_up_view.dart';
+import '../widgets/planner_quota_warning_sheet.dart';
+import '../widgets/planner_ui_parts.dart';
+import 'financial_plan_result_screen.dart';
+
+/// Wizard 3 tahap Hybrid Smart Financial Planner dengan UX interaktif.
+class FinancialPlannerWizardScreen extends StatefulWidget {
+  const FinancialPlannerWizardScreen({super.key});
+
+  @override
+  State<FinancialPlannerWizardScreen> createState() =>
+      _FinancialPlannerWizardScreenState();
+}
+
+class _FinancialPlannerWizardScreenState
+    extends State<FinancialPlannerWizardScreen> {
+  int _step = 0; // 0, 1, 2 = Tahap 1; 3 = Tahap 2 (Follow-Up AI)
+  FinancialPlanCoreInput _input = const FinancialPlanCoreInput();
+  List<PlannerFollowUpQuestion> _questions = const <PlannerFollowUpQuestion>[];
+  List<PlannerFollowUpAnswer> _answers = const <PlannerFollowUpAnswer>[];
+  bool _showDraftBanner = false;
+  String? _stepError;
+
+  final _monthlyIncomeCtrl = TextEditingController();
+  final _minIncomeCtrl = TextEditingController();
+  final _sideIncomeCtrl = TextEditingController();
+  final _dependentCountCtrl = TextEditingController();
+  final _housingCtrl = TextEditingController();
+  final _familySupportCtrl = TextEditingController();
+  final _otherFixedCtrl = TextEditingController();
+  final _debtPaymentCtrl = TextEditingController();
+  final _debtMonthsCtrl = TextEditingController();
+  final _emergencyCtrl = TextEditingController();
+  final _customGoalNameCtrl = TextEditingController();
+  final _customGoalAmountCtrl = TextEditingController();
+  final _customGoalMonthsCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final provider = context.read<FinancialPlanProvider>();
+    if (provider.draft != null) {
+      _showDraftBanner = true;
+    } else if (provider.activePlan != null) {
+      _hydrateFromInput(provider.activePlan!.input);
+    }
+  }
+
+  void _hydrateFromInput(FinancialPlanCoreInput src) {
+    _input = src;
+    _monthlyIncomeCtrl.text = RupiahInputFormatter.formatDigits(
+      src.monthlyIncome,
+    );
+    _minIncomeCtrl.text = RupiahInputFormatter.formatDigits(
+      src.minimumMonthlyIncome,
+    );
+    _sideIncomeCtrl.text = RupiahInputFormatter.formatDigits(src.sideIncome);
+    _dependentCountCtrl.text =
+        src.dependentCount > 0 ? '${src.dependentCount}' : '';
+    _housingCtrl.text = RupiahInputFormatter.formatDigits(src.housingCost);
+    _familySupportCtrl.text = RupiahInputFormatter.formatDigits(
+      src.familySupportCost,
+    );
+    _otherFixedCtrl.text = RupiahInputFormatter.formatDigits(
+      src.otherFixedCost,
+    );
+    _debtPaymentCtrl.text = RupiahInputFormatter.formatDigits(
+      src.monthlyDebtPayment,
+    );
+    _debtMonthsCtrl.text =
+        src.debtRemainingMonths > 0 ? '${src.debtRemainingMonths}' : '';
+    _emergencyCtrl.text = RupiahInputFormatter.formatDigits(
+      src.currentEmergencyFund,
+    );
+    _customGoalNameCtrl.text = src.customGoalName;
+    _customGoalAmountCtrl.text = RupiahInputFormatter.formatDigits(
+      src.customGoalAmount,
+    );
+    _customGoalMonthsCtrl.text =
+        src.customGoalMonths > 0 ? '${src.customGoalMonths}' : '';
+    _notesCtrl.text = src.personalNotes;
+  }
+
+  @override
+  void dispose() {
+    _monthlyIncomeCtrl.dispose();
+    _minIncomeCtrl.dispose();
+    _sideIncomeCtrl.dispose();
+    _dependentCountCtrl.dispose();
+    _housingCtrl.dispose();
+    _familySupportCtrl.dispose();
+    _otherFixedCtrl.dispose();
+    _debtPaymentCtrl.dispose();
+    _debtMonthsCtrl.dispose();
+    _emergencyCtrl.dispose();
+    _customGoalNameCtrl.dispose();
+    _customGoalAmountCtrl.dispose();
+    _customGoalMonthsCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  int _parseInt(TextEditingController ctrl) {
+    final digits = ctrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  FinancialPlanCoreInput _collectInput() {
+    return _input.copyWith(
+      monthlyIncome: _parseInt(_monthlyIncomeCtrl),
+      minimumMonthlyIncome: _parseInt(_minIncomeCtrl),
+      sideIncome: _parseInt(_sideIncomeCtrl),
+      dependentCount:
+          _input.dependentStatus == DependentStatus.single
+              ? 0
+              : _parseInt(_dependentCountCtrl),
+      housingCost: _parseInt(_housingCtrl),
+      familySupportCost: _parseInt(_familySupportCtrl),
+      otherFixedCost: _parseInt(_otherFixedCtrl),
+      monthlyDebtPayment: _parseInt(_debtPaymentCtrl),
+      debtRemainingMonths: _parseInt(_debtMonthsCtrl),
+      currentEmergencyFund: _parseInt(_emergencyCtrl),
+      customGoalName: _customGoalNameCtrl.text.trim(),
+      customGoalAmount: _parseInt(_customGoalAmountCtrl),
+      customGoalMonths: _parseInt(_customGoalMonthsCtrl),
+      personalNotes: _notesCtrl.text.trim(),
+    );
+  }
+
+  void _onFieldChanged() {
+    setState(() {
+      _stepError = null;
+      _input = _collectInput();
+    });
+  }
+
+  Future<void> _saveCurrentDraft(int nextStep) async {
+    final collected = _collectInput();
+    _input = collected;
+    await context.read<FinancialPlanProvider>().saveDraft(
+      FinancialPlanDraft(
+        currentStep: nextStep,
+        input: collected,
+        questions: _questions,
+        answers: _answers,
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<void> _nextFromStep() async {
+    final collected = _collectInput();
+    _input = collected;
+
+    if (_step == 0 && collected.monthlyIncome <= 0) {
+      setState(
+        () => _stepError = 'Isi pemasukan utama bulanan terlebih dahulu.',
+      );
+      return;
+    }
+
+    if (_step < 2) {
+      final next = _step + 1;
+      await _saveCurrentDraft(next);
+      if (!mounted) return;
+      setState(() {
+        _stepError = null;
+        _step = next;
+      });
+      return;
+    }
+
+    await _saveCurrentDraft(2);
+    if (!mounted) return;
+    await _proceedToFollowUpOrWarning();
+  }
+
+  Future<void> _proceedToFollowUpOrWarning() async {
+    final settings = context.read<SettingsProvider>();
+    final byok = context.read<ByokProvider>();
+    final planner = context.read<FinancialPlanProvider>();
+
+    if (!byok.isActive && settings.lastKnownChatQuota == 0) {
+      await _handleQuotaOrOfflineWarning(isQuotaExhausted: true);
+      return;
+    }
+
+    final result = await planner.fetchFollowUp(_input);
+    if (!mounted) return;
+    switch (result) {
+      case PlannerFollowUpSuccess(:final questions):
+        setState(() {
+          _questions = questions;
+          _step = 3;
+        });
+        await _saveCurrentDraft(3);
+      case PlannerFollowUpFailure(:final isQuotaExhausted, :final message):
+        await _handleQuotaOrOfflineWarning(
+          isQuotaExhausted: isQuotaExhausted,
+          detailMessage: message,
+        );
+      case PlannerFollowUpCancelled():
+        return;
+    }
+  }
+
+  Future<void> _handleQuotaOrOfflineWarning({
+    required bool isQuotaExhausted,
+    String? detailMessage,
+  }) async {
+    final action = await showPlannerQuotaWarningSheet(
+      context,
+      isQuotaExhausted: isQuotaExhausted,
+      detailMessage: detailMessage,
+    );
+    if (!mounted || action == null) return;
+
+    switch (action) {
+      case PlannerQuotaWarningAction.saveDraft:
+        await _saveCurrentDraft(_step);
+        if (!mounted) return;
+        Navigator.of(context).pop();
+      case PlannerQuotaWarningAction.openByok:
+        final changed = await showByokSettingsSheet(context);
+        if (!mounted || changed != true) return;
+        await _proceedToFollowUpOrWarning();
+      case PlannerQuotaWarningAction.continueStandard:
+        final profile = context
+            .read<FinancialPlanProvider>()
+            .generateStandardProfile(_input, answers: _answers);
+        await _openResultScreen(profile);
+    }
+  }
+
+  Future<void> _submitFollowUp(List<PlannerFollowUpAnswer> answers) async {
+    _answers = answers;
+    await _saveCurrentDraft(3);
+    if (!mounted) return;
+
+    final planner = context.read<FinancialPlanProvider>();
+    final (profile, failure) = await planner.generateAiProfile(
+      input: _input,
+      answers: answers,
+    );
+    if (!mounted) return;
+    if (profile != null) {
+      await _openResultScreen(profile);
+      return;
+    }
+    if (failure != null) {
+      await _handleQuotaOrOfflineWarning(
+        isQuotaExhausted: failure.isQuotaExhausted,
+        detailMessage: failure.message,
+      );
+    }
+  }
+
+  Future<void> _openResultScreen(FinancialPlanProfile profile) async {
+    final applied = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder:
+            (_) => FinancialPlanResultScreen(
+              profile: profile,
+              onRepersonalize: () {
+                Navigator.of(context).pop();
+                _proceedToFollowUpOrWarning();
+              },
+              onRecalculate: () {
+                Navigator.of(context).pop();
+                setState(() => _step = 0);
+              },
+            ),
+      ),
+    );
+    if (applied == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  void _handleBack() {
+    final planner = context.read<FinancialPlanProvider>();
+    if (planner.isLoading) {
+      planner.cancelRequest();
+      return;
+    }
+    if (_step > 0 && _step <= 2) {
+      setState(() {
+        _stepError = null;
+        _step--;
+      });
+    } else if (_step == 3) {
+      setState(() => _step = 2);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = context.select<FinancialPlanProvider, bool>(
+      (p) => p.isLoading,
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: PastelMeshBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: _handleBack,
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowLeft02,
+                        color: AppTheme.deepInk,
+                        size: 20,
+                      ),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'Rencana Finansial',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PlannerStepBar(currentStep: _step),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  children: [
+                    if (_showDraftBanner) ...[
+                      _DraftRestoreBanner(
+                        onResume: () {
+                          final d = context.read<FinancialPlanProvider>().draft;
+                          if (d != null) {
+                            setState(() {
+                              _hydrateFromInput(d.input);
+                              _questions = d.questions;
+                              _answers = d.answers;
+                              _step =
+                                  d.currentStep == 3 && d.questions.isEmpty
+                                      ? 2
+                                      : d.currentStep;
+                              _showDraftBanner = false;
+                            });
+                          }
+                        },
+                        onReset: () async {
+                          await context
+                              .read<FinancialPlanProvider>()
+                              .clearDraft();
+                          if (!mounted) return;
+                          setState(() => _showDraftBanner = false);
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    if (isLoading)
+                      PlannerAiLoadingCard(
+                        title:
+                            _step < 3
+                                ? 'Menyiapkan pertanyaan personal...'
+                                : 'Menyusun strategi keuanganmu...',
+                        subtitle:
+                            _step < 3
+                                ? 'AI sedang membaca profil arus kasmu untuk menyesuaikan pertanyaan.'
+                                : 'Menggabungkan jawabanmu dengan mesin perhitungan Rupiah.',
+                        onCancel:
+                            () =>
+                                context
+                                    .read<FinancialPlanProvider>()
+                                    .cancelRequest(),
+                      )
+                    else
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: KeyedSubtree(
+                          key: ValueKey(_step),
+                          child: switch (_step) {
+                            0 => _buildStep1(),
+                            1 => _buildStep2(),
+                            2 => _buildStep3(),
+                            _ => PlannerFollowUpView(
+                              questions: _questions,
+                              initialAnswers: _answers,
+                              isSubmitting: isLoading,
+                              onSubmit: _submitFollowUp,
+                            ),
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_step < 3 && !isLoading)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.white.withValues(alpha: 0.72),
+                    border: Border(
+                      top: BorderSide(
+                        color: AppTheme.white.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_stepError != null) ...[
+                        Text(
+                          _stepError!,
+                          key: const Key('planner_step_error'),
+                          style: const TextStyle(
+                            color: AppTheme.redDanger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      FilledButton(
+                        key: const Key('planner_next_button'),
+                        onPressed: _nextFromStep,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.deepInk,
+                          foregroundColor: AppTheme.white,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          _step < 2 ? 'Lanjut' : 'Lanjut ke Pendalaman AI',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStep1() {
+    return GlassCard(
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Profil Penghasilan',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Pilih pola pemasukanmu agar basis perhitungan tetap aman.',
+            style: TextStyle(color: AppTheme.slateText, fontSize: 12.5),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final st in IncomeStability.values)
+                PlannerSelectPill(
+                  key: Key('planner_income_${st.name}'),
+                  label: st.label,
+                  selected: _input.incomeStability == st,
+                  onTap:
+                      () => setState(() {
+                        _stepError = null;
+                        _input = _input.copyWith(incomeStability: st);
+                      }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          PlannerAmountField(
+            fieldKey: const Key('planner_monthly_income_field'),
+            controller: _monthlyIncomeCtrl,
+            label: 'Pemasukan Utama / Bulan',
+            hint: '6.000.000',
+            presets: const [
+              ('3 jt', 3000000),
+              ('5 jt', 5000000),
+              ('8 jt', 8000000),
+              ('10 jt', 10000000),
+            ],
+            onChanged: _onFieldChanged,
+          ),
+          if (_input.incomeStability.hasVariableIncome) ...[
+            const SizedBox(height: 14),
+            PlannerAmountField(
+              fieldKey: const Key('planner_min_income_field'),
+              controller: _minIncomeCtrl,
+              label: 'Pemasukan Minimum Saat Bulan Sepi',
+              hint: 'Dipakai sebagai basis aman perencanaan',
+              onChanged: _onFieldChanged,
+            ),
+          ],
+          const SizedBox(height: 14),
+          PlannerAmountField(
+            controller: _sideIncomeCtrl,
+            label: 'Pemasukan Tambahan / Bulan (opsional)',
+            onChanged: _onFieldChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep2() {
+    final diag = FinancialPlannerEngine.calculateDiagnosis(_collectInput());
+    final currency = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _LiveCashflowPreview(diagnosis: diag, currency: currency),
+        const SizedBox(height: 12),
+        GlassCard(
+          borderRadius: 24,
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tanggungan & Kewajiban Tetap',
+                style: TextStyle(
+                  color: AppTheme.deepInk,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final dep in DependentStatus.values)
+                    PlannerSelectPill(
+                      label: dep.label,
+                      selected: _input.dependentStatus == dep,
+                      onTap:
+                          () => setState(
+                            () => _input = _input.copyWith(dependentStatus: dep),
+                          ),
+                    ),
+                ],
+              ),
+              if (_input.dependentStatus != DependentStatus.single) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _dependentCountCtrl,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => _onFieldChanged(),
+                  decoration: const InputDecoration(
+                    labelText: 'Jumlah Tanggungan (orang)',
+                    hintText: '1',
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              PlannerAmountField(
+                fieldKey: const Key('planner_housing_cost_field'),
+                controller: _housingCtrl,
+                label: 'Biaya Tempat Tinggal / Kos / KPR',
+                onChanged: _onFieldChanged,
+              ),
+              const SizedBox(height: 12),
+              PlannerAmountField(
+                controller: _familySupportCtrl,
+                label: 'Dukungan Keluarga / Orang Tua',
+                onChanged: _onFieldChanged,
+              ),
+              const SizedBox(height: 12),
+              PlannerAmountField(
+                controller: _otherFixedCtrl,
+                label: 'Kewajiban Tetap Lainnya',
+                onChanged: _onFieldChanged,
+              ),
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.transparent,
+                child: SwitchListTile.adaptive(
+                  key: const Key('planner_debt_toggle'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Punya Cicilan Aktif',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  value: _input.hasActiveDebt,
+                  onChanged:
+                      (val) => setState(
+                        () => _input = _input.copyWith(hasActiveDebt: val),
+                      ),
+                ),
+              ),
+              if (_input.hasActiveDebt) ...[
+                const SizedBox(height: 8),
+                PlannerAmountField(
+                  fieldKey: const Key('planner_debt_payment_field'),
+                  controller: _debtPaymentCtrl,
+                  label: 'Total Cicilan / Bulan',
+                  onChanged: _onFieldChanged,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _debtMonthsCtrl,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => _onFieldChanged(),
+                  decoration: const InputDecoration(
+                    labelText: 'Sisa Tenor (bulan)',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3() {
+    return GlassCard(
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Dana Darurat & Tujuan Utama',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          PlannerAmountField(
+            controller: _emergencyCtrl,
+            label: 'Dana Darurat Saat Ini',
+            presets: const [
+              ('0', 0),
+              ('2 jt', 2000000),
+              ('5 jt', 5000000),
+              ('10 jt', 10000000),
+            ],
+            onChanged: _onFieldChanged,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Fokus Utama',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final goal in PrimaryFinancialGoal.values)
+                PlannerSelectPill(
+                  key: Key('planner_goal_${goal.name}'),
+                  label: goal.label,
+                  icon: switch (goal) {
+                    PrimaryFinancialGoal.emergencyFund =>
+                      HugeIcons.strokeRoundedPiggyBank,
+                    PrimaryFinancialGoal.debtFree =>
+                      HugeIcons.strokeRoundedInvoice01,
+                    PrimaryFinancialGoal.specificTarget =>
+                      HugeIcons.strokeRoundedTarget02,
+                    PrimaryFinancialGoal.balanced =>
+                      HugeIcons.strokeRoundedAnalytics01,
+                  },
+                  selected: _input.primaryGoal == goal,
+                  onTap:
+                      () => setState(
+                        () => _input = _input.copyWith(primaryGoal: goal),
+                      ),
+                ),
+            ],
+          ),
+          if (_input.primaryGoal == PrimaryFinancialGoal.specificTarget) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('planner_custom_goal_name_field'),
+              controller: _customGoalNameCtrl,
+              decoration: const InputDecoration(labelText: 'Nama Target'),
+            ),
+            const SizedBox(height: 10),
+            PlannerAmountField(
+              controller: _customGoalAmountCtrl,
+              label: 'Nominal Target',
+              onChanged: _onFieldChanged,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _customGoalMonthsCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Target Waktu (bulan)',
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Catatan Pribadi (opsional)',
+              hintText: 'Mis. ingin lebih hemat jajan kopi',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveCashflowPreview extends StatelessWidget {
+  const _LiveCashflowPreview({required this.diagnosis, required this.currency});
+
+  final FinancialDiagnosis diagnosis;
+  final NumberFormat currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDeficit = diagnosis.isDeficit;
+    return Container(
+      key: const Key('planner_live_cashflow_preview'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color:
+            isDeficit
+                ? AppTheme.redTint.withValues(alpha: 0.65)
+                : AppTheme.emeraldTint.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color:
+              isDeficit
+                  ? AppTheme.redDanger.withValues(alpha: 0.25)
+                  : AppTheme.emeraldPositive.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isDeficit ? 'Arus Kas Defisit' : 'Sisa Dana Aman / Bulan',
+                  style: TextStyle(
+                    color:
+                        isDeficit ? AppTheme.redDanger : AppTheme.deepInk,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  currency.format(diagnosis.disposableIncome),
+                  style: TextStyle(
+                    color:
+                        isDeficit
+                            ? AppTheme.redDanger
+                            : AppTheme.emeraldPositive,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'Basis ${currency.format(diagnosis.effectiveBaseIncome)}',
+            style: const TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DraftRestoreBanner extends StatelessWidget {
+  const _DraftRestoreBanner({required this.onResume, required this.onReset});
+
+  final VoidCallback onResume;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('planner_draft_banner'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.cobaltTint.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ada draf rencana yang belum selesai',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilledButton(
+                onPressed: onResume,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.deepInk,
+                  foregroundColor: AppTheme.white,
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text('Lanjutkan Draf'),
+              ),
+              TextButton(
+                onPressed: onReset,
+                child: const Text('Mulai Ulang'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

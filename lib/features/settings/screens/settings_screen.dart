@@ -8,7 +8,10 @@ import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/features/planner/screens/financial_plan_result_screen.dart';
+import 'package:money_tracker/features/planner/screens/financial_planner_wizard_screen.dart';
 import 'reminder_settings_screen.dart';
 import 'subscription_screen.dart';
 import 'package:money_tracker/models/expense.dart';
@@ -261,6 +264,43 @@ class SettingsScreen extends StatelessWidget {
                         : AppTheme.slateText,
                 onTap: () => _openByok(context),
               ),
+              const SettingsDivider(),
+              SettingsTile(
+                key: const Key('settings_financial_planner_tile'),
+                icon: FontAwesomeIcons.compass,
+                iconColor: AppTheme.deepInk,
+                title: 'Rencana Finansial',
+                subtitle: 'Diagnosis arus kas, dana darurat & jatah harian',
+                trailingText:
+                    _safeReadPlanner(context)?.activePlan != null
+                        ? 'Aktif'
+                        : 'Susun',
+                onTap: () {
+                  final active =
+                      _safeReadPlanner(context, listen: false)?.activePlan;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) =>
+                              active != null
+                                  ? FinancialPlanResultScreen(
+                                    profile: active,
+                                    onRecalculate: () {
+                                      Navigator.of(context).pop();
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder:
+                                              (_) =>
+                                                  const FinancialPlannerWizardScreen(),
+                                        ),
+                                      );
+                                    },
+                                  )
+                                  : const FinancialPlannerWizardScreen(),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
 
@@ -431,6 +471,17 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  FinancialPlanProvider? _safeReadPlanner(
+    BuildContext context, {
+    bool listen = true,
+  }) {
+    try {
+      return Provider.of<FinancialPlanProvider>(context, listen: listen);
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   bool get _isGatewayConfigured =>

@@ -11,6 +11,7 @@ Map<String, dynamic> buildAiFinancialContext({
   required double periodIncome,
   required double periodExpense,
   required Map<String, double> categoryTotals,
+  Map<String, dynamic>? activePlanSummary,
   int maxCategories = 5,
 }) {
   final topCategories = categoryTotals.entries
@@ -35,6 +36,7 @@ Map<String, dynamic> buildAiFinancialContext({
           },
         )
         .toList(growable: false),
+    if (activePlanSummary != null) 'activePlan': activePlanSummary,
   };
 }
 

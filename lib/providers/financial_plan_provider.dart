@@ -1,0 +1,230 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/ai_chat.dart';
+import '../models/financial_plan.dart';
+import '../services/financial_plan_storage_service.dart';
+import '../services/financial_planner_engine.dart';
+import '../services/gateway_planner_service.dart';
+
+typedef ApplyCategoryBudgetsCallback =
+    Future<void> Function(Map<String, int> categoryBudgets);
+
+/// Mengelola state Hybrid Smart Financial Planner (aktif, draf, AI, & sinkronisasi).
+class FinancialPlanProvider extends ChangeNotifier {
+  FinancialPlanProvider({
+    required FinancialPlanStorageService storage,
+    required PlannerAiService aiService,
+    ApplyCategoryBudgetsCallback? onApplyCategoryBudgets,
+    DateTime Function()? now,
+  }) : _storage = storage,
+       _aiService = aiService,
+       _onApplyCategoryBudgets = onApplyCategoryBudgets,
+       _now = now ?? DateTime.now {
+    unawaited(load());
+  }
+
+  final FinancialPlanStorageService _storage;
+  final PlannerAiService _aiService;
+  final ApplyCategoryBudgetsCallback? _onApplyCategoryBudgets;
+  final DateTime Function() _now;
+
+  FinancialPlanProfile? _activePlan;
+  FinancialPlanDraft? _draft;
+  bool _isLoading = false;
+  bool _isApplying = false;
+  bool _disposed = false;
+
+  FinancialPlanProfile? get activePlan => _activePlan;
+  FinancialPlanDraft? get draft => _draft;
+  bool get isLoading => _isLoading;
+  bool get isApplying => _isApplying;
+
+  Future<void> load() async {
+    final loadedPlan = await _storage.loadActivePlan();
+    final loadedDraft = await _storage.loadDraft();
+    if (_disposed) return;
+    _activePlan = loadedPlan;
+    _draft = loadedDraft;
+    _notify();
+  }
+
+  Future<void> saveDraft(FinancialPlanDraft draft) async {
+    _draft = draft;
+    await _storage.saveDraft(draft);
+    _notify();
+  }
+
+  Future<void> clearDraft() async {
+    _draft = null;
+    await _storage.clearDraft();
+    _notify();
+  }
+
+  Future<PlannerFollowUpResult> fetchFollowUp(
+    FinancialPlanCoreInput input,
+  ) async {
+    final diagnosis = FinancialPlannerEngine.calculateDiagnosis(input);
+    _isLoading = true;
+    _notify();
+    try {
+      return await _aiService.fetchFollowUp(input: input, diagnosis: diagnosis);
+    } finally {
+      if (!_disposed) {
+        _isLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<(FinancialPlanProfile?, PlannerGenerateFailure?)> generateAiProfile({
+    required FinancialPlanCoreInput input,
+    required List<PlannerFollowUpAnswer> answers,
+  }) async {
+    final diagnosis = FinancialPlannerEngine.calculateDiagnosis(input);
+    if (diagnosis.isDeficit) {
+      return (
+        _buildProfile(
+          input: input,
+          diagnosis: diagnosis,
+          options: const <FinancialPlanOption>[],
+          isAiPersonalized: true,
+          answers: answers,
+        ),
+        null,
+      );
+    }
+
+    _isLoading = true;
+    _notify();
+    try {
+      final result = await _aiService.generatePlan(
+        input: input,
+        diagnosis: diagnosis,
+        answers: answers,
+      );
+      switch (result) {
+        case PlannerGenerateSuccess(:final options, :final meta):
+          final hydrated = FinancialPlannerEngine.hydrateAiPlan(input, options);
+          return (
+            _buildProfile(
+              input: input,
+              diagnosis: diagnosis,
+              options: hydrated,
+              isAiPersonalized: true,
+              meta: meta,
+              answers: answers,
+            ),
+            null,
+          );
+        case PlannerGenerateFailure():
+          return (null, result);
+        case PlannerGenerateCancelled():
+          return (null, null);
+      }
+    } finally {
+      if (!_disposed) {
+        _isLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  FinancialPlanProfile generateStandardProfile(
+    FinancialPlanCoreInput input, {
+    List<PlannerFollowUpAnswer> answers = const <PlannerFollowUpAnswer>[],
+  }) {
+    final diagnosis = FinancialPlannerEngine.calculateDiagnosis(input);
+    final options =
+        diagnosis.isDeficit
+            ? const <FinancialPlanOption>[]
+            : FinancialPlannerEngine.generateStandardPlan(input);
+    return _buildProfile(
+      input: input,
+      diagnosis: diagnosis,
+      options: options,
+      isAiPersonalized: false,
+      answers: answers,
+    );
+  }
+
+  Future<void> applyPlan(
+    FinancialPlanProfile profile, {
+    required String selectedOptionId,
+  }) async {
+    _isApplying = true;
+    _notify();
+    try {
+      final now = _now();
+      final updated = profile.copyWith(
+        selectedOptionId: selectedOptionId,
+        updatedAt: now,
+      );
+      await _storage.saveActivePlan(updated);
+      await _storage.clearDraft();
+      _activePlan = updated;
+      _draft = null;
+      final chosen = updated.selectedOption;
+      if (chosen != null && _onApplyCategoryBudgets != null) {
+        await _onApplyCategoryBudgets(chosen.categoryBudgets);
+      }
+    } finally {
+      if (!_disposed) {
+        _isApplying = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> clearPlan() async {
+    await _storage.clearActivePlan();
+    _activePlan = null;
+    _notify();
+  }
+
+  void cancelRequest() {
+    _aiService.cancel();
+    if (_isLoading) {
+      _isLoading = false;
+      _notify();
+    }
+  }
+
+  FinancialPlanProfile _buildProfile({
+    required FinancialPlanCoreInput input,
+    required FinancialDiagnosis diagnosis,
+    required List<FinancialPlanOption> options,
+    required bool isAiPersonalized,
+    AiResponseMeta? meta,
+    List<PlannerFollowUpAnswer> answers = const <PlannerFollowUpAnswer>[],
+  }) {
+    final now = _now();
+    final recommended = options.where((o) => o.isRecommended).firstOrNull;
+    final defaultId =
+        recommended?.id ?? (options.isNotEmpty ? options.first.id : '');
+    return FinancialPlanProfile(
+      id: 'plan_${now.microsecondsSinceEpoch}',
+      createdAt: now,
+      updatedAt: now,
+      input: input,
+      diagnosis: diagnosis,
+      options: options,
+      selectedOptionId: defaultId,
+      isAiPersonalized: isAiPersonalized,
+      meta: meta,
+      followUpAnswers: answers,
+    );
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _aiService.cancel();
+    super.dispose();
+  }
+}

@@ -1,0 +1,1023 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:intl/intl.dart';
+import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
+import 'package:money_tracker/models/financial_plan.dart';
+import 'package:money_tracker/providers/financial_plan_provider.dart';
+import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/constants.dart';
+import 'package:provider/provider.dart';
+
+import '../widgets/planner_ui_parts.dart';
+
+/// Tahap 3: Halaman hasil diagnosis & strategi Hybrid Smart Financial Planner.
+class FinancialPlanResultScreen extends StatefulWidget {
+  const FinancialPlanResultScreen({
+    super.key,
+    required this.profile,
+    this.onRepersonalize,
+    this.onRecalculate,
+  });
+
+  final FinancialPlanProfile profile;
+  final VoidCallback? onRepersonalize;
+  final VoidCallback? onRecalculate;
+
+  @override
+  State<FinancialPlanResultScreen> createState() =>
+      _FinancialPlanResultScreenState();
+}
+
+class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
+  late String _selectedOptionId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedOptionId =
+        widget.profile.selectedOption?.id ??
+        (widget.profile.options.isNotEmpty
+            ? widget.profile.options.first.id
+            : '');
+  }
+
+  FinancialPlanOption? get _selectedOption {
+    for (final opt in widget.profile.options) {
+      if (opt.id == _selectedOptionId) return opt;
+    }
+    return widget.profile.options.isNotEmpty
+        ? widget.profile.options.first
+        : null;
+  }
+
+  Future<void> _applyPlan() async {
+    final provider = context.read<FinancialPlanProvider>();
+    await provider.applyPlan(
+      widget.profile,
+      selectedOptionId: _selectedOptionId,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Rencana keuangan diterapkan ke anggaran bulanan.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppTheme.deepInk,
+        ),
+      );
+    Navigator.of(context).pop(true);
+  }
+
+  void _openAiDeepDive(NumberFormat currency) {
+    final diag = widget.profile.diagnosis;
+    final opt = _selectedOption;
+    final prompt =
+        diag.isDeficit
+            ? 'Tolong bedah solusi arus kas defisit saya: pemasukan aman '
+                '${currency.format(diag.effectiveBaseIncome)}, kewajiban tetap '
+                '${currency.format(diag.totalFixedObligations)} per bulan. '
+                'Langkah efisiensi apa yang paling realistis?'
+            : 'Tolong bedah rencana keuangan saya (${opt?.name ?? 'Rencana'}): '
+                'pemasukan aman ${currency.format(diag.effectiveBaseIncome)}, '
+                'jatah harian ${currency.format(opt?.dailyAllowance ?? 0)}, '
+                'tabungan ${currency.format(opt?.savingAmount ?? 0)}/bulan. '
+                'Apa risiko dan cara menjaganya tetap konsisten?';
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AiAssistantScreen(initialPrompt: prompt),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    final isApplying = context.select<FinancialPlanProvider, bool>(
+      (p) => p.isApplying,
+    );
+    final diag = widget.profile.diagnosis;
+    final selectedOpt = _selectedOption;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: PastelMeshBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowLeft02,
+                        color: AppTheme.deepInk,
+                        size: 20,
+                      ),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'Hasil Rencana Finansial',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (widget.onRecalculate != null)
+                      TextButton(
+                        onPressed: widget.onRecalculate,
+                        child: const Text(
+                          'Hitung Ulang',
+                          style: TextStyle(
+                            color: AppTheme.deepInk,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  children: [
+                    _SourceBadgeBanner(
+                      isAiPersonalized: widget.profile.isAiPersonalized,
+                      meta: widget.profile.meta,
+                      onRepersonalize: widget.onRepersonalize,
+                    ),
+                    const SizedBox(height: 14),
+                    _DiagnosisHeroCard(
+                      diagnosis: diag,
+                      currentEmergencyFund: widget.profile.input.currentEmergencyFund,
+                      currency: currency,
+                    ),
+                    const SizedBox(height: 18),
+                    if (diag.isDeficit)
+                      _DeficitSection(
+                        diagnosis: diag,
+                        currency: currency,
+                        onAskAi: () => _openAiDeepDive(currency),
+                      )
+                    else ...[
+                      const Text(
+                        'Pilih Strategi Alokasi',
+                        style: TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      for (var i = 0; i < widget.profile.options.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        _OptionCard(
+                          option: widget.profile.options[i],
+                          selected:
+                              widget.profile.options[i].id == _selectedOptionId,
+                          currency: currency,
+                          onTap:
+                              () => setState(
+                                () =>
+                                    _selectedOptionId =
+                                        widget.profile.options[i].id,
+                              ),
+                        ),
+                      ],
+                      if (selectedOpt != null) ...[
+                        const SizedBox(height: 16),
+                        _SelectedStrategyDetailCard(
+                          option: selectedOpt,
+                          currency: currency,
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          key: const Key('planner_apply_button'),
+                          onPressed: isApplying ? null : _applyPlan,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.deepInk,
+                            foregroundColor: AppTheme.white,
+                            minimumSize: const Size.fromHeight(52),
+                            shape: const StadiumBorder(),
+                          ),
+                          child:
+                              isApplying
+                                  ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppTheme.white,
+                                    ),
+                                  )
+                                  : const Text(
+                                    'Terapkan Rencana Ini',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          key: const Key('planner_ask_ai_button'),
+                          onPressed: () => _openAiDeepDive(currency),
+                          icon: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedBubbleChat,
+                            size: 16,
+                            color: AppTheme.deepInk,
+                          ),
+                          label: const Text('Bedah Rencana dengan AI'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.deepInk,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceBadgeBanner extends StatelessWidget {
+  const _SourceBadgeBanner({
+    required this.isAiPersonalized,
+    this.meta,
+    this.onRepersonalize,
+  });
+
+  final bool isAiPersonalized;
+  final dynamic meta;
+  final VoidCallback? onRepersonalize;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isAiPersonalized) {
+      return Container(
+        key: const Key('planner_ai_badge'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.emeraldTint.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.emeraldPositive.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Row(
+          children: [
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedTick02,
+              color: AppTheme.emeraldPositive,
+              size: 16,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                meta?.isByok == true
+                    ? 'Dipersonalisasi AI · API Key Pribadi'
+                    : 'Dipersonalisasi AI · Dikunci Matematika Aplikasi',
+                style: const TextStyle(
+                  color: AppTheme.deepInk,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('planner_standard_banner'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.amberTint.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.amberWarning.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Mode Standar · Tanpa Personalisasi AI',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Angka dihitung dari rumus arus kas standar tanpa penyesuaian kebiasaan dari AI.',
+            style: TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 12,
+              height: 17 / 12,
+            ),
+          ),
+          if (onRepersonalize != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              key: const Key('planner_repersonalize_button'),
+              onPressed: onRepersonalize,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.deepInk,
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'Personalisasi Ulang dengan AI',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagnosisHeroCard extends StatelessWidget {
+  const _DiagnosisHeroCard({
+    required this.diagnosis,
+    required this.currentEmergencyFund,
+    required this.currency,
+  });
+
+  final FinancialDiagnosis diagnosis;
+  final int currentEmergencyFund;
+  final NumberFormat currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final score = diagnosis.healthScore;
+    final (scoreColor, scoreTrack, scoreLabel) =
+        diagnosis.isDeficit
+            ? (AppTheme.redDanger, AppTheme.redTint, 'Defisit')
+            : score >= 75
+            ? (AppTheme.emeraldPositive, AppTheme.emeraldTint, 'Sangat Sehat')
+            : score >= 55
+            ? (AppTheme.electricCobalt, AppTheme.cobaltTint, 'Cukup Sehat')
+            : (AppTheme.amberWarning, AppTheme.amberTint, 'Perlu Perhatian');
+
+    final dtiPercent = (diagnosis.debtToIncomeRatio * 100).round();
+    final fixedPercent = (diagnosis.fixedExpenseRatio * 100).round();
+    final efProgress =
+        diagnosis.recommendedEmergencyFund > 0
+            ? (currentEmergencyFund / diagnosis.recommendedEmergencyFund).clamp(
+              0.0,
+              1.0,
+            )
+            : 1.0;
+
+    return GlassCard(
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: score / 100),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) {
+                  return SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: CustomPaint(
+                      painter: _HealthRingPainter(
+                        progress: value,
+                        color: scoreColor,
+                        trackColor: scoreTrack,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$score',
+                          style: TextStyle(
+                            color: scoreColor,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Diagnosis Finansial',
+                      style: TextStyle(
+                        color: AppTheme.deepInk,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scoreTrack,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        scoreLabel,
+                        style: TextStyle(
+                          color: scoreColor,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _DiagRow(
+            label: 'Basis Pemasukan Aman',
+            value: currency.format(diagnosis.effectiveBaseIncome),
+          ),
+          const SizedBox(height: 6),
+          _DiagRow(
+            label: 'Kewajiban Tetap ($fixedPercent%)',
+            value: currency.format(diagnosis.totalFixedObligations),
+          ),
+          const SizedBox(height: 6),
+          _DiagRow(label: 'Rasio Cicilan (DTI)', value: '$dtiPercent%'),
+          const SizedBox(height: 12),
+          _DiagRow(
+            label:
+                'Dana Darurat (${diagnosis.recommendedEmergencyFundMonths} bln)',
+            value: currency.format(diagnosis.recommendedEmergencyFund),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 7,
+              color: AppTheme.trackNeutral,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: efProgress,
+                heightFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.emeraldPositive,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kekurangan: ${currency.format(diagnosis.emergencyFundGap)}',
+            style: const TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 11.5,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+          if (diagnosis.warnings.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final warn in diagnosis.warnings)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedAlert02,
+                        color: AppTheme.amberWarning,
+                        size: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        warn,
+                        style: const TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          height: 17 / 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HealthRingPainter extends CustomPainter {
+  const _HealthRingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 6.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = trackColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * progress.clamp(0.0, 1.0),
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HealthRingPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+class _DiagRow extends StatelessWidget {
+  const _DiagRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeficitSection extends StatelessWidget {
+  const _DeficitSection({
+    required this.diagnosis,
+    required this.currency,
+    required this.onAskAi,
+  });
+
+  final FinancialDiagnosis diagnosis;
+  final NumberFormat currency;
+  final VoidCallback onAskAi;
+
+  @override
+  Widget build(BuildContext context) {
+    final deficitAmount = diagnosis.disposableIncome.abs();
+    return GlassCard(
+      key: const Key('planner_deficit_card'),
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Arus Kas Defisit / Impas',
+            style: TextStyle(
+              color: AppTheme.redDanger,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            diagnosis.disposableIncome < 0
+                ? 'Kewajiban tetap melebihi pemasukan aman sebesar ${currency.format(deficitAmount)}/bulan.'
+                : 'Seluruh pemasukan aman habis untuk kewajiban tetap sehingga belum ada ruang alokasi harian.',
+            style: const TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13,
+              height: 19 / 13,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Langkah Evaluasi:\n'
+            '1. Tinjau ulang kewajiban tetap atau biaya langganan yang bisa diturunkan.\n'
+            '2. Prioritaskan restrukturisasi cicilan bila DTI melebihi 35%.\n'
+            '3. Gunakan Asisten AI untuk menyusun skenario efisiensi yang realistis.',
+            style: TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 12.5,
+              height: 19 / 12.5,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: const Key('planner_ask_ai_button'),
+            onPressed: onAskAi,
+            icon: const HugeIcon(
+              icon: HugeIcons.strokeRoundedBubbleChat,
+              color: AppTheme.white,
+              size: 16,
+            ),
+            label: const Text('Bedah Solusi dengan AI'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.deepInk,
+              foregroundColor: AppTheme.white,
+              minimumSize: const Size.fromHeight(50),
+              shape: const StadiumBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptionCard extends StatelessWidget {
+  const _OptionCard({
+    required this.option,
+    required this.selected,
+    required this.currency,
+    required this.onTap,
+  });
+
+  final FinancialPlanOption option;
+  final bool selected;
+  final NumberFormat currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final savePct = (option.savingsRate * 100).round();
+    return InkWell(
+      key: Key('planner_option_${option.id}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color:
+              selected
+                  ? AppTheme.white.withValues(alpha: 0.94)
+                  : AppTheme.white.withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color:
+                selected
+                    ? AppTheme.deepInk
+                    : AppTheme.white.withValues(alpha: 0.9),
+            width: selected ? 1.6 : 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  option.name,
+                  style: const TextStyle(
+                    color: AppTheme.deepInk,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (option.isRecommended)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.deepInk,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Paling Cocok',
+                      style: TextStyle(
+                        color: AppTheme.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (option.tagline.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                option.tagline,
+                style: const TextStyle(
+                  color: AppTheme.slateText,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            PlannerAllocationBar(
+              fixedAmount: option.fixedAmount,
+              spendingAmount: option.variableAmount + option.lifestyleAmount,
+              savingAmount: option.savingAmount,
+              height: 6,
+            ),
+            const SizedBox(height: 10),
+            _DiagRow(
+              label: 'Jatah Harian',
+              value: '${currency.format(option.dailyAllowance)}/hari',
+            ),
+            const SizedBox(height: 4),
+            _DiagRow(
+              label: 'Tabungan ($savePct% pemasukan)',
+              value: '${currency.format(option.savingAmount)}/bln',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedStrategyDetailCard extends StatelessWidget {
+  const _SelectedStrategyDetailCard({
+    required this.option,
+    required this.currency,
+  });
+
+  final FinancialPlanOption option;
+  final NumberFormat currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalSpending = option.variableAmount + option.lifestyleAmount;
+    return GlassCard(
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Detail ${option.name}',
+            style: const TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          PlannerAllocationBar(
+            fixedAmount: option.fixedAmount,
+            spendingAmount: totalSpending,
+            savingAmount: option.savingAmount,
+            showLegend: true,
+          ),
+          if (option.rationale.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              option.rationale,
+              style: const TextStyle(
+                color: AppTheme.slateText,
+                fontSize: 12.5,
+                height: 18 / 12.5,
+              ),
+            ),
+          ],
+          if (option.actionSteps.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Langkah 30 Hari Pertama',
+              style: TextStyle(
+                color: AppTheme.deepInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final step in option.actionSteps)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedTick02,
+                        color: AppTheme.emeraldPositive,
+                        size: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        step,
+                        style: const TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 12.5,
+                          height: 17 / 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 14),
+          const Text(
+            'Rincian Anggaran Kategori',
+            style: TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final entry in option.categoryBudgets.entries) ...[
+            _CategoryBudgetRow(
+              category: entry.key,
+              amount: entry.value,
+              totalSpending: totalSpending,
+              currency: currency,
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryBudgetRow extends StatelessWidget {
+  const _CategoryBudgetRow({
+    required this.category,
+    required this.amount,
+    required this.totalSpending,
+    required this.currency,
+  });
+
+  final String category;
+  final int amount;
+  final int totalSpending;
+  final NumberFormat currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Constants.getCategoryStyle(category);
+    final ratio = totalSpending > 0 ? (amount / totalSpending).clamp(0.0, 1.0) : 0.0;
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: style.color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Center(
+            child: HugeIcon(
+              icon: style.hugeIcon,
+              color: style.color,
+              size: 14,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.deepInk,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    currency.format(amount),
+                    style: const TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  height: 4,
+                  color: AppTheme.trackNeutral,
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: ratio,
+                    heightFactor: 1,
+                    child: Container(color: style.color),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

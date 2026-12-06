@@ -22,8 +22,13 @@ import '../widgets/ai_top_bar.dart';
 /// memindahkan pengguna ke tab Statistik tanpa membuat instance laporan baru.
 class AiAssistantScreen extends StatefulWidget {
   final VoidCallback? onOpenStatistics;
+  final String? initialPrompt;
 
-  const AiAssistantScreen({super.key, this.onOpenStatistics});
+  const AiAssistantScreen({
+    super.key,
+    this.onOpenStatistics,
+    this.initialPrompt,
+  });
 
   @override
   State<AiAssistantScreen> createState() => _AiAssistantScreenState();
@@ -32,6 +37,20 @@ class AiAssistantScreen extends StatefulWidget {
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final TextEditingController _controller = TextEditingController();
   int _lastHandledReplySequence = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialPrompt?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final provider = context.read<AiChatProvider>();
+        provider.startNewSession();
+        provider.ask(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {

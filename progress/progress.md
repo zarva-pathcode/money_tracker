@@ -7,7 +7,7 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-06
-- **Build Status:** ✅ Pengalaman "AI Sedang Berpikir" Interaktif (Tactile Sheen + Fast Reveal). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **533/533 lulus (0 failed)**. Riwayat: AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **Build Status:** ✅ Fase 5 (Task 8B): Hybrid Smart Financial Planner. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **543/543 lulus (0 failed)**. Riwayat: Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
 - **App Status:** Functional — Form BYOK mendeteksi provider secara lokal dari prefix key dengan opsi override manual `Ubah`; Asisten Keuangan menyimpan riwayat percakapan offline di Hive (`ai_chat_sessions`, maks 30 sesi) dengan sheet Riwayat & tombol Chat Baru di AppBar.
 
 ## In Progress
@@ -17,6 +17,24 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-06) — Fase 5 (Task 8B): Hybrid Smart Financial Planner
+
+- **Model & Mesin Pengunci Matematika Dart (`financial_plan.dart`, `financial_planner_engine.dart`):** Diagnosis arus kas deterministik (basis aman `minimumMonthlyIncome` untuk freelance/business, DTI, target dana darurat 4–9×, skor 0..100, status defisit), normalisasi bobot AI agar total selalu `1.0`, konversi Rupiah presisi 100% tanpa selisih Rp 1, serta `generateStandardPlan()` offline.
+- **Gateway, Hive Storage, & Provider:** `GatewayPlannerService` (`/v1/planner/follow-up` & `/v1/planner/generate` + header BYOK + kuota 200/429 + `cancel()`), `FinancialPlanStorageService` (`financial_plan_storage` tahan entri korup), dan `FinancialPlanProvider` (DI di `main.dart`, sinkronisasi kategori ke `BudgetProvider`, serta sisipan `activePlan` ke `buildAiFinancialContext`).
+- **UI Alur Hybrid Planner (`features/planner/`):** Wizard 3 tahap bercabang + auto-save draf, peringatan eksplisit kuota habis/offline (`PlannerQuotaWarningSheet` dengan 3 aksi), `PlannerFollowUpView`, `FinancialPlanResultScreen` (badge jujur AI vs Mode Standar, diagnosis, surplus 3 opsi vs defisit, `Bedah Rencana dengan AI`), serta titik masuk di Tab Statistik & Pengaturan.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **543/543 lulus**.
+- **Chaos Note — Hybrid Smart Financial Planner**:
+  1. Skenario: Bobot strategi AI tidak berjumlah `1.0` (total `1.3` atau `0.0`/negatif/`NaN`) pada pemasukan ganjil `Rp 3.333.333`, atau pemasukan `0`/defisit (risiko division-by-zero).
+     Titik gagal: `lib/services/financial_planner_engine.dart` (`calculateDiagnosis`, `hydrateAiPlan`).
+     Perilaku lama: Risiko selisih pembulatan Rupiah atau `NaN`/`Infinity`.
+     Perbaikan: Normalisasi bobot aman + fallback seimbang, koreksi sisa pembulatan ke pos utama, dan guard pembagian nol pada rasio/ETA.
+     Bukti: `test/services/financial_planner_engine_test.dart` (3/3 lulus).
+  2. Skenario: Kuota AI habis (`429 RATE_LIMITED` / `lastKnownChatQuota == 0`) saat user lanjut dari Tahap 1, atau data Hive `active_plan`/`wizard_draft` korup, serta layar sempit `320×640` + `TextScaler.linear(2.0)`.
+     Titik gagal: `lib/features/planner/widgets/planner_quota_warning_sheet.dart`, `lib/services/financial_plan_storage_service.dart`, `lib/features/planner/screens/financial_plan_result_screen.dart`.
+     Perilaku lama: Risiko crash saat parsing Hive atau fallback diam-diam tanpa persetujuan user.
+     Perbaikan: Peringatan eksplisit 3 pilihan (`BYOK`, `Simpan Draf`, `Mode Standar` berlabel jujur), `try/catch` storage mengembalikan `null`, dan layout responsif.
+     Bukti: `test/services/financial_plan_storage_service_test.dart` & `test/widgets/financial_planner_flow_test.dart` (lulus).
 
 ## Recently Completed (2026-12-06) — Pengalaman "AI Sedang Berpikir" Interaktif (Tactile Sheen + Fast Reveal)
 
