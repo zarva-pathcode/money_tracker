@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-13
-- **Build Status:** ✅ Data Demo, Format, dan Ekspor PDF. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **595/595 lulus (0 failed)**. Riwayat: Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Langganan Rutin (manual + kandidat terkonfirmasi, bulanan/tahunan, pengingat H-3/H-0), data demo opsional lewat `--dart-define`, dan ekspor PDF yang diperbarui.
+- **Build Status:** ✅ Wave 1 Motion System (`AppMotion`, Micro-Interactions, & Perbaikan Blur). `dart analyze` 0 error/0 warning pada seluruh 15 file tersentuh. `flutter test --reporter=compact` **626/626 lulus (0 failed)**. Riwayat: Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — sistem gerak terpusat `AppMotion` aktif di seluruh aplikasi (termasuk `pageTransitionsTheme`, `TactilePress`, `RollingNumberText`, `StaggeredEntrance`, isolasi `BackdropFilter` + `RepaintBoundary`, dan animasi finite `DataViz`).
 
 ## In Progress
 
@@ -17,6 +17,68 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-13) — Wave 1: Fondasi AppMotion, Micro-Interactions Global, & Perbaikan Blur
+
+- **Modul Terpusat (`lib/themes/app_motion.dart`, `app_theme.dart`):** Menambahkan token durasi (`instant`, `micro`, `fast`, `sheet`, `normal`, `moderate`, `slow`, `staggerStep`, `maxStaggerIndex = 6`), kurva tenang (`emphasizedDecelerate`, `emphasizedAccelerate`, `standard`, `smoothOut`, `snappySpring`), helper `shouldReduceMotion`/`resolveDuration`/`resolveChartAnimationMs`, `SharedAxisPageRoute`, `FadeThroughPageRoute`, `FadeThroughSwitcher`, serta `AppMotion.pageTransitionsTheme` (mempertahankan `CupertinoPageTransitionsBuilder` untuk iOS/macOS).
+- **Widget Reusable (`lib/shared/widgets/`):** Membuat `TactilePress` (`tactile_press.dart`, `AnimatedScale` + drag-cancel aman + haptic opsional + `disableAnimations`), merefaktor `AnimatedTap` (`animated_tap.dart`) menjadi wrapper tipis ke `TactilePress`, membuat `RollingNumberText` (`rolling_number_text.dart`, `tabular-nums`, `FittedBox`, `isMasked` via `FadeThroughSwitcher`), serta `StaggeredEntrance` (`staggered_entrance.dart`, 1 controller + `Interval`, capped index, zero timer).
+- **Shell, Beranda, DataViz, & Isolasi Blur:** Memperbarui `FadeIndexedStack` (`AppMotion.fast` + `standard` + `disableAnimations`), `MainBottomNav` (hilangkan `easeOutBack` → `smoothOut` + `RepaintBoundary`), `VoiceRecordingOverlay` & `MainScreen` (`RepaintBoundary` pada pulse dot/spinner + stop `repeat()` saat `disableAnimations`), `AppGlassSheet` (`animationStyle`/`show` + `RepaintBoundary`), `HomeHeroCard` & `TodayBudgetCard` (`RollingNumberText` + `TactilePress` + `StaggeredEntrance`), serta animasi finite + `RepaintBoundary` di `BudgetArcGauge`, `RadialGoalRing`, `PacingProgressBar`, dan `SegmentedSplitBar`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (15 file); `flutter test --reporter=compact` **626/626 lulus** (+12 test baru di `test/widgets/app_motion_wave1_test.dart`).
+- **Chaos Note — Wave 1 AppMotion & Perbaikan Blur**:
+  1. Skenario: `RollingNumberText` menerima nilai `double.nan` dan nominal ekstrem `Rp 999.999.999.999` pada layar sempit `320×568` + `TextScaler.linear(2.0)`.
+     Titik gagal: `lib/shared/widgets/rolling_number_text.dart` (`_sanitize`, `FittedBox`).
+     Perilaku lama: Tidak ada sanitasi atau `RollingNumberText`; teks besar rawan overflow di layar sempit.
+     Perbaikan: Sanitasi `NaN`/`Infinity` → `0.0`, `AppTheme.tabularFigures`, `maxLines: 1`, dan `FittedBox(fit: BoxFit.scaleDown)`.
+     Bukti: `chaos: NaN/Infinity dan nominal besar aman di 320x568 + TextScaler 2.0` (lulus).
+  2. Skenario: `StaggeredEntrance` dengan `index: 999` di-`dispose()` di tengah animasi (50ms), serta `VoiceRecordingOverlay` diuji dengan `pumpAndSettle()` saat `disableAnimations: true`.
+     Titik gagal: `lib/shared/widgets/staggered_entrance.dart`, `lib/features/shell/widgets/voice_recording_overlay.dart`, `lib/features/shell/screens/main_screen.dart`.
+     Perilaku lama: Stagger berbasis `Future.delayed` rawan *pending timer*, dan `pulseController.repeat()` menggantung `pumpAndSettle()`.
+     Perbaikan: `StaggeredEntrance` berbasis 1 `AnimationController` + `Interval` capped `maxStaggerIndex = 6` (0 timer); `VoiceRecordingOverlay` & `MainScreen` menghentikan loop saat `disableAnimations == true`.
+     Bukti: `chaos: index ekstrem ter-cap dan dispose di tengah animasi nol pending timer`, `VoiceRecordingOverlay tidak menggantung pumpAndSettle saat disableAnimations` (lulus).
+
+## Recently Completed (2026-12-13) — Redesain Onboarding (First-Launch) & Transisi Wizard Planner
+
+- **Desain FigCraft:** Halaman baru `00 · Onboarding & First-Launch` pada `Money Tracker.figcraft` berisi 4 frame `390×844` (Slide 1–3 Onboarding + Frame 04 Transisi Wizard Step 1 mode onboarding) + ekspor PNG `money-tracker-00-onboarding-states.png`.
+- **Implementasi Flutter (`onboarding_screen.dart`, `onboarding_visual_stages.dart`, `onboarding_privacy_sheet.dart`):**
+  - Mengganti onboarding lama berbasis emoji dengan 3 slide *UI-as-Illustration* di atas `PastelMeshBackground` & `GlassCard` (`OnboardingOpticalStage`, `OnboardingAiInsightStage`, `OnboardingPlannerTiersStage`), tipografi `Plus Jakarta Sans` + `AppTheme.tabularFigures`, tanpa emoji/ilustrasi kartun.
+  - Slide 3 memisahkan secara tegas Primary CTA `#141824` `"Mulai Susun Rencana"` (masuk ke `FinancialPlannerWizardScreen(isOnboardingFlow: true)`), aksi sekunder bersih `"Lewati dulu, langsung ke Beranda"` (menandai onboarding & initial planner selesai via `PlannerOnboardingNavigator.completeAndGoHome`), catatan mikro `12px`, serta tautan `OnboardingPrivacySheet` (`AppGlassSheet`).
+  - `PlannerTopBar` (`planner_ui_parts.dart`) & `FinancialPlannerWizardScreen` menyembunyikan tombol kembali kiri-atas khusus Langkah 1 mode onboarding (`showBackButton: !(widget.isOnboardingFlow && _step == 0)`), sambil mempertahankan proteksi `PopScope` & tombol `Lewati`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning pada seluruh file baru/ubah; `flutter test --reporter=compact` **614/614 lulus** (`onboarding_screen_test.dart` + `initial_planner_flow_navigation_test.dart`).
+- **Chaos Note — Redesain Onboarding (First-Launch)**:
+  1. Skenario: Penulisan Hive gagal (`FakeHiveService.failAfterWrites = 0`) saat pengguna menekan `"Lewati dulu, langsung ke Beranda"` di Slide 3.
+     Titik gagal: `lib/features/settings/screens/onboarding_screen.dart` (`_markOnboardingSeenSafely`, `_skipDirectlyToHome`) & `PlannerOnboardingNavigator`.
+     Perilaku lama: `setOnboardingSeen()` yang melempar error dapat menghentikan navigasi dan menjebak pengguna di layar onboarding.
+     Perbaikan: Guard `_isSubmitting` anti double-tap + `try/catch` yang mencatat `AppLogger.warn` lalu tetap menyelesaikan navigasi ke root `MainScreen`.
+     Bukti: `chaos: gagal menulis Hive saat keluar onboarding tidak menjebak pengguna` (lulus).
+  2. Skenario: Seluruh 3 slide onboarding dirender pada layar sempit `320×568` dengan `TextScaler.linear(2.0)`.
+     Titik gagal: `lib/features/settings/widgets/onboarding_visual_stages.dart` (`_ReceiptItemRow`, `OnboardingAiInsightStage`, `_SecondaryTierCard`) & `lib/features/settings/screens/onboarding_screen.dart` (`_OnboardingTopBar`, `_OnboardingBottomDock`).
+     Perilaku lama: Merah sebelum perbaikan — `RenderFlex overflowed` 64–150px pada baris struk, pill mode AI, header `Langkah akhir`, dan dock bawah Slide 3.
+     Perbaikan: Membungkus elemen teks/pill kanan dengan `Flexible` + `TextOverflow.ellipsis` dan membatasi `_OnboardingBottomDock` dalam `ConstrainedBox` + `SingleChildScrollView`.
+     Bukti: `chaos: seluruh 3 slide onboarding aman bebas overflow di 320x568 + TextScaler 2.0` (merah sebelum, hijau sesudah).
+
+## Recently Completed (2026-12-13) — Integrasi Financial Planner ke Alur First-Launch
+
+- **Flag & Proteksi Migrasi:** `SettingsProvider` menyimpan `initial_planner_flow_completed` (default `false`) dengan `hasCompletedInitialPlannerFlow`/`markInitialPlannerFlowCompleted()`. `InitialPlannerFlowResolver` hanya menampilkan wizard bila belum ada transaksi, target, anggaran, maupun `activePlan`; pengguna lama otomatis ditandai selesai dan langsung ke `MainScreen`, termasuk saat penulisan flag gagal.
+- **Integrasi Startup:** `bootstrapApp` menghitung `showInitialPlanner` sebelum `runApp`; `MyApp` menampilkan wizard sebagai home untuk pengguna baru yang sudah melewati onboarding, sedangkan `OnboardingScreen.showPlannerAfterOnboarding` menyambungkan wizard tepat setelah langkah akhir onboarding.
+- **Kontrak Navigasi Anti Black Screen:** `PlannerOnboardingNavigator` memusatkan penandaan selesai + `pushAndRemoveUntil(MainScreen)`. Jalur `Lewati`, `Terapkan Rencana Ini`, `Simpan Draf & Lanjut Nanti`, dan `Bedah Rencana dengan AI` memakai kontrak ini; jalur AI menghasilkan stack `[MainScreen, AiAssistantScreen]`. Wizard memakai `PopScope` + dialog konfirmasi pada Step 1.
+- **Restore Draf:** `FinancialPlanProvider.ready` memungkinkan wizard menunggu pemuatan Hive; mode onboarding langsung mengisi draf `wizard_draft` pada langkah terakhir tanpa banner resume. `Simpan Draf & Lanjut Nanti` tetap keluar aman walau penulisan draf gagal, agar pengguna tidak terjebak.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **609/609 lulus**.
+- **Chaos Note — Integrasi Planner First-Launch**:
+  1. Skenario: pengguna menekan Back fisik di Step 1 saat wizard menjadi root stack.
+     Titik gagal: `lib/features/planner/screens/financial_planner_wizard_screen.dart` (`PopScope`, `_handleBack`).
+     Perilaku lama: `Navigator.pop()` mengosongkan stack dan meninggalkan layar hitam.
+     Perbaikan: `PopScope(canPop: false)` + dialog `Lewati penyusunan rencana?`; konfirmasi keluar lewat `pushAndRemoveUntil(MainScreen)`.
+     Bukti: `Back fisik di Step 1 menampilkan dialog, bukan layar kosong`, `Lewati di AppBar mendarat di root MainScreen` (lulus).
+  2. Skenario: pengguna lama update aplikasi dengan transaksi atau `activePlan`, tetapi flag first-launch masih `false`; penulisan flag migrasi juga bisa gagal.
+     Titik gagal: `lib/services/initial_planner_flow_resolver.dart` (`shouldShowPlannerOnboarding`).
+     Perilaku lama: pengguna lama dipaksa mengisi wizard dan kehilangan konteks data yang sudah ada.
+     Perbaikan: deteksi data eksisting lalu tandai selesai; kegagalan tulis flag tetap memilih skip ke `MainScreen`.
+     Bukti: `pengguna lama dengan transaksi otomatis dilewati`, `pengguna lama dengan active plan otomatis dilewati`, `gagal menandai migrasi tetap tidak menjebak pengguna lama` (lulus).
+  3. Skenario: aplikasi ditutup paksa setelah sebagian wizard, sehingga `wizard_draft` tersisa.
+     Titik gagal: `lib/providers/financial_plan_provider.dart` (`ready`) dan `_restoreProviderState` di wizard.
+     Perilaku lama: draf tidak terbaca atau muncul banner resume yang membingungkan di alur pertama.
+     Perbaikan: onboarding menunggu provider siap lalu mengisi draf pada langkah terakhir tanpa banner.
+     Bukti: `draf tersimpan otomatis dilanjutkan tanpa banner resume` (lulus).
 
 ## Recently Completed (2026-12-07) — Langganan Rutin Berbasis Konfirmasi & Pengingat
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +7,10 @@ import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/animated_tap.dart';
+import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Hero Home bergaya Clean Open Glass (60-30-10 Electric Cobalt):
@@ -79,15 +82,12 @@ class HomeHeroCard extends StatelessWidget {
         );
 
         final heroLabel = showKekayaan ? 'Total Kekayaan' : 'Saldo Tersedia';
+        final heroValue = showKekayaan ? totalWealth : availableCash;
 
-        final displayAmount =
-            hideAmount
-                ? 'Rp •••••'
-                : currencyFormat.format(
-                  showKekayaan ? totalWealth : availableCash,
-                );
-
-        return Column(
+        return StaggeredEntrance(
+          index: 0,
+          duration: AppMotion.normal,
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Mode Switcher Kaca + Tombol Filter (rata kanan)
@@ -125,9 +125,11 @@ class HomeHeroCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GestureDetector(
+                    TactilePress(
                       key: const Key('home_filter_toggle'),
                       onTap: onFilterTap,
+                      pressedScale: TactilePress.buttonScale,
+                      enableHaptic: true,
                       child: Container(
                         width: 42,
                         height: 42,
@@ -202,27 +204,26 @@ class HomeHeroCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+                      child: RollingNumberText(
+                        value: heroValue,
+                        formatter: (v) => currencyFormat.format(v.round()),
+                        isMasked: hideAmount,
+                        maskedText: 'Rp •••••',
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          displayAmount,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: const TextStyle(
-                            color: AppTheme.deepInk,
-                            fontSize: 38,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1.1,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
+                        style: const TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 38,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.1,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GestureDetector(
+                    TactilePress(
                       key: const Key('home_visibility_toggle'),
                       onTap: () => settings.setHideAmount(!hideAmount),
+                      pressedScale: TactilePress.buttonScale,
+                      enableHaptic: true,
                       child: Container(
                         width: 34,
                         height: 34,
@@ -339,15 +340,8 @@ class HomeHeroCard extends StatelessWidget {
                   ),
                 ],
               ],
-            )
-            .animate()
-            .fadeIn(duration: 360.ms, curve: Curves.easeOut)
-            .slideY(
-              begin: 0.06,
-              end: 0,
-              duration: 360.ms,
-              curve: Curves.easeOutQuad,
-            );
+            ),
+        );
       },
     );
   }

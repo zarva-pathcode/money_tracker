@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 
+/// IndexedStack dengan transisi fade halus (`AppMotion.fast` +
+/// `AppMotion.standard`) yang patuh pada `MediaQuery.disableAnimationsOf`.
 class FadeIndexedStack extends StatefulWidget {
   final int index;
   final List<Widget> children;
@@ -9,7 +12,7 @@ class FadeIndexedStack extends StatefulWidget {
     super.key,
     required this.index,
     required this.children,
-    this.duration = const Duration(milliseconds: 250),
+    this.duration = AppMotion.fast,
   });
 
   @override
@@ -19,19 +22,44 @@ class FadeIndexedStack extends StatefulWidget {
 class _FadeIndexedStackState extends State<FadeIndexedStack>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  late Animation<double> _opacity;
+  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
-    _controller.forward();
+    _opacity = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.standard,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      if (AppMotion.shouldReduceMotion(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward();
+      }
+    }
   }
 
   @override
   void didUpdateWidget(FadeIndexedStack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (widget.index != oldWidget.index) {
-      _controller.forward(from: 0.0);
+      if (AppMotion.shouldReduceMotion(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
     }
   }
 
@@ -43,9 +71,10 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _controller,
-      child: IndexedStack(index: widget.index, children: widget.children),
-    );
+    final stack = IndexedStack(index: widget.index, children: widget.children);
+    if (AppMotion.shouldReduceMotion(context)) {
+      return stack;
+    }
+    return FadeTransition(opacity: _opacity, child: stack);
   }
 }

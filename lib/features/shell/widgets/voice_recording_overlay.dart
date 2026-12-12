@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Overlay fullscreen bergaya Deep Ink Frosted Glass saat merekam suara (STT).
@@ -47,22 +48,36 @@ class VoiceRecordingOverlay extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AnimatedBuilder(
-                        animation: pulseController,
-                        builder: (_, _) {
-                          final scale = 0.9 + (pulseController.value * 0.25);
-                          return Transform.scale(
-                            scale: scale,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.redDanger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          );
-                        },
+                      RepaintBoundary(
+                        child:
+                            AppMotion.shouldReduceMotion(context)
+                                ? Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: AppTheme.redDanger,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                                : AnimatedBuilder(
+                                  animation: pulseController,
+                                  builder: (_, child) {
+                                    final scale =
+                                        0.9 + (pulseController.value * 0.25);
+                                    return Transform.scale(
+                                      scale: scale,
+                                      child: child,
+                                    );
+                                  },
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppTheme.redDanger,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
                       ),
                       const SizedBox(width: 8),
                       const Text(
@@ -147,13 +162,18 @@ class VoiceRecordingOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 36),
 
-                // Zona batal geser ke atas
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
+                // Zona batal geser ke atas (diisolasi agar tidak re-blur fullscreen)
+                RepaintBoundary(
+                  child: AnimatedContainer(
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotion.fast,
+                    ),
+                    curve: AppMotion.standard,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   decoration: BoxDecoration(
                     color:
                         isCancelling
@@ -196,6 +216,7 @@ class VoiceRecordingOverlay extends StatelessWidget {
                     ],
                   ),
                 ),
+                ),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: 140,
@@ -234,49 +255,54 @@ class VoiceProcessingOverlay extends StatelessWidget {
           child: Container(
             color: AppTheme.deepInk.withValues(alpha: 0.65),
             child: Center(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 40),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 28,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.white,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.deepInk.withValues(alpha: 0.18),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3.5,
-                        color: AppTheme.electricCobalt,
+              child: RepaintBoundary(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 28,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.white,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.deepInk.withValues(alpha: 0.18),
+                        blurRadius: 28,
+                        offset: const Offset(0, 10),
                       ),
-                    ),
-                    SizedBox(height: 18),
-                    Text(
-                      'Memproses transaksi...',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.deepInk,
+                    ],
+                  ),
+                  child: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3.5,
+                          color: AppTheme.electricCobalt,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Harap tunggu sebentar',
-                      style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
-                    ),
-                  ],
+                      SizedBox(height: 18),
+                      Text(
+                        'Memproses transaksi...',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.deepInk,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Harap tunggu sebentar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 double _sanitizeUnit(double value) {
@@ -37,18 +38,29 @@ class BudgetArcGauge extends StatelessWidget {
                 ? AppTheme.amberWarning
                 : AppTheme.electricCobalt);
 
+    final duration = AppMotion.resolveDuration(context, AppMotion.slow);
+
     return SizedBox(
       width: size,
       height: size * 0.62,
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          CustomPaint(
-            size: Size(size, size * 0.56),
-            painter: _BudgetArcPainter(
-              progress: safeProgress,
-              pacingProgress: safePacing,
-              accentColor: accentColor,
+          RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: safeProgress),
+              duration: duration,
+              curve: AppMotion.smoothOut,
+              builder: (context, animatedProgress, _) {
+                return CustomPaint(
+                  size: Size(size, size * 0.56),
+                  painter: _BudgetArcPainter(
+                    progress: animatedProgress,
+                    pacingProgress: safePacing,
+                    accentColor: accentColor,
+                  ),
+                );
+              },
             ),
           ),
           Padding(
@@ -189,18 +201,28 @@ class RadialGoalRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safe = _sanitizeUnit(progress);
+    final duration = AppMotion.resolveDuration(context, AppMotion.slow);
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          CustomPaint(
-            size: Size(size, size),
-            painter: _RadialRingPainter(
-              progress: safe,
-              color: color,
-              strokeWidth: strokeWidth,
+          RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: safe),
+              duration: duration,
+              curve: AppMotion.smoothOut,
+              builder: (context, animatedProgress, _) {
+                return CustomPaint(
+                  size: Size(size, size),
+                  painter: _RadialRingPainter(
+                    progress: animatedProgress,
+                    color: color,
+                    strokeWidth: strokeWidth,
+                  ),
+                );
+              },
             ),
           ),
           Text(
@@ -315,16 +337,32 @@ class PacingProgressBar extends StatelessWidget {
                 ),
               ),
               if (safeProgress > 0 && width > 0)
-                Container(
-                  key: const ValueKey('pacing_progress_fill'),
-                  width: math.min(
-                    width,
-                    math.max(height, width * safeProgress),
-                  ),
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(height / 2),
+                RepaintBoundary(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: safeProgress),
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotion.slow,
+                    ),
+                    curve: AppMotion.smoothOut,
+                    builder: (context, animatedProgress, _) {
+                      final fillWidth =
+                          animatedProgress <= 0
+                              ? 0.0
+                              : math.min(
+                                width,
+                                math.max(height, width * animatedProgress),
+                              );
+                      return Container(
+                        key: const ValueKey('pacing_progress_fill'),
+                        width: fillWidth,
+                        height: height,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(height / 2),
+                        ),
+                      );
+                    },
                   ),
                 ),
               if (markerLeft != null && width > 8)
@@ -392,22 +430,40 @@ class SegmentedSplitBar extends StatelessWidget {
       );
     }
 
-    return Row(
-      children: [
-        for (int i = 0; i < valid.length; i++) ...[
-          Expanded(
-            flex: math.max(1, ((valid[i].value / total) * 1000).round()),
-            child: Container(
-              height: height,
-              decoration: BoxDecoration(
-                color: valid[i].color,
-                borderRadius: BorderRadius.circular(height / 2),
-              ),
+    final duration = AppMotion.resolveDuration(context, AppMotion.slow);
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: duration,
+        curve: AppMotion.smoothOut,
+        builder: (context, factor, child) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(height / 2),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: factor.clamp(0.001, 1.0),
+              child: child,
             ),
-          ),
-          if (i < valid.length - 1) const SizedBox(width: 4),
-        ],
-      ],
+          );
+        },
+        child: Row(
+          children: [
+            for (int i = 0; i < valid.length; i++) ...[
+              Expanded(
+                flex: math.max(1, ((valid[i].value / total) * 1000).round()),
+                child: Container(
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: valid[i].color,
+                    borderRadius: BorderRadius.circular(height / 2),
+                  ),
+                ),
+              ),
+              if (i < valid.length - 1) const SizedBox(width: 4),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

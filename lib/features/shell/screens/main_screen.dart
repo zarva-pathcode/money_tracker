@@ -19,6 +19,7 @@ import 'package:money_tracker/features/settings/screens/subscription_screen.dart
 import 'package:money_tracker/services/speech_service.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/main.dart';
@@ -207,11 +208,16 @@ class _MainScreenState extends State<MainScreen>
       return;
     }
 
+    if (!mounted) return;
     setState(() {
       _isRecording = true;
       _liveText = '';
     });
-    _pulseController.repeat(reverse: true);
+    if (!AppMotion.shouldReduceMotion(context)) {
+      _pulseController.repeat(reverse: true);
+    } else {
+      _pulseController.value = 0.5;
+    }
 
     _speechService.startListening(
       onResult: (text) {

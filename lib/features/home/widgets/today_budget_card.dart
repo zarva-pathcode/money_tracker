@@ -3,10 +3,11 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
-import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
@@ -55,10 +56,7 @@ class TodayBudgetCard extends StatelessWidget {
 
     final dayFraction = DateTime.now().hour / 24.0;
 
-    String mask(double amount) =>
-        hideAmount ? 'Rp •••' : Formatters.formatRupiah(amount);
-
-    return AnimatedTap(
+    return TactilePress(
       onTap: () => _showBreakdownBottomSheet(context, info, hideAmount),
       child: GlassCard(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 11),
@@ -131,39 +129,56 @@ class TodayBudgetCard extends StatelessWidget {
                             letterSpacing: -0.3,
                           ),
                         )
-                        : Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text:
-                                    isOver
-                                        ? 'Lebih ${mask(info.globalRemainingToday.abs())}'
-                                        : mask(info.globalRemainingToday),
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color:
+                        : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            RollingNumberText(
+                              value:
+                                  isOver
+                                      ? info.globalRemainingToday.abs()
+                                      : info.globalRemainingToday,
+                              formatter:
+                                  (v) =>
                                       isOver
-                                          ? AppTheme.redDanger
-                                          : AppTheme.deepInk,
-                                  letterSpacing: -0.3,
-                                  fontFeatures: AppTheme.tabularFigures,
-                                ),
+                                          ? 'Lebih ${Formatters.formatRupiah(v)}'
+                                          : Formatters.formatRupiah(v),
+                              isMasked: hideAmount,
+                              maskedText: isOver ? 'Lebih Rp •••' : 'Rp •••',
+                              fitScaleDown: false,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    isOver
+                                        ? AppTheme.redDanger
+                                        : AppTheme.deepInk,
+                                letterSpacing: -0.3,
                               ),
-                              TextSpan(
-                                text: '  /  ${mask(info.globalDailyAllowance)}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.slateText,
-                                  letterSpacing: -0.2,
-                                  fontFeatures: AppTheme.tabularFigures,
-                                ),
+                            ),
+                            const Text(
+                              '  /  ',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateText,
                               ),
-                            ],
-                          ),
-                          maxLines: 1,
-                          softWrap: false,
+                            ),
+                            RollingNumberText(
+                              value: info.globalDailyAllowance,
+                              formatter: (v) => Formatters.formatRupiah(v),
+                              isMasked: hideAmount,
+                              maskedText: 'Rp •••',
+                              fitScaleDown: false,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateText,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
                         ),
               ),
             ),
@@ -188,6 +203,7 @@ class TodayBudgetCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: AppGlassSheet.animationStyle(context),
       backgroundColor: Colors.transparent,
       barrierColor: AppGlassSheet.barrierColor,
       builder:

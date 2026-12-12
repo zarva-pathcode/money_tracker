@@ -875,6 +875,7 @@ void main() {
             ),
           ),
         );
+        await tester.pumpAndSettle();
         expect(fillFinder, findsOneWidget);
         expect(tester.getSize(fillFinder), const Size(8.0, 8.0));
 

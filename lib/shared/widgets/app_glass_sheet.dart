@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Wadah Bottom Sheet Floating Frosted Glass (selaras FigCraft `03 · Key Flows & Sheets`).
@@ -10,6 +11,36 @@ import 'package:money_tracker/themes/app_theme.dart';
 class AppGlassSheet extends StatelessWidget {
   /// Scrim dingin ringan (14% alpha) agar latar layar asal tetap tajam & terbaca.
   static const Color barrierColor = Color(0x24141824);
+
+  /// Gaya animasi modal bottom sheet yang ringkas (~260ms masuk, 180ms keluar)
+  /// dan otomatis instan saat `MediaQuery.disableAnimationsOf` aktif, tanpa
+  /// animasi scale/opacity berat di atas wadah `BackdropFilter` sigma 24.
+  static AnimationStyle animationStyle(BuildContext context) {
+    return AnimationStyle(
+      duration: AppMotion.resolveDuration(context, AppMotion.sheet),
+      reverseDuration: AppMotion.resolveDuration(context, AppMotion.fast),
+    );
+  }
+
+  /// Helper pembuka modal bottom sheet kaca dengan durasi ringkas yang konsisten.
+  static Future<T?> show<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    bool isScrollControlled = true,
+    bool isDismissible = true,
+    bool enableDrag = true,
+  }) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: isScrollControlled,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      backgroundColor: Colors.transparent,
+      barrierColor: barrierColor,
+      sheetAnimationStyle: animationStyle(context),
+      builder: builder,
+    );
+  }
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -105,7 +136,7 @@ class AppGlassSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Flexible(child: child),
+                    Flexible(child: RepaintBoundary(child: child)),
                   ],
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Floating Frosted Glass Dock MainScreen: Beranda / Statistik / [FAB] / Rencana / Pengaturan.
@@ -41,39 +42,41 @@ class MainBottomNav extends StatelessWidget {
                 ),
               ],
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _MainNavItem(
-                  icon: HugeIcons.strokeRoundedHome01,
-                  label: 'Beranda',
-                  index: 0,
-                  currentIndex: currentIndex,
-                  onTap: () => onItemSelected(0),
-                ),
-                _MainNavItem(
-                  icon: HugeIcons.strokeRoundedChartColumn,
-                  label: 'Statistik',
-                  index: 1,
-                  currentIndex: currentIndex,
-                  onTap: () => onItemSelected(1),
-                ),
-                const SizedBox(width: 64),
-                _MainNavItem(
-                  icon: HugeIcons.strokeRoundedTarget02,
-                  label: 'Rencana',
-                  index: 2,
-                  currentIndex: currentIndex,
-                  onTap: () => onItemSelected(2),
-                ),
-                _MainNavItem(
-                  icon: HugeIcons.strokeRoundedSettings01,
-                  label: 'Pengaturan',
-                  index: 3,
-                  currentIndex: currentIndex,
-                  onTap: () => onItemSelected(3),
-                ),
-              ],
+            child: RepaintBoundary(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _MainNavItem(
+                    icon: HugeIcons.strokeRoundedHome01,
+                    label: 'Beranda',
+                    index: 0,
+                    currentIndex: currentIndex,
+                    onTap: () => onItemSelected(0),
+                  ),
+                  _MainNavItem(
+                    icon: HugeIcons.strokeRoundedChartColumn,
+                    label: 'Statistik',
+                    index: 1,
+                    currentIndex: currentIndex,
+                    onTap: () => onItemSelected(1),
+                  ),
+                  const SizedBox(width: 64),
+                  _MainNavItem(
+                    icon: HugeIcons.strokeRoundedTarget02,
+                    label: 'Rencana',
+                    index: 2,
+                    currentIndex: currentIndex,
+                    onTap: () => onItemSelected(2),
+                  ),
+                  _MainNavItem(
+                    icon: HugeIcons.strokeRoundedSettings01,
+                    label: 'Pengaturan',
+                    index: 3,
+                    currentIndex: currentIndex,
+                    onTap: () => onItemSelected(3),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -100,6 +103,8 @@ class _MainNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = currentIndex == index;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final duration = AppMotion.resolveDuration(context, AppMotion.fast);
     return Expanded(
       child: Tooltip(
         message: label,
@@ -115,8 +120,8 @@ class _MainNavItem extends StatelessWidget {
             customBorder: const CircleBorder(),
             child: Center(
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+                duration: duration,
+                curve: AppMotion.smoothOut,
                 width: isSelected ? 50 : 40,
                 height: isSelected ? 50 : 40,
                 decoration: BoxDecoration(
@@ -128,9 +133,9 @@ class _MainNavItem extends StatelessWidget {
                 ),
                 child: Center(
                   child: AnimatedScale(
-                    scale: isSelected ? 1.08 : 1.0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutBack,
+                    scale: (isSelected && !reduceMotion) ? 1.06 : 1.0,
+                    duration: duration,
+                    curve: AppMotion.smoothOut,
                     child: HugeIcon(
                       icon: icon,
                       color:

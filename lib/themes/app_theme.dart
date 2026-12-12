@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 
 /// Tema utama aplikasi Money Tracker v2:
 /// Sistem warna 60-30-10 (Ivory Fog · Deep Ink · Electric Cobalt)
@@ -156,5 +157,6 @@ class AppTheme {
       modalBarrierColor: Color(0x24141824),
       surfaceTintColor: Colors.transparent,
     ),
+    pageTransitionsTheme: AppMotion.pageTransitionsTheme,
   );
 }
