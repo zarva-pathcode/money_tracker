@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/ai_gateway_config.dart';
 import '../services/hive_service.dart';
+import '../services/initial_planner_flow_resolver.dart';
 import '../services/notification_service.dart';
 import '../utils/app_logger.dart';
 import '../main.dart';
@@ -203,6 +204,18 @@ class SettingsProvider with ChangeNotifier {
 
   Future<void> setOnboardingSeen() async {
     await _hiveService.setSetting('hasSeenOnboarding', false);
+  }
+
+  // --- Alur Financial Planner Awal ---
+  static const String initialPlannerFlowCompletedKey =
+      InitialPlannerFlowResolver.completionKey;
+
+  bool get hasCompletedInitialPlannerFlow =>
+      _hiveService.getSetting(initialPlannerFlowCompletedKey, false);
+
+  Future<void> markInitialPlannerFlowCompleted() async {
+    await _hiveService.setSetting(initialPlannerFlowCompletedKey, true);
+    notifyListeners();
   }
 
   // --- Hide Amount ---

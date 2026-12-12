@@ -15,12 +15,14 @@ class PlannerTopBar extends StatelessWidget {
     this.subtitle,
     required this.onBack,
     this.trailing,
+    this.showBackButton = true,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback onBack;
   final Widget? trailing;
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context) {
@@ -28,42 +30,44 @@ class PlannerTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
-          Semantics(
-            button: true,
-            label: 'Kembali',
-            child: ClipOval(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.8),
+          if (showBackButton) ...[
+            Semantics(
+              button: true,
+              label: 'Kembali',
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
                     ),
-                  ),
-                  child: IconButton(
-                    onPressed: onBack,
-                    tooltip: 'Kembali',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 40,
-                    ),
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowLeft02,
-                      color: AppTheme.deepInk,
-                      size: 18,
-                      strokeWidth: 1.8,
+                    child: IconButton(
+                      onPressed: onBack,
+                      tooltip: 'Kembali',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowLeft02,
+                        color: AppTheme.deepInk,
+                        size: 18,
+                        strokeWidth: 1.8,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

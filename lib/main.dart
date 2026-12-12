@@ -14,6 +14,7 @@ import 'providers/expense_provider.dart';
 import 'providers/financial_plan_provider.dart';
 import 'providers/plan_provider.dart';
 import 'providers/budget_provider.dart';
+import 'features/planner/screens/financial_planner_wizard_screen.dart';
 import 'features/shell/screens/main_screen.dart';
 import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
@@ -28,6 +29,7 @@ import 'services/gateway_ocr_service.dart';
 import 'services/gateway_planner_service.dart';
 import 'services/hive_service.dart';
 import 'services/hybrid_ocr_service.dart';
+import 'services/initial_planner_flow_resolver.dart';
 import 'services/local_ocr_service.dart';
 import 'services/receipt_ocr_service.dart';
 import 'services/savings_service.dart';
@@ -120,7 +122,30 @@ Future<void> bootstrapApp({HiveService Function()? hiveServiceFactory}) async {
     return;
   }
 
-  runApp(MyApp(isFirstTime: isFirstTime, hiveService: hiveService));
+  bool showInitialPlanner;
+  try {
+    showInitialPlanner =
+        await InitialPlannerFlowResolver(
+          hiveService: hiveService,
+          storage: FinancialPlanStorageService(),
+        ).shouldShowPlannerOnboarding();
+  } catch (error, stackTrace) {
+    AppLogger.warn(
+      'STARTUP',
+      'Gagal menentukan alur planner awal, lanjut ke beranda',
+      error,
+    );
+    AppLogger.debug('STARTUP', stackTrace.toString());
+    showInitialPlanner = false;
+  }
+
+  runApp(
+    MyApp(
+      isFirstTime: isFirstTime,
+      showInitialPlanner: showInitialPlanner,
+      hiveService: hiveService,
+    ),
+  );
 }
 
 Future<void> _runNonCriticalInit(
@@ -137,11 +162,13 @@ Future<void> _runNonCriticalInit(
 
 class MyApp extends StatefulWidget {
   final bool isFirstTime;
+  final bool showInitialPlanner;
   final HiveService hiveService;
 
   const MyApp({
     super.key,
     required this.isFirstTime,
+    required this.showInitialPlanner,
     required this.hiveService,
   });
 
@@ -425,7 +452,13 @@ class _MyAppState extends State<MyApp> {
               ),
               child:
                   widget.isFirstTime
-                      ? const OnboardingScreen()
+                      ? OnboardingScreen(
+                        showPlannerAfterOnboarding: widget.showInitialPlanner,
+                      )
+                      : widget.showInitialPlanner
+                      ? const FinancialPlannerWizardScreen(
+                        isOnboardingFlow: true,
+                      )
                       : const MainScreen(),
             );
           },

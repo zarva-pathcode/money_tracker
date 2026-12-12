@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
@@ -11,16 +13,25 @@ import 'package:money_tracker/services/gateway_planner_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/app_logger.dart';
 import 'package:provider/provider.dart';
 
 import '../widgets/planner_follow_up_view.dart';
 import '../widgets/planner_quota_warning_sheet.dart';
 import '../widgets/planner_ui_parts.dart';
 import 'financial_plan_result_screen.dart';
+import 'planner_onboarding_navigator.dart';
 
 /// Wizard 3 tahap Hybrid Smart Financial Planner dengan UX interaktif.
 class FinancialPlannerWizardScreen extends StatefulWidget {
-  const FinancialPlannerWizardScreen({super.key});
+  const FinancialPlannerWizardScreen({
+    super.key,
+    this.isOnboardingFlow = false,
+    this.onboardingHomeBuilder,
+  });
+
+  final bool isOnboardingFlow;
+  final WidgetBuilder? onboardingHomeBuilder;
 
   @override
   State<FinancialPlannerWizardScreen> createState() =>
@@ -35,6 +46,7 @@ class _FinancialPlannerWizardScreenState
   List<PlannerFollowUpAnswer> _answers = const <PlannerFollowUpAnswer>[];
   bool _showDraftBanner = false;
   String? _stepError;
+  bool _didRestoreProviderState = false;
 
   final _monthlyIncomeCtrl = TextEditingController();
   final _minIncomeCtrl = TextEditingController();
@@ -54,12 +66,41 @@ class _FinancialPlannerWizardScreenState
   @override
   void initState() {
     super.initState();
+    unawaited(_restoreProviderState());
+  }
+
+  Future<void> _restoreProviderState() async {
     final provider = context.read<FinancialPlanProvider>();
-    if (provider.draft != null) {
-      _showDraftBanner = true;
-    } else if (provider.activePlan != null) {
-      _hydrateFromInput(provider.activePlan!.input);
+    await provider.ready;
+    if (!mounted || _didRestoreProviderState) return;
+    _didRestoreProviderState = true;
+
+    final draft = provider.draft;
+    if (draft != null) {
+      if (widget.isOnboardingFlow) {
+        setState(() => _applyDraft(draft));
+      } else {
+        setState(() => _showDraftBanner = true);
+      }
+      return;
     }
+
+    final activePlan = provider.activePlan;
+    if (activePlan != null) {
+      setState(() => _hydrateFromInput(activePlan.input));
+    }
+  }
+
+  void _applyDraft(FinancialPlanDraft draft) {
+    _hydrateFromInput(draft.input);
+    _questions = draft.questions;
+    _answers = draft.answers;
+    _step =
+        draft.currentStep == 3 && draft.questions.isEmpty
+            ? 2
+            : draft.currentStep;
+    _showDraftBanner = false;
+    _stepError = null;
   }
 
   void _hydrateFromInput(FinancialPlanCoreInput src) {
@@ -233,9 +274,22 @@ class _FinancialPlannerWizardScreenState
 
     switch (action) {
       case PlannerQuotaWarningAction.saveDraft:
-        await _saveCurrentDraft(_step);
+        try {
+          await _saveCurrentDraft(_step);
+        } catch (error, stackTrace) {
+          AppLogger.warn(
+            'PLANNER',
+            'Gagal menyimpan draf saat keluar dari alur awal',
+            error,
+          );
+          AppLogger.debug('PLANNER', stackTrace.toString());
+        }
         if (!mounted) return;
-        Navigator.of(context).pop();
+        if (widget.isOnboardingFlow) {
+          await _skipOnboarding();
+        } else {
+          Navigator.of(context).pop();
+        }
       case PlannerQuotaWarningAction.openByok:
         final changed = await showByokSettingsSheet(context);
         if (!mounted || changed != true) return;
@@ -277,6 +331,8 @@ class _FinancialPlannerWizardScreenState
         builder:
             (_) => FinancialPlanResultScreen(
               profile: profile,
+              isOnboardingFlow: widget.isOnboardingFlow,
+              onboardingHomeBuilder: widget.onboardingHomeBuilder,
               onRepersonalize: () {
                 Navigator.of(context).pop();
                 _proceedToFollowUpOrWarning();
@@ -293,7 +349,7 @@ class _FinancialPlannerWizardScreenState
     }
   }
 
-  void _handleBack() {
+  Future<void> _handleBack() async {
     final planner = context.read<FinancialPlanProvider>();
     if (planner.isLoading) {
       planner.cancelRequest();
@@ -304,11 +360,60 @@ class _FinancialPlannerWizardScreenState
         _stepError = null;
         _step--;
       });
-    } else if (_step == 3) {
-      setState(() => _step = 2);
-    } else {
-      Navigator.of(context).pop();
+      return;
     }
+    if (_step == 3) {
+      setState(() => _step = 2);
+      return;
+    }
+    if (widget.isOnboardingFlow) {
+      await _confirmSkipOnboarding();
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmSkipOnboarding() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            key: const Key('planner_onboarding_exit_dialog'),
+            title: const Text('Lewati penyusunan rencana?'),
+            content: const Text(
+              'Draf yang sudah kamu isi tetap tersimpan dan bisa dilanjutkan '
+              'kapan saja dari menu Statistik atau Pengaturan.',
+            ),
+            actions: [
+              TextButton(
+                key: const Key('planner_onboarding_continue'),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Lanjut Isi'),
+              ),
+              FilledButton(
+                key: const Key('planner_onboarding_skip_confirm'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.deepInk,
+                  foregroundColor: AppTheme.white,
+                ),
+                child: const Text('Lewati ke Beranda'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || leave != true) return;
+    await _skipOnboarding();
+  }
+
+  Future<void> _skipOnboarding() async {
+    await PlannerOnboardingNavigator.completeAndGoHome(
+      context,
+      homeBuilder: widget.onboardingHomeBuilder,
+      message:
+          'Kamu bisa menyusun rencana finansial kapan saja di menu Statistik '
+          'atau Pengaturan',
+    );
   }
 
   @override
@@ -317,166 +422,186 @@ class _FinancialPlannerWizardScreenState
       (p) => p.isLoading,
     );
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: PastelMeshBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              PlannerTopBar(
-                title: 'Rencana Finansial',
-                subtitle: 'Langkah ${_step + 1} dari 4',
-                onBack: _handleBack,
-              ),
-              PlannerStepBar(currentStep: _step),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  children: [
-                    if (_showDraftBanner) ...[
-                      _DraftRestoreBanner(
-                        onResume: () {
-                          final d = context.read<FinancialPlanProvider>().draft;
-                          if (d != null) {
-                            setState(() {
-                              _hydrateFromInput(d.input);
-                              _questions = d.questions;
-                              _answers = d.answers;
-                              _step =
-                                  d.currentStep == 3 && d.questions.isEmpty
-                                      ? 2
-                                      : d.currentStep;
-                              _showDraftBanner = false;
-                            });
-                          }
-                        },
-                        onReset: () async {
-                          await context
-                              .read<FinancialPlanProvider>()
-                              .clearDraft();
-                          if (!mounted) return;
-                          setState(() => _showDraftBanner = false);
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                    if (isLoading)
-                      PlannerAiLoadingCard(
-                        title:
-                            _step < 3
-                                ? 'Menyiapkan pertanyaan personal...'
-                                : 'Menyusun strategi keuanganmu...',
-                        subtitle:
-                            _step < 3
-                                ? 'AI sedang membaca profil arus kasmu untuk menyesuaikan pertanyaan.'
-                                : 'Menggabungkan jawabanmu dengan mesin perhitungan Rupiah.',
-                        onCancel:
-                            () =>
-                                context
-                                    .read<FinancialPlanProvider>()
-                                    .cancelRequest(),
-                      )
-                    else
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        child: KeyedSubtree(
-                          key: ValueKey(_step),
-                          child: switch (_step) {
-                            0 => _buildStep1(),
-                            1 => _buildStep2(),
-                            2 => _buildStep3(),
-                            _ => PlannerFollowUpView(
-                              questions: _questions,
-                              initialAnswers: _answers,
-                              isSubmitting: isLoading,
-                              onSubmit: _submitFollowUp,
+    return PopScope(
+      canPop: !widget.isOnboardingFlow,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        unawaited(_handleBack());
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: PastelMeshBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                PlannerTopBar(
+                  title: 'Rencana Finansial',
+                  subtitle: 'Langkah ${_step + 1} dari 4',
+                  onBack: _handleBack,
+                  showBackButton: !(widget.isOnboardingFlow && _step == 0),
+                  trailing:
+                      widget.isOnboardingFlow
+                          ? TextButton(
+                            key: const Key('planner_skip_button'),
+                            onPressed: _skipOnboarding,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.slateText,
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                             ),
+                            child: const Text(
+                              'Lewati',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          )
+                          : null,
+                ),
+                PlannerStepBar(currentStep: _step),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    children: [
+                      if (_showDraftBanner) ...[
+                        _DraftRestoreBanner(
+                          onResume: () {
+                            final d =
+                                context.read<FinancialPlanProvider>().draft;
+                            if (d != null) {
+                              setState(() => _applyDraft(d));
+                            }
+                          },
+                          onReset: () async {
+                            await context
+                                .read<FinancialPlanProvider>()
+                                .clearDraft();
+                            if (!mounted) return;
+                            setState(() => _showDraftBanner = false);
                           },
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              if (_step < 3 && !isLoading)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.white.withValues(alpha: 0.72),
-                    border: Border(
-                      top: BorderSide(
-                        color: AppTheme.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_stepError != null) ...[
-                        Text(
-                          _stepError!,
-                          key: const Key('planner_step_error'),
-                          style: const TextStyle(
-                            color: AppTheme.redDanger,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(height: 14),
+                      ],
+                      if (isLoading)
+                        PlannerAiLoadingCard(
+                          title:
+                              _step < 3
+                                  ? 'Menyiapkan pertanyaan personal...'
+                                  : 'Menyusun strategi keuanganmu...',
+                          subtitle:
+                              _step < 3
+                                  ? 'AI sedang membaca profil arus kasmu untuk menyesuaikan pertanyaan.'
+                                  : 'Menggabungkan jawabanmu dengan mesin perhitungan Rupiah.',
+                          onCancel:
+                              () =>
+                                  context
+                                      .read<FinancialPlanProvider>()
+                                      .cancelRequest(),
+                        )
+                      else
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: KeyedSubtree(
+                            key: ValueKey(_step),
+                            child: switch (_step) {
+                              0 => _buildStep1(),
+                              1 => _buildStep2(),
+                              2 => _buildStep3(),
+                              _ => PlannerFollowUpView(
+                                questions: _questions,
+                                initialAnswers: _answers,
+                                isSubmitting: isLoading,
+                                onSubmit: _submitFollowUp,
+                              ),
+                            },
                           ),
                         ),
-                        const SizedBox(height: 8),
-                      ],
-                      Row(
-                        children: [
-                          if (_step > 0) ...[
-                            OutlinedButton(
-                              key: const Key('planner_prev_button'),
-                              onPressed: _handleBack,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.deepInk,
-                                minimumSize: const Size(0, 50),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Kembali',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          Expanded(
-                            child: FilledButton(
-                              key: const Key('planner_next_button'),
-                              onPressed: _nextFromStep,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.electricCobalt,
-                                foregroundColor: AppTheme.white,
-                                minimumSize: const Size.fromHeight(50),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                _step < 2 ? 'Lanjut' : 'Lanjut ke Pendalaman AI',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
-            ],
+                if (_step < 3 && !isLoading)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.white.withValues(alpha: 0.72),
+                      border: Border(
+                        top: BorderSide(
+                          color: AppTheme.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_stepError != null) ...[
+                          Text(
+                            _stepError!,
+                            key: const Key('planner_step_error'),
+                            style: const TextStyle(
+                              color: AppTheme.redDanger,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Row(
+                          children: [
+                            if (_step > 0) ...[
+                              OutlinedButton(
+                                key: const Key('planner_prev_button'),
+                                onPressed: _handleBack,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppTheme.deepInk,
+                                  minimumSize: const Size(0, 50),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: const Text(
+                                  'Kembali',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              child: FilledButton(
+                                key: const Key('planner_next_button'),
+                                onPressed: _nextFromStep,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTheme.electricCobalt,
+                                  foregroundColor: AppTheme.white,
+                                  minimumSize: const Size.fromHeight(50),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  _step < 2
+                                      ? 'Lanjut'
+                                      : 'Lanjut ke Pendalaman AI',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -594,7 +719,8 @@ class _FinancialPlannerWizardScreenState
                       selected: _input.dependentStatus == dep,
                       onTap:
                           () => setState(
-                            () => _input = _input.copyWith(dependentStatus: dep),
+                            () =>
+                                _input = _input.copyWith(dependentStatus: dep),
                           ),
                     ),
                 ],
@@ -900,10 +1026,7 @@ class _DraftRestoreBanner extends StatelessWidget {
                 ),
                 child: const Text('Lanjutkan Draf'),
               ),
-              TextButton(
-                onPressed: onReset,
-                child: const Text('Mulai Ulang'),
-              ),
+              TextButton(onPressed: onReset, child: const Text('Mulai Ulang')),
             ],
           ),
         ],

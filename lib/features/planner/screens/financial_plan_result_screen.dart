@@ -13,6 +13,7 @@ import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
 import '../widgets/planner_ui_parts.dart';
+import 'planner_onboarding_navigator.dart';
 
 /// Tahap 3: Halaman hasil diagnosis & strategi Hybrid Smart Financial Planner.
 class FinancialPlanResultScreen extends StatefulWidget {
@@ -21,11 +22,17 @@ class FinancialPlanResultScreen extends StatefulWidget {
     required this.profile,
     this.onRepersonalize,
     this.onRecalculate,
+    this.isOnboardingFlow = false,
+    this.onboardingHomeBuilder,
+    this.aiDeepDiveBuilder,
   });
 
   final FinancialPlanProfile profile;
   final VoidCallback? onRepersonalize;
   final VoidCallback? onRecalculate;
+  final bool isOnboardingFlow;
+  final WidgetBuilder? onboardingHomeBuilder;
+  final WidgetBuilder? aiDeepDiveBuilder;
 
   @override
   State<FinancialPlanResultScreen> createState() =>
@@ -61,6 +68,14 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
       selectedOptionId: _selectedOptionId,
     );
     if (!mounted) return;
+    if (widget.isOnboardingFlow) {
+      await PlannerOnboardingNavigator.completeAndGoHome(
+        context,
+        homeBuilder: widget.onboardingHomeBuilder,
+        message: 'Rencana keuangan diterapkan ke anggaran bulanan.',
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -73,7 +88,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
     Navigator.of(context).pop(true);
   }
 
-  void _openAiDeepDive(NumberFormat currency) {
+  Future<void> _openAiDeepDive(NumberFormat currency) async {
     final diag = widget.profile.diagnosis;
     final opt = _selectedOption;
     final prompt =
@@ -88,11 +103,30 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                 'tabungan ${currency.format(opt?.savingAmount ?? 0)}/bulan. '
                 'Apa risiko dan cara menjaganya tetap konsisten?';
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AiAssistantScreen(initialPrompt: prompt),
-      ),
-    );
+    final aiBuilder =
+        widget.aiDeepDiveBuilder ??
+        (_) => AiAssistantScreen(initialPrompt: prompt);
+    if (widget.isOnboardingFlow) {
+      await PlannerOnboardingNavigator.completeAndOpenAi(
+        context,
+        aiBuilder: aiBuilder,
+        homeBuilder: widget.onboardingHomeBuilder,
+      );
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: aiBuilder));
+  }
+
+  Future<void> _handleBack() async {
+    final navigator = Navigator.of(context);
+    if (widget.isOnboardingFlow && !navigator.canPop()) {
+      await PlannerOnboardingNavigator.completeAndGoHome(
+        context,
+        homeBuilder: widget.onboardingHomeBuilder,
+      );
+      return;
+    }
+    navigator.pop();
   }
 
   @override
@@ -116,7 +150,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
             children: [
               PlannerTopBar(
                 title: 'Hasil Rencana',
-                onBack: () => Navigator.of(context).pop(),
+                onBack: _handleBack,
                 trailing:
                     widget.onRecalculate != null
                         ? TextButton(
@@ -152,7 +186,8 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                     const SizedBox(height: 14),
                     _DiagnosisHeroCard(
                       diagnosis: diag,
-                      currentEmergencyFund: widget.profile.input.currentEmergencyFund,
+                      currentEmergencyFund:
+                          widget.profile.input.currentEmergencyFund,
                       currency: currency,
                     ),
                     const SizedBox(height: 18),
@@ -172,7 +207,11 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      for (var i = 0; i < widget.profile.options.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < widget.profile.options.length;
+                        i++
+                      ) ...[
                         if (i > 0) const SizedBox(height: 10),
                         _OptionCard(
                           option: widget.profile.options[i],
@@ -490,10 +529,7 @@ class _SourceBadgeBanner extends StatelessWidget {
               ),
               child: const Text(
                 'Personalisasi Ulang dengan AI',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -540,9 +576,7 @@ class _DiagnosisHeroCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.deepInk,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: AppTheme.white.withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: AppTheme.white.withValues(alpha: 0.08)),
         boxShadow: [
           BoxShadow(
             color: AppTheme.deepInk.withValues(alpha: 0.16),
@@ -965,7 +999,9 @@ class _OptionCard extends StatelessWidget {
                         color: AppTheme.cobaltTint,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: AppTheme.electricCobalt.withValues(alpha: 0.22),
+                          color: AppTheme.electricCobalt.withValues(
+                            alpha: 0.22,
+                          ),
                         ),
                       ),
                       child: const Text(
@@ -987,10 +1023,7 @@ class _OptionCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 option.tagline,
-                style: const TextStyle(
-                  color: AppTheme.slateText,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: AppTheme.slateText, fontSize: 12),
               ),
             ],
             const SizedBox(height: 10),
@@ -1145,7 +1178,8 @@ class _CategoryBudgetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Constants.getCategoryStyle(category);
-    final ratio = totalSpending > 0 ? (amount / totalSpending).clamp(0.0, 1.0) : 0.0;
+    final ratio =
+        totalSpending > 0 ? (amount / totalSpending).clamp(0.0, 1.0) : 0.0;
     return Row(
       children: [
         Container(
@@ -1156,11 +1190,7 @@ class _CategoryBudgetRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
-            child: HugeIcon(
-              icon: style.hugeIcon,
-              color: style.color,
-              size: 14,
-            ),
+            child: HugeIcon(icon: style.hugeIcon, color: style.color, size: 14),
           ),
         ),
         const SizedBox(width: 10),

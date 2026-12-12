@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../models/ai_chat.dart';
@@ -22,7 +20,7 @@ class FinancialPlanProvider extends ChangeNotifier {
        _aiService = aiService,
        _onApplyCategoryBudgets = onApplyCategoryBudgets,
        _now = now ?? DateTime.now {
-    unawaited(load());
+    _ready = load();
   }
 
   final FinancialPlanStorageService _storage;
@@ -35,9 +33,11 @@ class FinancialPlanProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isApplying = false;
   bool _disposed = false;
+  late final Future<void> _ready;
 
   FinancialPlanProfile? get activePlan => _activePlan;
   FinancialPlanDraft? get draft => _draft;
+  Future<void> get ready => _ready;
   bool get isLoading => _isLoading;
   bool get isApplying => _isApplying;
 

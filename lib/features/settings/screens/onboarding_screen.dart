@@ -1,397 +1,534 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/features/planner/screens/financial_planner_wizard_screen.dart';
+import 'package:money_tracker/features/planner/screens/planner_onboarding_navigator.dart';
 import 'package:money_tracker/features/shell/screens/main_screen.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
-import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/main.dart';
+import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/app_logger.dart';
+import 'package:provider/provider.dart';
 
+import '../widgets/onboarding_privacy_sheet.dart';
+import '../widgets/onboarding_visual_stages.dart';
+
+/// Layar Onboarding (First-Launch) 3 slide bergaya Soft Glassmorphism &
+/// Pastel Mesh yang menyambung langsung ke Smart Financial Planner.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({
+    super.key,
+    this.showPlannerAfterOnboarding = false,
+    this.homeBuilder,
+  });
+
+  final bool showPlannerAfterOnboarding;
+
+  /// Override opsional untuk layar Beranda saat pengujian widget.
+  final WidgetBuilder? homeBuilder;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
+class _OnboardingSlideData {
+  const _OnboardingSlideData({
+    required this.title,
+    required this.subtitle,
+    required this.stage,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget stage;
+}
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
-  bool _isAgreed = false; // State untuk checkbox
+  bool _isSubmitting = false;
 
-  // Data Slide Onboarding
-  final List<Map<String, String>> _contents = [
-    {
-      "title": "Catat Pengeluaran",
-      "desc":
-          "Pantau kemana perginya uangmu setiap hari dengan mudah dan cepat.",
-      "icon": "📝",
-    },
-    {
-      "title": "Analisis Statistik",
-      "desc":
-          "Lihat grafik tren mingguan dan bulanan untuk mengatur budget lebih baik.",
-      "icon": "📊",
-    },
-    {
-      "title": "Aman & Offline",
-      "desc":
-          "Data tersimpan lokal di HP kamu. Privasi terjaga, tanpa perlu internet.",
-      "icon": "🔒",
-    },
+  static const List<_OnboardingSlideData> _slides = <_OnboardingSlideData>[
+    _OnboardingSlideData(
+      title: 'Catat pengeluaran dalam hitungan detik',
+      subtitle:
+          'Pindai struk otomatis atau catat manual secara offline, semua tersimpan aman di perangkatmu.',
+      stage: OnboardingOpticalStage(),
+    ),
+    _OnboardingSlideData(
+      title: 'Tanya kondisi keuanganmu kapan saja',
+      subtitle:
+          'Dapatkan analisis pengeluaran personal dari Asisten AI, lengkap dengan dukungan API Key pribadi.',
+      stage: OnboardingAiInsightStage(),
+    ),
+    _OnboardingSlideData(
+      title: 'Susun rencana finansial yang pas untukmu',
+      subtitle:
+          'Jawab beberapa pertanyaan singkat agar aplikasi menghitung batas anggaran dan target tabungan idealmu.',
+      stage: OnboardingPlannerTiersStage(),
+    ),
   ];
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _jumpToLastSlide() {
+    if (_isSubmitting) return;
+    _pageController.animateToPage(
+      _slides.length - 1,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _goToNextSlide() {
+    if (_isSubmitting) return;
+    _pageController.nextPage(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _markOnboardingSeenSafely(SettingsProvider settings) async {
+    try {
+      await settings.setOnboardingSeen();
+    } catch (error, stackTrace) {
+      AppLogger.warn(
+        'ONBOARDING',
+        'Gagal menyimpan status onboarding, lanjut navigasi',
+        error,
+      );
+      AppLogger.debug('ONBOARDING', stackTrace.toString());
+    }
+  }
+
+  Future<void> _startPlannerOrHome() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+
+    final settings = context.read<SettingsProvider>();
+    await _markOnboardingSeenSafely(settings);
+    if (!mounted) return;
+
+    if (widget.showPlannerAfterOnboarding &&
+        !settings.hasCompletedInitialPlannerFlow) {
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder:
+              (_) => FinancialPlannerWizardScreen(
+                isOnboardingFlow: true,
+                onboardingHomeBuilder: widget.homeBuilder,
+              ),
+        ),
+      );
+      return;
+    }
+
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: widget.homeBuilder ?? (_) => const MainScreen(),
+      ),
+    );
+    _handlePendingWidgetAfterOnboarding();
+  }
+
+  Future<void> _skipDirectlyToHome() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+
+    final settings = context.read<SettingsProvider>();
+    await _markOnboardingSeenSafely(settings);
+    if (!mounted) return;
+
+    await PlannerOnboardingNavigator.completeAndGoHome(
+      context,
+      homeBuilder: widget.homeBuilder,
+    );
+    _handlePendingWidgetAfterOnboarding();
+  }
+
+  void _handlePendingWidgetAfterOnboarding() {
+    if (pendingWidgetUri == null) return;
+    final uri = pendingWidgetUri!;
+    pendingWidgetUri = null;
+    final category = uri.queryParameters['category'];
+
+    // Beri jeda agar MainScreen selesai terpasang sebelum push layar transaksi.
+    Future.delayed(const Duration(milliseconds: 100), () {
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(
+          builder:
+              (_) => AddExpenseScreen(
+                preSelectedCategory: category == 'empty' ? null : category,
+              ),
+        ),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isLastPage = _currentIndex == _contents.length - 1;
+    final isLastPage = _currentIndex == _slides.length - 1;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. SKIP BUTTON (Hanya muncul jika bukan halaman terakhir)
-            Align(
-              alignment: Alignment.topRight,
-              child:
-                  !isLastPage
-                      ? TextButton(
-                        onPressed:
-                            () => _pageController.jumpToPage(
-                              _contents.length - 1,
-                            ),
-                        child: const Text(
-                          "Lewati",
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      )
-                      : const SizedBox(
-                        height: 48,
-                      ), // Spacer agar layout tidak naik
-            ),
-
-            // 2. PAGE VIEW (SLIDER)
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (index) {
-                  setState(() => _currentIndex = index);
-                },
-                itemCount: _contents.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          height: 180,
-                          width: 180,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).primaryColor.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Text(
-                              _contents[index]['icon']!,
-                              style: const TextStyle(fontSize: 80),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
-                        Text(
-                          _contents[index]['title']!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).primaryColor,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _contents[index]['desc']!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: Colors.grey,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+      backgroundColor: Colors.transparent,
+      body: PastelMeshBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              _OnboardingTopBar(
+                isLastPage: isLastPage,
+                onSkipToLast: _jumpToLastSlide,
               ),
-            ),
-
-            // 3. PRIVACY POLICY CHECKBOX (Hanya di Halaman Terakhir)
-            if (isLastPage)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                child: Row(
-                  crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start, // Agar checkbox sejajar teks atas
-                  children: [
-                    SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: Checkbox(
-                        value: _isAgreed,
-                        activeColor: Theme.of(context).primaryColor,
-                        onChanged: (val) {
-                          setState(() => _isAgreed = val ?? false);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                            height: 1.3,
-                          ),
-                          children: [
-                            const TextSpan(text: "Saya menyetujui "),
-                            TextSpan(
-                              text: "Kebijakan Privasi",
-                              style: TextStyle(
-                                color: Theme.of(context).primaryColor,
-                                fontWeight: FontWeight.bold,
-                                decoration: TextDecoration.underline,
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  onPageChanged: (index) {
+                    setState(() => _currentIndex = index);
+                  },
+                  itemCount: _slides.length,
+                  itemBuilder: (context, index) {
+                    final slide = _slides[index];
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: (constraints.maxHeight - 22).clamp(
+                                0,
+                                double.infinity,
                               ),
-                              recognizer:
-                                  TapGestureRecognizer()
-                                    ..onTap = () => _showPrivacyPolicy(context),
                             ),
-                            const TextSpan(
-                              text:
-                                  " dan menyadari bahwa data disimpan secara lokal di perangkat ini.",
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: slide.stage,
+                                ),
+                                const SizedBox(height: 16),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        slide.title,
+                                        style: const TextStyle(
+                                          color: AppTheme.deepInk,
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.28,
+                                          letterSpacing: -0.45,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        slide.subtitle,
+                                        style: const TextStyle(
+                                          color: AppTheme.slateText,
+                                          fontSize: 13.5,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
-
-            // 4. NAVIGATION AREA
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Dots Indicator
-                  Row(
-                    children: List.generate(
-                      _contents.length,
-                      (index) => _buildDot(index),
-                    ),
-                  ),
-
-                  // Tombol Next / Mulai
-                  ElevatedButton(
-                    onPressed: () {
-                      if (isLastPage) {
-                        if (_isAgreed) {
-                          _finishOnboarding();
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                "Mohon setujui kebijakan privasi untuk melanjutkan",
-                              ),
-                            ),
-                          );
-                        }
-                      } else {
-                        _pageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.ease,
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          isLastPage
-                              ? (_isAgreed
-                                  ? Theme.of(context).primaryColor
-                                  : Colors.grey[300])
-                              : Theme.of(context).primaryColor,
-                      foregroundColor:
-                          isLastPage
-                              ? (_isAgreed ? Colors.white : Colors.grey[500])
-                              : Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 16,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      elevation: (isLastPage && !_isAgreed) ? 0 : 2,
-                    ),
-                    child: Text(
-                      isLastPage ? "Mulai Sekarang" : "Lanjut",
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
+              _OnboardingBottomDock(
+                currentIndex: _currentIndex,
+                totalSlides: _slides.length,
+                isLastPage: isLastPage,
+                isSubmitting: _isSubmitting,
+                onNext: _goToNextSlide,
+                onStartPlanner: _startPlannerOrHome,
+                onSkipToHome: _skipDirectlyToHome,
+                onOpenPrivacy: () => OnboardingPrivacySheet.show(context),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildDot(int index) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      margin: const EdgeInsets.only(right: 8),
-      height: 8,
-      width: _currentIndex == index ? 24 : 8,
-      decoration: BoxDecoration(
-        color:
-            _currentIndex == index
-                ? Theme.of(context).primaryColor
-                : Colors.grey[300],
-        borderRadius: BorderRadius.circular(4),
+class _OnboardingTopBar extends StatelessWidget {
+  const _OnboardingTopBar({
+    required this.isLastPage,
+    required this.onSkipToLast,
+  });
+
+  final bool isLastPage;
+  final VoidCallback onSkipToLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.8),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.94)),
+            ),
+            child: const Center(
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedWallet01,
+                color: AppTheme.deepInk,
+                size: 14,
+                strokeWidth: 1.7,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Money Tracker',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppTheme.deepInk,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.15,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!isLastPage)
+            TextButton(
+              key: const Key('onboarding_skip_top_button'),
+              onPressed: onSkipToLast,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.slateText,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                'Lewati',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              ),
+            )
+          else
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(9999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+                child: const Text(
+                  'Langkah akhir',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppTheme.slateText,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
+}
 
-  void _showPrivacyPolicy(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder:
-          (context) => Container(
-            height:
-                MediaQuery.of(context).size.height * 0.7, // 70% tinggi layar
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+class _OnboardingBottomDock extends StatelessWidget {
+  const _OnboardingBottomDock({
+    required this.currentIndex,
+    required this.totalSlides,
+    required this.isLastPage,
+    required this.isSubmitting,
+    required this.onNext,
+    required this.onStartPlanner,
+    required this.onSkipToHome,
+    required this.onOpenPrivacy,
+  });
+
+  final int currentIndex;
+  final int totalSlides;
+  final bool isLastPage;
+  final bool isSubmitting;
+  final VoidCallback onNext;
+  final VoidCallback onStartPlanner;
+  final VoidCallback onSkipToHome;
+  final VoidCallback onOpenPrivacy;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxDockHeight = MediaQuery.sizeOf(context).height * 0.52;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxDockHeight),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(totalSlides, (index) {
+                    final active = index == currentIndex;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.only(right: 6),
+                      height: 6,
+                      width: active ? 28 : 8,
+                      decoration: BoxDecoration(
+                        color:
+                            active
+                                ? AppTheme.deepInk
+                                : AppTheme.deepInk.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(9999),
+                      ),
+                    );
+                  }),
                 ),
-                const Text(
-                  "Kebijakan Privasi",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildPolicyItem(
-                          "1. Pengumpulan Data",
-                          "Aplikasi ini tidak mengumpulkan, menyimpan, atau mengirimkan data pribadi Anda ke server eksternal manapun.",
-                        ),
-                        _buildPolicyItem(
-                          "2. Penyimpanan Lokal",
-                          "Seluruh data transaksi disimpan secara lokal di dalam memori perangkat Anda menggunakan teknologi Hive Database.",
-                        ),
-                        _buildPolicyItem(
-                          "3. Akses Internet",
-                          "Aplikasi ini tidak memerlukan koneksi internet untuk berfungsi utama.",
-                        ),
-                        _buildPolicyItem(
-                          "4. Keamanan",
-                          "Karena data disimpan di perangkat Anda, keamanan data bergantung pada keamanan fisik dan sistem penguncian perangkat Anda.",
-                        ),
-                        _buildPolicyItem(
-                          "5. Penghapusan Data",
-                          "Anda dapat menghapus seluruh data secara permanen melalui menu Pengaturan > Hapus Semua Data.",
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text("Saya Mengerti"),
+                Text(
+                  '${currentIndex + 1} / $totalSlides',
+                  style: const TextStyle(
+                    color: AppTheme.mutedText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ],
             ),
           ),
-    );
-  }
-
-  Widget _buildPolicyItem(String title, String content) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          const SizedBox(height: 14),
+          FilledButton(
+            key:
+                isLastPage
+                    ? const Key('onboarding_start_planner_button')
+                    : const Key('onboarding_next_button'),
+            onPressed:
+                isSubmitting ? null : (isLastPage ? onStartPlanner : onNext),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.deepInk,
+              foregroundColor: AppTheme.white,
+              disabledBackgroundColor: AppTheme.deepInk.withValues(alpha: 0.5),
+              minimumSize: const Size.fromHeight(54),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    isLastPage ? 'Mulai Susun Rencana' : 'Lanjut',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight02,
+                  color: AppTheme.white,
+                  size: 17,
+                  strokeWidth: 1.9,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            content,
-            style: const TextStyle(color: Colors.grey, height: 1.5),
-          ),
-        ],
+          if (isLastPage) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              key: const Key('onboarding_skip_to_home_button'),
+              onPressed: isSubmitting ? null : onSkipToHome,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.slateText,
+                minimumSize: const Size.fromHeight(42),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                'Lewati dulu, langsung ke Beranda',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Bisa diubah atau disusun ulang kapan saja di Statistik & Pengaturan.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppTheme.mutedText,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+            Center(
+              child: TextButton(
+                key: const Key('onboarding_privacy_link'),
+                onPressed: onOpenPrivacy,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.slateText,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Kebijakan Privasi',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          ],
+        ),
       ),
     );
-  }
-
-  void _finishOnboarding() async {
-    await context.read<SettingsProvider>().setOnboardingSeen();
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MainScreen()),
-      );
-
-      // If there was a pending widget click during onboarding, handle it now
-      if (pendingWidgetUri != null) {
-        final uri = pendingWidgetUri!;
-        pendingWidgetUri = null;
-
-        final category = uri.queryParameters['category'];
-
-        // Use a slight delay to ensure MainScreen is mounted
-        Future.delayed(const Duration(milliseconds: 100), () {
-          navigatorKey.currentState?.push(
-            MaterialPageRoute(
-              builder:
-                  (context) => AddExpenseScreen(
-                    preSelectedCategory: category == 'empty' ? null : category,
-                  ),
-            ),
-          );
-        });
-      }
-    }
   }
 }
