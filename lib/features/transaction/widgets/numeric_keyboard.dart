@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Custom Glass Numpad (3x4 + bar kontrol) bergaya Soft Glassmorphism.
@@ -140,14 +141,15 @@ class NumericKeyboard extends StatelessWidget {
 
   Widget _buildNumberBtn(String label) {
     return Expanded(
-      child: Material(
-        color:
-            transparentBackground
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => onKeyPressed(label),
+      child: TactilePress(
+        pressedScale: TactilePress.buttonScale,
+        enableHaptic: true,
+        onTap: () => onKeyPressed(label),
+        child: Material(
+          color:
+              transparentBackground
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.78),
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration:
@@ -176,14 +178,15 @@ class NumericKeyboard extends StatelessWidget {
 
   Widget _buildCustomBtn(String value, String displayLabel) {
     return Expanded(
-      child: Material(
-        color:
-            transparentBackground
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => onKeyPressed(value),
+      child: TactilePress(
+        pressedScale: TactilePress.buttonScale,
+        enableHaptic: true,
+        onTap: () => onKeyPressed(value),
+        child: Material(
+          color:
+              transparentBackground
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.62),
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration:
@@ -196,13 +199,10 @@ class NumericKeyboard extends StatelessWidget {
             child: Center(
               child: Text(
                 displayLabel,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color:
-                      transparentBackground
-                          ? AppTheme.slateText
-                          : AppTheme.slateText,
+                  color: AppTheme.slateText,
                   fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
@@ -215,15 +215,16 @@ class NumericKeyboard extends StatelessWidget {
 
   Widget _buildBackspaceBtn() {
     return Expanded(
-      child: Material(
-        color:
-            transparentBackground
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onBackspace,
-          onLongPress: onBackspace,
+      child: TactilePress(
+        pressedScale: TactilePress.buttonScale,
+        enableHaptic: true,
+        onTap: onBackspace,
+        onLongPress: onBackspace,
+        child: Material(
+          color:
+              transparentBackground
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.62),
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration:

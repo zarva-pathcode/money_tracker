@@ -13,6 +13,7 @@ import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
@@ -290,18 +291,26 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             ),
 
             // Custom Keyboard (di atas CTA utama)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              height: _showCustomKeyboard ? 224 : 0,
+            AnimatedSize(
+              duration: AppMotion.resolveDuration(context, AppMotion.fast),
+              reverseDuration: AppMotion.resolveDuration(
+                context,
+                AppMotion.fast,
+              ),
+              curve: AppMotion.standard,
+              alignment: Alignment.bottomCenter,
               child:
                   _showCustomKeyboard
-                      ? NumericKeyboard(
-                        showToolbar: false,
-                        transparentContainer: true,
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-                        onKeyPressed: _handleKeyPress,
-                        onBackspace: _handleBackspace,
-                        onSubmit: _handleKeyboardSubmit,
+                      ? SizedBox(
+                        height: 224,
+                        child: NumericKeyboard(
+                          showToolbar: false,
+                          transparentContainer: true,
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                          onKeyPressed: _handleKeyPress,
+                          onBackspace: _handleBackspace,
+                          onSubmit: _handleKeyboardSubmit,
+                        ),
                       )
                       : const SizedBox.shrink(),
             ),

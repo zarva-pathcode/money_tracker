@@ -7,6 +7,7 @@ import 'package:money_tracker/features/transaction/screens/add_expense_screen.da
 import 'package:money_tracker/main.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/app_logger.dart';
 import 'package:provider/provider.dart';
@@ -78,19 +79,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _jumpToLastSlide() {
     if (_isSubmitting) return;
+    final duration = AppMotion.resolveDuration(context, AppMotion.normal);
+    if (duration == Duration.zero) {
+      _pageController.jumpToPage(_slides.length - 1);
+      return;
+    }
     _pageController.animateToPage(
       _slides.length - 1,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: duration,
+      curve: AppMotion.smoothOut,
     );
   }
 
   void _goToNextSlide() {
     if (_isSubmitting) return;
-    _pageController.nextPage(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
+    final duration = AppMotion.resolveDuration(context, AppMotion.normal);
+    if (duration == Duration.zero) {
+      final next = (_currentIndex + 1).clamp(0, _slides.length - 1);
+      _pageController.jumpToPage(next);
+      return;
+    }
+    _pageController.nextPage(duration: duration, curve: AppMotion.smoothOut);
   }
 
   Future<void> _markOnboardingSeenSafely(SettingsProvider settings) async {
@@ -117,7 +126,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (widget.showPlannerAfterOnboarding &&
         !settings.hasCompletedInitialPlannerFlow) {
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
+        SharedAxisPageRoute<void>(
+          axis: Axis.horizontal,
           builder:
               (_) => FinancialPlannerWizardScreen(
                 isOnboardingFlow: true,
@@ -212,7 +222,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 8,
                                   ),
-                                  child: slide.stage,
+                                  child: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'onboarding_stage_${index}_${index == _currentIndex}',
+                                    ),
+                                    child: slide.stage,
+                                  ),
                                 ),
                                 const SizedBox(height: 16),
                                 Padding(
@@ -408,8 +423,11 @@ class _OnboardingBottomDock extends StatelessWidget {
                   children: List.generate(totalSlides, (index) {
                     final active = index == currentIndex;
                     return AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
+                      duration: AppMotion.resolveDuration(
+                        context,
+                        AppMotion.fast,
+                      ),
+                      curve: AppMotion.smoothOut,
                       margin: const EdgeInsets.only(right: 6),
                       height: 6,
                       width: active ? 28 : 8,
@@ -476,56 +494,79 @@ class _OnboardingBottomDock extends StatelessWidget {
               ],
             ),
           ),
-          if (isLastPage) ...[
-            const SizedBox(height: 6),
-            TextButton(
-              key: const Key('onboarding_skip_to_home_button'),
-              onPressed: isSubmitting ? null : onSkipToHome,
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.slateText,
-                minimumSize: const Size.fromHeight(42),
-                shape: const StadiumBorder(),
-              ),
-              child: const Text(
-                'Lewati dulu, langsung ke Beranda',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
+          AnimatedSize(
+            duration: AppMotion.resolveDuration(context, AppMotion.fast),
+            reverseDuration: AppMotion.resolveDuration(context, AppMotion.fast),
+            curve: AppMotion.standard,
+            alignment: Alignment.topCenter,
+            child: FadeThroughSwitcher(
+              duration: AppMotion.fast,
+              alignment: Alignment.topCenter,
+              child:
+                  isLastPage
+                      ? Column(
+                        key: const ValueKey<String>('onboarding_last_actions'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 6),
+                          TextButton(
+                            key: const Key('onboarding_skip_to_home_button'),
+                            onPressed: isSubmitting ? null : onSkipToHome,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.slateText,
+                              minimumSize: const Size.fromHeight(42),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: const Text(
+                              'Lewati dulu, langsung ke Beranda',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Bisa diubah atau disusun ulang kapan saja di Statistik & Pengaturan.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppTheme.mutedText,
+                              fontSize: 12,
+                              height: 1.4,
+                            ),
+                          ),
+                          Center(
+                            child: TextButton(
+                              key: const Key('onboarding_privacy_link'),
+                              onPressed: onOpenPrivacy,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppTheme.slateText,
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Kebijakan Privasi',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                      : const SizedBox.shrink(
+                        key: ValueKey<String>('onboarding_empty_actions'),
+                      ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              'Bisa diubah atau disusun ulang kapan saja di Statistik & Pengaturan.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppTheme.mutedText,
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-            Center(
-              child: TextButton(
-                key: const Key('onboarding_privacy_link'),
-                onPressed: onOpenPrivacy,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.slateText,
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Kebijakan Privasi',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
           ],
         ),
       ),

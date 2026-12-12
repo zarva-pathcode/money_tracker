@@ -12,6 +12,7 @@ import 'package:money_tracker/services/financial_planner_engine.dart';
 import 'package:money_tracker/services/gateway_planner_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/app_logger.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +42,7 @@ class FinancialPlannerWizardScreen extends StatefulWidget {
 class _FinancialPlannerWizardScreenState
     extends State<FinancialPlannerWizardScreen> {
   int _step = 0; // 0, 1, 2 = Tahap 1; 3 = Tahap 2 (Follow-Up AI)
+  int _stepDirection = 1; // 1 = maju (geser ke kiri), -1 = mundur (geser ke kanan)
   FinancialPlanCoreInput _input = const FinancialPlanCoreInput();
   List<PlannerFollowUpQuestion> _questions = const <PlannerFollowUpQuestion>[];
   List<PlannerFollowUpAnswer> _answers = const <PlannerFollowUpAnswer>[];
@@ -95,10 +97,12 @@ class _FinancialPlannerWizardScreenState
     _hydrateFromInput(draft.input);
     _questions = draft.questions;
     _answers = draft.answers;
-    _step =
+    final targetStep =
         draft.currentStep == 3 && draft.questions.isEmpty
             ? 2
             : draft.currentStep;
+    _stepDirection = targetStep >= _step ? 1 : -1;
+    _step = targetStep;
     _showDraftBanner = false;
     _stepError = null;
   }
@@ -222,6 +226,7 @@ class _FinancialPlannerWizardScreenState
       if (!mounted) return;
       setState(() {
         _stepError = null;
+        _stepDirection = 1;
         _step = next;
       });
       return;
@@ -248,6 +253,7 @@ class _FinancialPlannerWizardScreenState
       case PlannerFollowUpSuccess(:final questions):
         setState(() {
           _questions = questions;
+          _stepDirection = 1;
           _step = 3;
         });
         await _saveCurrentDraft(3);
@@ -339,7 +345,10 @@ class _FinancialPlannerWizardScreenState
               },
               onRecalculate: () {
                 Navigator.of(context).pop();
-                setState(() => _step = 0);
+                setState(() {
+                  _stepDirection = -1;
+                  _step = 0;
+                });
               },
             ),
       ),
@@ -358,12 +367,16 @@ class _FinancialPlannerWizardScreenState
     if (_step > 0 && _step <= 2) {
       setState(() {
         _stepError = null;
+        _stepDirection = -1;
         _step--;
       });
       return;
     }
     if (_step == 3) {
-      setState(() => _step = 2);
+      setState(() {
+        _stepDirection = -1;
+        _step = 2;
+      });
       return;
     }
     if (widget.isOnboardingFlow) {
@@ -499,23 +512,7 @@ class _FinancialPlannerWizardScreenState
                                       .cancelRequest(),
                         )
                       else
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          child: KeyedSubtree(
-                            key: ValueKey(_step),
-                            child: switch (_step) {
-                              0 => _buildStep1(),
-                              1 => _buildStep2(),
-                              2 => _buildStep3(),
-                              _ => PlannerFollowUpView(
-                                questions: _questions,
-                                initialAnswers: _answers,
-                                isSubmitting: isLoading,
-                                onSubmit: _submitFollowUp,
-                              ),
-                            },
-                          ),
-                        ),
+                        _buildStepSwitcher(context, isLoading),
                     ],
                   ),
                 ),
@@ -608,6 +605,62 @@ class _FinancialPlannerWizardScreenState
     );
   }
 
+  Widget _buildStepSwitcher(BuildContext context, bool isLoading) {
+    final stepChild = KeyedSubtree(
+      key: ValueKey<int>(_step),
+      child: switch (_step) {
+        0 => _buildStep1(),
+        1 => _buildStep2(),
+        2 => _buildStep3(),
+        _ => PlannerFollowUpView(
+          questions: _questions,
+          initialAnswers: _answers,
+          isSubmitting: isLoading,
+          onSubmit: _submitFollowUp,
+        ),
+      },
+    );
+
+    if (AppMotion.shouldReduceMotion(context)) {
+      return stepChild;
+    }
+
+    final currentKey = ValueKey<int>(_step);
+    final dir = _stepDirection;
+    return AnimatedSwitcher(
+      key: const Key('planner_step_switcher'),
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 200),
+      switchInCurve: AppMotion.emphasizedDecelerate,
+      switchOutCurve: AppMotion.emphasizedAccelerate,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          alignment: Alignment.topCenter,
+          children: <Widget>[
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
+      },
+      transitionBuilder: (child, animation) {
+        final isIncoming = child.key == currentKey;
+        final beginOffset =
+            isIncoming
+                ? Offset(0.08 * dir, 0.0)
+                : Offset(-0.08 * dir, 0.0);
+        final slide = Tween<Offset>(
+          begin: beginOffset,
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
+      child: stepChild,
+    );
+  }
+
   Widget _buildStep1() {
     return GlassCard(
       borderRadius: 24,
@@ -660,16 +713,22 @@ class _FinancialPlannerWizardScreenState
             ],
             onChanged: _onFieldChanged,
           ),
-          if (_input.incomeStability.hasVariableIncome) ...[
-            const SizedBox(height: 14),
-            PlannerAmountField(
-              fieldKey: const Key('planner_min_income_field'),
-              controller: _minIncomeCtrl,
-              label: 'Pemasukan Minimum Saat Bulan Sepi',
-              hint: 'Dipakai sebagai basis aman perencanaan',
-              onChanged: _onFieldChanged,
+          _ConditionalExpandSection(
+            visible: _input.incomeStability.hasVariableIncome,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 14),
+                PlannerAmountField(
+                  fieldKey: const Key('planner_min_income_field'),
+                  controller: _minIncomeCtrl,
+                  label: 'Pemasukan Minimum Saat Bulan Sepi',
+                  hint: 'Dipakai sebagai basis aman perencanaan',
+                  onChanged: _onFieldChanged,
+                ),
+              ],
             ),
-          ],
+          ),
           const SizedBox(height: 14),
           PlannerAmountField(
             controller: _sideIncomeCtrl,
@@ -725,18 +784,24 @@ class _FinancialPlannerWizardScreenState
                     ),
                 ],
               ),
-              if (_input.dependentStatus != DependentStatus.single) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _dependentCountCtrl,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _onFieldChanged(),
-                  decoration: const InputDecoration(
-                    labelText: 'Jumlah Tanggungan (orang)',
-                    hintText: '1',
-                  ),
+              _ConditionalExpandSection(
+                visible: _input.dependentStatus != DependentStatus.single,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _dependentCountCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => _onFieldChanged(),
+                      decoration: const InputDecoration(
+                        labelText: 'Jumlah Tanggungan (orang)',
+                        hintText: '1',
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
               const SizedBox(height: 12),
               PlannerAmountField(
                 fieldKey: const Key('planner_housing_cost_field'),
@@ -773,24 +838,30 @@ class _FinancialPlannerWizardScreenState
                       ),
                 ),
               ),
-              if (_input.hasActiveDebt) ...[
-                const SizedBox(height: 8),
-                PlannerAmountField(
-                  fieldKey: const Key('planner_debt_payment_field'),
-                  controller: _debtPaymentCtrl,
-                  label: 'Total Cicilan / Bulan',
-                  onChanged: _onFieldChanged,
+              _ConditionalExpandSection(
+                visible: _input.hasActiveDebt,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    PlannerAmountField(
+                      fieldKey: const Key('planner_debt_payment_field'),
+                      controller: _debtPaymentCtrl,
+                      label: 'Total Cicilan / Bulan',
+                      onChanged: _onFieldChanged,
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _debtMonthsCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => _onFieldChanged(),
+                      decoration: const InputDecoration(
+                        labelText: 'Sisa Tenor (bulan)',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _debtMonthsCtrl,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _onFieldChanged(),
-                  decoration: const InputDecoration(
-                    labelText: 'Sisa Tenor (bulan)',
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
         ),
@@ -861,28 +932,34 @@ class _FinancialPlannerWizardScreenState
                 ),
             ],
           ),
-          if (_input.primaryGoal == PrimaryFinancialGoal.specificTarget) ...[
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('planner_custom_goal_name_field'),
-              controller: _customGoalNameCtrl,
-              decoration: const InputDecoration(labelText: 'Nama Target'),
+          _ConditionalExpandSection(
+            visible: _input.primaryGoal == PrimaryFinancialGoal.specificTarget,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('planner_custom_goal_name_field'),
+                  controller: _customGoalNameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Target'),
+                ),
+                const SizedBox(height: 10),
+                PlannerAmountField(
+                  controller: _customGoalAmountCtrl,
+                  label: 'Nominal Target',
+                  onChanged: _onFieldChanged,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customGoalMonthsCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Target Waktu (bulan)',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            PlannerAmountField(
-              controller: _customGoalAmountCtrl,
-              label: 'Nominal Target',
-              onChanged: _onFieldChanged,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _customGoalMonthsCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Target Waktu (bulan)',
-              ),
-            ),
-          ],
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _notesCtrl,
@@ -893,6 +970,33 @@ class _FinancialPlannerWizardScreenState
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ConditionalExpandSection extends StatelessWidget {
+  const _ConditionalExpandSection({
+    required this.visible,
+    required this.child,
+  });
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.resolveDuration(context, AppMotion.fast);
+    return AnimatedSize(
+      duration: duration,
+      reverseDuration: duration,
+      curve: AppMotion.standard,
+      alignment: Alignment.topCenter,
+      child: AnimatedOpacity(
+        opacity: visible ? 1.0 : 0.0,
+        duration: duration,
+        curve: AppMotion.standard,
+        child: visible ? child : const SizedBox.shrink(),
       ),
     );
   }

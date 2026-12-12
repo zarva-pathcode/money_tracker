@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +7,8 @@ import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/budget_error_mapper.dart';
 import 'package:money_tracker/utils/constants.dart';
@@ -37,55 +38,58 @@ class BudgetTab extends StatelessWidget {
           return Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: AppTheme.cobaltTint,
-                      shape: BoxShape.circle,
+              child: StaggeredEntrance(
+                index: 0,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: const BoxDecoration(
+                        color: AppTheme.cobaltTint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const FaIcon(
+                        FontAwesomeIcons.chartPie,
+                        size: 46,
+                        color: AppTheme.electricCobalt,
+                      ),
                     ),
-                    child: const FaIcon(
-                      FontAwesomeIcons.chartPie,
-                      size: 46,
-                      color: AppTheme.electricCobalt,
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Belum ada anggaran dibuat',
+                      style: TextStyle(
+                        color: AppTheme.deepInk,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Belum ada anggaran dibuat',
-                    style: TextStyle(
-                      color: AppTheme.deepInk,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Atur batas pengeluaran per kategori untuk menjaga arus kasmu.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppTheme.mutedText,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Atur batas pengeluaran per kategori untuk menjaga arus kasmu.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppTheme.mutedText,
-                      fontSize: 13,
-                      height: 1.45,
+                    const SizedBox(height: 22),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) => const AddBudgetBottomSheet(),
+                        );
+                      },
+                      icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
+                      label: const Text('Buat Anggaran Pertama'),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => const AddBudgetBottomSheet(),
-                      );
-                    },
-                    icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
-                    label: const Text('Buat Anggaran Pertama'),
-                  ),
-                ],
-              ).animate().fadeIn(duration: 360.ms),
+                  ],
+                ),
+              ),
             ),
           );
         }
@@ -111,93 +115,98 @@ class BudgetTab extends StatelessWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: GlassCard(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                  borderRadius: 26,
-                  child: Column(
-                    children: [
-                      const Text(
-                        'JATAH HARIAN DINAMIS',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.slateText,
-                          letterSpacing: 0.6,
+                child: StaggeredEntrance(
+                  index: 0,
+                  child: GlassCard(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                    borderRadius: 26,
+                    child: Column(
+                      children: [
+                        const Text(
+                          'JATAH HARIAN DINAMIS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.slateText,
+                            letterSpacing: 0.6,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      BudgetArcGauge(
-                        progress: overallProgress,
-                        pacingProgress: pacingProgress,
-                        centerValue: compactFormat.format(
-                          smartInfo.globalDailyAllowance,
+                        const SizedBox(height: 8),
+                        BudgetArcGauge(
+                          progress: overallProgress,
+                          pacingProgress: pacingProgress,
+                          centerValue: compactFormat.format(
+                            smartInfo.globalDailyAllowance,
+                          ),
+                          centerSubtitle:
+                              'per hari · sisa ${smartInfo.remainingDays} hr',
                         ),
-                        centerSubtitle:
-                            'per hari · sisa ${smartInfo.remainingDays} hr',
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.scaffoldBg,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              alignment: Alignment.center,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'Terpakai ${compactFormat.format(totalSpent)} (${(overallProgress * 100).round()}%)',
-                                  maxLines: 1,
-                                  softWrap: false,
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.scaffoldBg,
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                                alignment: Alignment.center,
+                                child: RollingNumberText(
+                                  value: totalSpent,
+                                  formatter: (v) {
+                                    final pct =
+                                        totalBudget > 0
+                                            ? ((v / totalBudget).clamp(0.0, 1.0) *
+                                                    100)
+                                                .round()
+                                            : 0;
+                                    return 'Terpakai ${compactFormat.format(v.round())} ($pct%)';
+                                  },
+                                  alignment: Alignment.center,
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.deepInk,
-                                    fontFeatures: AppTheme.tabularFigures,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.cobaltTint,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              alignment: Alignment.center,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'Batas ${compactFormat.format(totalBudget)}',
-                                  maxLines: 1,
-                                  softWrap: false,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.cobaltTint,
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                                alignment: Alignment.center,
+                                child: RollingNumberText(
+                                  value: totalBudget,
+                                  formatter:
+                                      (v) =>
+                                          'Batas ${compactFormat.format(v.round())}',
+                                  alignment: Alignment.center,
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.electricCobalt,
-                                    fontFeatures: AppTheme.tabularFigures,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ).animate().fadeIn(duration: 360.ms),
+                ),
               ),
             ),
 
@@ -218,17 +227,17 @@ class BudgetTab extends StatelessWidget {
                       break;
                     }
                   }
-                  return _buildBudgetCard(
-                        context,
-                        budget,
-                        spentAmount,
-                        pacingProgress,
-                        compactFormat,
-                        catInfo,
-                      )
-                      .animate(delay: (index * 45).ms)
-                      .fadeIn(duration: 320.ms)
-                      .slideY(begin: 0.08, end: 0, duration: 320.ms);
+                  return StaggeredEntrance(
+                    index: index + 1,
+                    child: _buildBudgetCard(
+                      context,
+                      budget,
+                      spentAmount,
+                      pacingProgress,
+                      compactFormat,
+                      catInfo,
+                    ),
+                  );
                 }, childCount: budgets.length),
               ),
             ),
@@ -312,20 +321,24 @@ class BudgetTab extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          catInfo != null
-                              ? (catInfo.isDailyOver
-                                  ? '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)} · Over'
-                                  : '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)} · ${compactFormat.format(catInfo.dailyPerDay)}/hr')
-                              : '${compactFormat.format(spentAmount)} / ${compactFormat.format(budget.limitAmount)}',
+                        RollingNumberText(
+                          value: spentAmount,
+                          formatter: (v) {
+                            final spentStr = compactFormat.format(v.round());
+                            final limitStr = compactFormat.format(
+                              budget.limitAmount,
+                            );
+                            if (catInfo == null) return '$spentStr / $limitStr';
+                            return catInfo.isDailyOver
+                                ? '$spentStr / $limitStr · Over'
+                                : '$spentStr / $limitStr · ${compactFormat.format(catInfo.dailyPerDay)}/hr';
+                          },
+                          alignment: Alignment.centerLeft,
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.slateText,
                             fontWeight: FontWeight.w600,
-                            fontFeatures: AppTheme.tabularFigures,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

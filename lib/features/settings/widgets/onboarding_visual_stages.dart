@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Visual stage Slide 1: Frosted Optical Studio + kartu deteksi bersih.
@@ -21,9 +22,11 @@ class OnboardingOpticalStage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Kartu belakang: viewfinder monokrom Frosted Optical Studio
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
+        StaggeredEntrance(
+          index: 0,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
             widthFactor: 0.84,
             child: Container(
               decoration: BoxDecoration(
@@ -141,12 +144,15 @@ class OnboardingOpticalStage extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ),
         ),
         // Kartu depan: hasil deteksi kaca melayang bertumpuk halus
-        Transform.translate(
-          offset: const Offset(0, -18),
-          child: Align(
+        StaggeredEntrance(
+          index: 1,
+          child: Transform.translate(
+            offset: const Offset(0, -18),
+            child: Align(
             alignment: Alignment.centerRight,
             child: FractionallySizedBox(
               widthFactor: 0.86,
@@ -293,6 +299,7 @@ class OnboardingOpticalStage extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
             ),
           ),
         ),
@@ -311,8 +318,10 @@ class OnboardingAiInsightStage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        StaggeredEntrance(
+          index: 0,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           runSpacing: 8,
@@ -408,9 +417,12 @@ class OnboardingAiInsightStage extends StatelessWidget {
             ),
           ],
         ),
+        ),
         const SizedBox(height: 12),
-        GlassCard(
-          borderRadius: 24,
+        StaggeredEntrance(
+          index: 1,
+          child: GlassCard(
+            borderRadius: 24,
           color: Colors.white.withValues(alpha: 0.8),
           borderColor: Colors.white.withValues(alpha: 0.95),
           padding: const EdgeInsets.all(16),
@@ -534,11 +546,14 @@ class OnboardingAiInsightStage extends StatelessWidget {
               ),
             ],
           ),
+          ),
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FractionallySizedBox(
+        StaggeredEntrance(
+          index: 2,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FractionallySizedBox(
             widthFactor: 0.88,
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
@@ -594,6 +609,7 @@ class OnboardingAiInsightStage extends StatelessWidget {
                   ),
                 ],
               ),
+              ),
             ),
           ),
         ),
@@ -612,19 +628,24 @@ class OnboardingPlannerTiersStage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: _SecondaryTierCard(
-            title: 'Proteksi',
-            subtitle: 'Dana darurat 10 bln',
-            dailyAmount: 'Rp 92.000/hari',
-            savingsRate: 'Tabungan 28%',
+        const StaggeredEntrance(
+          index: 0,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: _SecondaryTierCard(
+              title: 'Proteksi',
+              subtitle: 'Dana darurat 10 bln',
+              dailyAmount: 'Rp 92.000/hari',
+              savingsRate: 'Tabungan 28%',
+            ),
           ),
         ),
         const SizedBox(height: 10),
         // Kartu unggulan Seimbang
-        GlassCard(
-          borderRadius: 22,
+        StaggeredEntrance(
+          index: 1,
+          child: GlassCard(
+            borderRadius: 22,
           color: Colors.white.withValues(alpha: 0.95),
           borderColor: AppTheme.deepInk.withValues(alpha: 0.14),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -716,15 +737,19 @@ class OnboardingPlannerTiersStage extends StatelessWidget {
               ),
             ],
           ),
+          ),
         ),
         const SizedBox(height: 10),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: _SecondaryTierCard(
-            title: 'Akselerasi',
-            subtitle: 'Dana darurat 7 bln',
-            dailyAmount: 'Rp 84.000/hari',
-            savingsRate: 'Tabungan 35%',
+        const StaggeredEntrance(
+          index: 2,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: _SecondaryTierCard(
+              title: 'Akselerasi',
+              subtitle: 'Dana darurat 7 bln',
+              dailyAmount: 'Rp 84.000/hari',
+              savingsRate: 'Tabungan 35%',
+            ),
           ),
         ),
       ],

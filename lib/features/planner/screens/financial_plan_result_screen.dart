@@ -8,6 +8,9 @@ import 'package:money_tracker/models/financial_plan.dart';
 import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
@@ -184,18 +187,24 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                       onRepersonalize: widget.onRepersonalize,
                     ),
                     const SizedBox(height: 14),
-                    _DiagnosisHeroCard(
-                      diagnosis: diag,
-                      currentEmergencyFund:
-                          widget.profile.input.currentEmergencyFund,
-                      currency: currency,
+                    StaggeredEntrance(
+                      index: 0,
+                      child: _DiagnosisHeroCard(
+                        diagnosis: diag,
+                        currentEmergencyFund:
+                            widget.profile.input.currentEmergencyFund,
+                        currency: currency,
+                      ),
                     ),
                     const SizedBox(height: 18),
                     if (diag.isDeficit)
-                      _DeficitSection(
-                        diagnosis: diag,
-                        currency: currency,
-                        onAskAi: () => _openAiDeepDive(currency),
+                      StaggeredEntrance(
+                        index: 1,
+                        child: _DeficitSection(
+                          diagnosis: diag,
+                          currency: currency,
+                          onAskAi: () => _openAiDeepDive(currency),
+                        ),
                       )
                     else ...[
                       const Text(
@@ -213,24 +222,31 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                         i++
                       ) ...[
                         if (i > 0) const SizedBox(height: 10),
-                        _OptionCard(
-                          option: widget.profile.options[i],
-                          selected:
-                              widget.profile.options[i].id == _selectedOptionId,
-                          currency: currency,
-                          onTap:
-                              () => setState(
-                                () =>
-                                    _selectedOptionId =
-                                        widget.profile.options[i].id,
-                              ),
+                        StaggeredEntrance(
+                          index: i + 1,
+                          child: _OptionCard(
+                            option: widget.profile.options[i],
+                            selected:
+                                widget.profile.options[i].id ==
+                                _selectedOptionId,
+                            currency: currency,
+                            onTap:
+                                () => setState(
+                                  () =>
+                                      _selectedOptionId =
+                                          widget.profile.options[i].id,
+                                ),
+                          ),
                         ),
                       ],
                       if (selectedOpt != null) ...[
                         const SizedBox(height: 16),
-                        _SelectedStrategyDetailCard(
-                          option: selectedOpt,
-                          currency: currency,
+                        StaggeredEntrance(
+                          index: widget.profile.options.length + 1,
+                          child: _SelectedStrategyDetailCard(
+                            option: selectedOpt,
+                            currency: currency,
+                          ),
                         ),
                       ],
                     ],
@@ -591,34 +607,51 @@ class _DiagnosisHeroCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: score / 100),
-                duration: const Duration(milliseconds: 500),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) {
-                  return SizedBox(
-                    width: 68,
-                    height: 68,
-                    child: CustomPaint(
-                      painter: _HealthRingPainter(
-                        progress: value,
-                        color: scoreColor,
-                        trackColor: AppTheme.white.withValues(alpha: 0.14),
+              RepaintBoundary(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin:
+                        AppMotion.shouldReduceMotion(context)
+                            ? score / 100
+                            : 0.0,
+                    end: score / 100,
+                  ),
+                  duration: AppMotion.resolveDuration(context, AppMotion.slow),
+                  curve: AppMotion.smoothOut,
+                  builder: (context, value, child) {
+                    return SizedBox(
+                      width: 68,
+                      height: 68,
+                      child: CustomPaint(
+                        painter: _HealthRingPainter(
+                          progress: value,
+                          color: scoreColor,
+                          trackColor: AppTheme.white.withValues(alpha: 0.14),
+                        ),
+                        child: child,
                       ),
-                      child: Center(
-                        child: Text(
-                          '$score',
-                          style: const TextStyle(
-                            color: AppTheme.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
+                    );
+                  },
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: RollingNumberText(
+                        value: score,
+                        formatter: (v) => '${v.round()}',
+                        animateOnMount: true,
+                        alignment: Alignment.center,
+                        textAlign: TextAlign.center,
+                        duration: AppMotion.slow,
+                        curve: AppMotion.smoothOut,
+                        style: const TextStyle(
+                          color: AppTheme.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-13
-- **Build Status:** ✅ Wave 1 Motion System (`AppMotion`, Micro-Interactions, & Perbaikan Blur). `dart analyze` 0 error/0 warning pada seluruh 15 file tersentuh. `flutter test --reporter=compact` **626/626 lulus (0 failed)**. Riwayat: Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — sistem gerak terpusat `AppMotion` aktif di seluruh aplikasi (termasuk `pageTransitionsTheme`, `TactilePress`, `RollingNumberText`, `StaggeredEntrance`, isolasi `BackdropFilter` + `RepaintBoundary`, dan animasi finite `DataViz`).
+- **Build Status:** ✅ Wave 2 Motion System (Alur Onboarding, Financial Planner Wizard & Hasil, Form Transaksi, & Tab Rencana/Anggaran). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **633/633 lulus (0 failed)**. Riwayat: Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — sistem gerak terpusat `AppMotion` aktif di seluruh aplikasi termasuk Onboarding, Financial Planner Wizard/Hasil, Form Transaksi, dan Tab Rencana/Anggaran (semua patuh `disableAnimations`, zero pending timer).
 
 ## In Progress
 
@@ -17,6 +17,30 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-13) — Wave 2: Motion Alur Onboarding, Financial Planner Wizard, Transaksi, & Rencana
+
+- **Onboarding (`onboarding_screen.dart`, `onboarding_visual_stages.dart`):** Menambahkan `StaggeredEntrance` sekali jalan (capped, zero `.repeat()`) pada *micro-cards* ketiga visual stage setiap kali slide aktif, membungkus perubahan dock Slide 2 → 3 dengan `AnimatedSize` (`AppMotion.fast`, `AppMotion.standard`) + `FadeThroughSwitcher`, serta mengubah navigasi `"Mulai Susun Rencana"` ke `FinancialPlannerWizardScreen` memakai `SharedAxisPageRoute(axis: Axis.horizontal)` sambil mempertahankan `pushReplacement` anti black screen.
+- **Financial Planner Wizard & Hasil (`financial_planner_wizard_screen.dart`, `planner_ui_parts.dart`, `financial_plan_result_screen.dart`):** Mengganti `AnimatedSwitcher` datar antar-langkah menjadi transisi Shared-Axis Horizontal peka arah (`240ms`, `emphasizedDecelerate` maju ke kiri / mundur ke kanan, fallback instan saat `shouldReduceMotion`), membungkus keempat cabang form kondisional dengan `_ConditionalExpandSection` (`AnimatedSize` + `AnimatedOpacity`), menambahkan guard `shouldReduceMotion` pada `PlannerAiLoadingCard` agar `.repeat()` berhenti ke tampilan statis saat `disableAnimations == true`, menyinkronkan skor kesehatan `FinancialPlanResultScreen` memakai `RollingNumberText(animateOnMount: true, alignment: Alignment.center)`, dan membungkus kartu diagnosis + opsi strategi dengan `StaggeredEntrance`.
+- **Form Transaksi (`numeric_keyboard.dart`, `add_expense_screen.dart`, `edit_expense_screen.dart`, `transaction_options_card.dart`):** Membungkus tombol angka, shortcut `.000`, dan hapus di `NumericKeyboard` dengan `TactilePress(pressedScale: TactilePress.buttonScale, enableHaptic: true)`, menghaluskan kemunculan/hilangnya keyboard numerik (0 ↔ 224) serta kartu/dropdown opsi transaksi dengan `AnimatedSize` (`AppMotion.fast`, `AppMotion.standard`).
+- **Tab Rencana & Anggaran (`plan_screen.dart`, `budget_tab.dart`):** Menghapus seluruh pemakaian `flutter_animate(delay: index * 45ms)` yang *unbounded*, menggantinya dengan `StaggeredEntrance` (capped index 6, zero timer), serta menggunakan `RollingNumberText` pada total dana tersimpan, nominal target, total terpakai/batas, dan progres per kategori anggaran.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **633/633 lulus** (+7 test baru di `test/widgets/app_motion_wave2_test.dart`).
+- **Chaos Note — Wave 2 Motion System**:
+  1. Skenario: `PlannerAiLoadingCard` dirender dengan `MediaQueryData(disableAnimations: true)` lalu diuji dengan `pumpAndSettle()`.
+     Titik gagal: `lib/features/planner/widgets/planner_ui_parts.dart` (`_PlannerAiLoadingCardState`).
+     Perilaku lama: `_controller.repeat()` di `initState()` berjalan terus-menerus sehingga menggantung `pumpAndSettle()` sampai timeout.
+     Perbaikan: Memindahkan aktivasi `_controller` ke `didChangeDependencies()` dengan guard `AppMotion.shouldReduceMotion(context)` yang menghentikan animasi ke tampilan statis bersih saat `disableAnimations == true`.
+     Bukti: `PlannerAiLoadingCard lulus pumpAndSettle() saat disableAnimations: true` (lulus).
+  2. Skenario: `PlanScreen` (tab Goals) dan `BudgetTab` dengan 25 item (melebihi `maxStaggerIndex`) di-`dispose()` mendadak 30–40ms setelah mount sebelum animasi selesai.
+     Titik gagal: `lib/features/plan/screens/plan_screen.dart`, `lib/features/plan/widgets/budget_tab.dart`.
+     Perilaku lama: `flutter_animate(delay: (index * 45).ms)` menciptakan delay tak terbatas (25×45ms = 1125ms+) berbasis timer yang berisiko *pending timer* saat dispose dini.
+     Perbaikan: Mengganti dengan `StaggeredEntrance` berbasis 1 `AnimationController` + `Interval` capped `maxStaggerIndex = 6` (0 timer).
+     Bukti: `Chaos: PlanScreen & BudgetTab dengan 25 item di-dispose dini tanpa pending timer` (lulus).
+  3. Skenario: Layar sempit `320×568` + `TextScaler.linear(2.0)` pada transisi dock Onboarding Slide 2 → 3 dan pembukaan seluruh 4 cabang kondisional Wizard Financial Planner.
+     Titik gagal: `lib/features/settings/screens/onboarding_screen.dart`, `lib/features/planner/screens/financial_planner_wizard_screen.dart`.
+     Perilaku lama: Perubahan tinggi mendadak tanpa `AnimatedSize` dan risiko overflow saat semua cabang kondisional terbuka pada skala teks 2.0x.
+     Perbaikan: Transisi dock via `AnimatedSize` + `FadeThroughSwitcher`, keempat cabang Wizard via `_ConditionalExpandSection` di dalam `ListView` scrollable.
+     Bukti: `transisi dock Slide 2 -> 3 mulus tanpa overflow di 320x568 + TextScaler 2.0`, `seluruh 4 cabang kondisional Wizard aman di 320x568 + TextScaler 2.0 tanpa overflow` (lulus).
 
 ## Recently Completed (2026-12-13) — Wave 1: Fondasi AppMotion, Micro-Interactions Global, & Perbaikan Blur
 

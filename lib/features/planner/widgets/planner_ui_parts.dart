@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Header kaca frosted untuk layar Smart Financial Planner.
@@ -169,7 +170,11 @@ class PlannerStepBar extends StatelessWidget {
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotion.fast,
+                    ),
+                    curve: AppMotion.smoothOut,
                     height: 5,
                     decoration: BoxDecoration(
                       color:
@@ -247,7 +252,8 @@ class PlannerSelectPill extends StatelessWidget {
           },
           customBorder: const StadiumBorder(),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: AppMotion.resolveDuration(context, AppMotion.fast),
+            curve: AppMotion.smoothOut,
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
             decoration: BoxDecoration(
               color:
@@ -444,7 +450,18 @@ class _PlannerAiLoadingCardState extends State<PlannerAiLoadingCard>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.shouldReduceMotion(context)) {
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -455,6 +472,7 @@ class _PlannerAiLoadingCardState extends State<PlannerAiLoadingCard>
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     return GlassCard(
       borderRadius: 24,
       padding: EdgeInsets.zero,
@@ -464,28 +482,40 @@ class _PlannerAiLoadingCardState extends State<PlannerAiLoadingCard>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  final beginX = -1.2 + _controller.value * 2.4;
-                  return SizedBox(
-                    height: 2,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment(beginX, 0),
-                          end: Alignment(beginX + 0.8, 0),
-                          colors: [
-                            Colors.transparent,
-                            AppTheme.electricCobalt.withValues(alpha: 0.7),
-                            Colors.transparent,
-                          ],
+              child:
+                  reduceMotion
+                      ? SizedBox(
+                        height: 2,
+                        child: ColoredBox(
+                          color: AppTheme.electricCobalt.withValues(
+                            alpha: 0.45,
+                          ),
                         ),
+                      )
+                      : AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, _) {
+                          final beginX = -1.2 + _controller.value * 2.4;
+                          return SizedBox(
+                            height: 2,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment(beginX, 0),
+                                  end: Alignment(beginX + 0.8, 0),
+                                  colors: [
+                                    Colors.transparent,
+                                    AppTheme.electricCobalt.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                  );
-                },
-              ),
             ),
             Padding(
               padding: const EdgeInsets.all(18),
@@ -495,24 +525,38 @@ class _PlannerAiLoadingCardState extends State<PlannerAiLoadingCard>
                   Row(
                     children: [
                       RepaintBoundary(
-                        child: AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, _) {
-                            final wave =
-                                0.5 +
-                                0.5 * math.sin(_controller.value * math.pi * 2);
-                            return Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: AppTheme.electricCobalt.withValues(
-                                  alpha: 0.5 + 0.5 * wave,
+                        child:
+                            reduceMotion
+                                ? Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: const BoxDecoration(
+                                    color: AppTheme.electricCobalt,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                                : AnimatedBuilder(
+                                  animation: _controller,
+                                  builder: (context, _) {
+                                    final wave =
+                                        0.5 +
+                                        0.5 *
+                                            math.sin(
+                                              _controller.value * math.pi * 2,
+                                            );
+                                    return Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.electricCobalt
+                                            .withValues(
+                                              alpha: 0.5 + 0.5 * wave,
+                                            ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    );
+                                  },
                                 ),
-                                shape: BoxShape.circle,
-                              ),
-                            );
-                          },
-                        ),
                       ),
                       const SizedBox(width: 9),
                       Expanded(

@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Kartu opsi tambahan transaksi pengeluaran: Bayar dari Tabungan & Langganan Rutin.
@@ -47,68 +48,79 @@ class TransactionOptionsCard extends StatelessWidget {
               value: payFromSavings,
               onChanged: onPayFromSavingsChanged,
             ),
-            if (payFromSavings)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                child: DropdownButtonFormField<PlanItem>(
-                  initialValue: selectedGoal,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Pilih Tabungan',
-                    labelStyle: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.mutedText,
-                    ),
-                    filled: true,
-                    fillColor: AppTheme.scaffoldBg,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: AppTheme.trackNeutral,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: AppTheme.trackNeutral,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: AppTheme.electricCobalt,
-                        width: 1.4,
-                      ),
-                    ),
-                  ),
-                  items:
-                      plans.map((plan) {
-                        final saldo = NumberFormat.compactCurrency(
-                          locale: 'id_ID',
-                          symbol: 'Rp',
-                          decimalDigits: 0,
-                        ).format(plan.currentAmount);
-                        return DropdownMenuItem(
-                          value: plan,
-                          child: Text(
-                            '${plan.title} · $saldo',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.deepInk,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }).toList(),
-                  onChanged: onGoalChanged,
-                ),
+            AnimatedSize(
+              duration: AppMotion.resolveDuration(context, AppMotion.fast),
+              reverseDuration: AppMotion.resolveDuration(
+                context,
+                AppMotion.fast,
               ),
+              curve: AppMotion.standard,
+              alignment: Alignment.topCenter,
+              child:
+                  payFromSavings
+                      ? Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        child: DropdownButtonFormField<PlanItem>(
+                          initialValue: selectedGoal,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Pilih Tabungan',
+                            labelStyle: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.mutedText,
+                            ),
+                            filled: true,
+                            fillColor: AppTheme.scaffoldBg,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: AppTheme.trackNeutral,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: AppTheme.trackNeutral,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: AppTheme.electricCobalt,
+                                width: 1.4,
+                              ),
+                            ),
+                          ),
+                          items:
+                              plans.map((plan) {
+                                final saldo = NumberFormat.compactCurrency(
+                                  locale: 'id_ID',
+                                  symbol: 'Rp',
+                                  decimalDigits: 0,
+                                ).format(plan.currentAmount);
+                                return DropdownMenuItem(
+                                  value: plan,
+                                  child: Text(
+                                    '${plan.title} · $saldo',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.deepInk,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                          onChanged: onGoalChanged,
+                        ),
+                      )
+                      : const SizedBox.shrink(),
+            ),
             Divider(
               height: 1,
               thickness: 1,
@@ -156,7 +168,8 @@ class _OptionRow extends StatelessWidget {
         child: Row(
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: AppMotion.resolveDuration(context, AppMotion.fast),
+              curve: AppMotion.standard,
               width: 28,
               height: 28,
               decoration: BoxDecoration(
@@ -201,9 +214,10 @@ class _SlimToggleSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = AppMotion.resolveDuration(context, AppMotion.fast);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
+      duration: duration,
+      curve: AppMotion.standard,
       width: 38,
       height: 22,
       padding: const EdgeInsets.all(2),
@@ -212,8 +226,8 @@ class _SlimToggleSwitch extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
       ),
       child: AnimatedAlign(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
+        duration: duration,
+        curve: AppMotion.standard,
         alignment: value ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           width: 18,

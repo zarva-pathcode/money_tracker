@@ -13,6 +13,7 @@ import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/overspend_flow_coordinator.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/app_logger.dart';
@@ -357,35 +358,53 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         ),
                       ),
 
-                      if (_transactionType == 'expense') ...[
-                        const SizedBox(height: 10),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: TransactionOptionsCard(
-                            plans: _plans,
-                            payFromSavings: _payFromSavings,
-                            selectedGoal: _selectedGoal,
-                            onPayFromSavingsChanged:
-                                (val) => setState(() {
-                                  _payFromSavings = val;
-                                  if (val &&
-                                      _plans.isNotEmpty &&
-                                      _selectedGoal == null) {
-                                    _selectedGoal = _plans.first;
-                                  }
-                                }),
-                            onGoalChanged:
-                                (plan) => setState(() {
-                                  _selectedGoal = plan;
-                                }),
-                            isSubscription: _isSubscription,
-                            showSubscriptionOption:
-                                widget.allowSubscriptionToggle,
-                            onSubscriptionChanged:
-                                (v) => setState(() => _isSubscription = v),
-                          ),
+                      AnimatedSize(
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotion.fast,
                         ),
-                      ],
+                        reverseDuration: AppMotion.resolveDuration(
+                          context,
+                          AppMotion.fast,
+                        ),
+                        curve: AppMotion.standard,
+                        alignment: Alignment.topCenter,
+                        child:
+                            _transactionType == 'expense'
+                                ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    10,
+                                    20,
+                                    0,
+                                  ),
+                                  child: TransactionOptionsCard(
+                                    plans: _plans,
+                                    payFromSavings: _payFromSavings,
+                                    selectedGoal: _selectedGoal,
+                                    onPayFromSavingsChanged:
+                                        (val) => setState(() {
+                                          _payFromSavings = val;
+                                          if (val &&
+                                              _plans.isNotEmpty &&
+                                              _selectedGoal == null) {
+                                            _selectedGoal = _plans.first;
+                                          }
+                                        }),
+                                    onGoalChanged:
+                                        (plan) => setState(() {
+                                          _selectedGoal = plan;
+                                        }),
+                                    isSubscription: _isSubscription,
+                                    showSubscriptionOption:
+                                        widget.allowSubscriptionToggle,
+                                    onSubscriptionChanged:
+                                        (v) =>
+                                            setState(() => _isSubscription = v),
+                                  ),
+                                )
+                                : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                 ),
@@ -393,18 +412,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ),
 
             // Custom Keyboard (di atas CTA utama)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              height: _showCustomKeyboard ? 224 : 0,
+            AnimatedSize(
+              duration: AppMotion.resolveDuration(context, AppMotion.fast),
+              reverseDuration: AppMotion.resolveDuration(
+                context,
+                AppMotion.fast,
+              ),
+              curve: AppMotion.standard,
+              alignment: Alignment.bottomCenter,
               child:
                   _showCustomKeyboard
-                      ? NumericKeyboard(
-                        showToolbar: false,
-                        transparentContainer: true,
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-                        onKeyPressed: _handleKeyPress,
-                        onBackspace: _handleBackspace,
-                        onSubmit: _handleKeyboardSubmit,
+                      ? SizedBox(
+                        height: 224,
+                        child: NumericKeyboard(
+                          showToolbar: false,
+                          transparentContainer: true,
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                          onKeyPressed: _handleKeyPress,
+                          onBackspace: _handleBackspace,
+                          onSubmit: _handleKeyboardSubmit,
+                        ),
                       )
                       : const SizedBox.shrink(),
             ),
