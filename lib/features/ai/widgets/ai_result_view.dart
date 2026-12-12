@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 import 'ai_insight_card.dart';
@@ -111,17 +113,23 @@ class AiResultView extends StatelessWidget {
                 ),
                 if (result.insightCard != null) ...[
                   const SizedBox(height: 14),
-                  AiInsightCardView(card: result.insightCard!),
+                  StaggeredEntrance(
+                    index: 1,
+                    child: AiInsightCardView(card: result.insightCard!),
+                  ),
                 ],
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final action in actions)
-                        if (_pillFor(action) case final pill?) pill,
-                    ],
+                  StaggeredEntrance(
+                    index: 2,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final action in actions)
+                          if (_pillFor(action) case final pill?) pill,
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -268,7 +276,8 @@ class _ThinkingDurationPillState extends State<_ThinkingDurationPill> {
                 const SizedBox(width: 4),
                 AnimatedRotation(
                   turns: _expanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 180),
+                  duration: AppMotion.resolveDuration(context, AppMotion.fast),
+                  curve: AppMotion.standard,
                   child: const Icon(
                     Icons.keyboard_arrow_down_rounded,
                     size: 16,
@@ -324,7 +333,7 @@ class _ThinkingDurationPillState extends State<_ThinkingDurationPill> {
           ),
           crossFadeState:
               _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.resolveDuration(context, AppMotion.fast),
         ),
       ],
     );
@@ -348,15 +357,55 @@ class _AnimatedReplyText extends StatefulWidget {
 class _AnimatedReplyTextState extends State<_AnimatedReplyText>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  late List<int> _runes;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.animate && widget.text.isNotEmpty) {
+    _runes = widget.text.runes.toList(growable: false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduce = AppMotion.shouldReduceMotion(context);
+    final changed = nextReduce != _reduceMotion;
+    _reduceMotion = nextReduce;
+    if (changed || (_controller == null && _shouldAnimate)) {
+      _syncController(restart: false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedReplyText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final textChanged = oldWidget.text != widget.text;
+    if (textChanged) {
+      _runes = widget.text.runes.toList(growable: false);
+    }
+    if (textChanged || oldWidget.animate != widget.animate) {
+      _syncController(restart: textChanged);
+    }
+  }
+
+  bool get _shouldAnimate =>
+      widget.animate && _runes.isNotEmpty && !_reduceMotion;
+
+  void _syncController({required bool restart}) {
+    if (!_shouldAnimate) {
+      _controller?.dispose();
+      _controller = null;
+      return;
+    }
+
+    if (_controller == null) {
       _controller = AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 450),
       )..forward();
+    } else if (restart) {
+      _controller!.forward(from: 0.0);
     }
   }
 
@@ -369,7 +418,7 @@ class _AnimatedReplyTextState extends State<_AnimatedReplyText>
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null) {
+    if (_reduceMotion || controller == null) {
       return Text(
         widget.text,
         style: const TextStyle(
@@ -384,13 +433,12 @@ class _AnimatedReplyTextState extends State<_AnimatedReplyText>
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final t = Curves.easeOut.transform(controller.value);
-        final runes = widget.text.runes.toList(growable: false);
-        final visibleCount = (runes.length * t).ceil().clamp(0, runes.length);
+        final t = AppMotion.smoothOut.transform(controller.value);
+        final visibleCount = (_runes.length * t).ceil().clamp(0, _runes.length);
         final visibleText =
-            visibleCount >= runes.length
+            visibleCount >= _runes.length
                 ? widget.text
-                : String.fromCharCodes(runes.take(visibleCount));
+                : String.fromCharCodes(_runes.take(visibleCount));
         return Text(
           visibleText,
           style: const TextStyle(

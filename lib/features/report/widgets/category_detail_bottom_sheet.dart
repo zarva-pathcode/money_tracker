@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
@@ -182,13 +183,22 @@ class CategoryDetailBottomSheet extends StatelessWidget {
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: budgetProgress,
-                minHeight: 7,
-                backgroundColor: AppTheme.deepInk.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation(
-                  isOverBudget ? AppTheme.redDanger : AppTheme.electricCobalt,
-                ),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: budgetProgress.clamp(0.0, 1.0)),
+                duration: AppMotion.resolveDuration(context, AppMotion.slow),
+                curve: AppMotion.smoothOut,
+                builder: (context, value, _) {
+                  return LinearProgressIndicator(
+                    value: value,
+                    minHeight: 7,
+                    backgroundColor: AppTheme.deepInk.withValues(alpha: 0.1),
+                    valueColor: AlwaysStoppedAnimation(
+                      isOverBudget
+                          ? AppTheme.redDanger
+                          : AppTheme.electricCobalt,
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 6),

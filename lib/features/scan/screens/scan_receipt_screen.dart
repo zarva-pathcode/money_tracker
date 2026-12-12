@@ -10,6 +10,7 @@ import 'package:money_tracker/services/ocr_service.dart';
 import 'package:money_tracker/services/receipt_image_processor.dart';
 import 'package:money_tracker/services/receipt_ocr_service.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/app_logger.dart';
 import 'package:provider/provider.dart';
@@ -62,7 +63,9 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   ReceiptOcrPreview? _preview;
   OcrProcessingUpdate? _progress;
   int? _compressedBytes;
-  Duration _elapsed = Duration.zero;
+  final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier<Duration>(
+    Duration.zero,
+  );
   Timer? _elapsedTimer;
   int _activeRequestId = 0;
   bool _cleanedUpTemp = false;
@@ -100,6 +103,7 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   void dispose() {
     _activeRequestId++;
     _stopElapsedTimer();
+    _elapsedNotifier.dispose();
     _ocrService?.cancel();
     OcrService.dispose();
     _cleanupTempOnce();
@@ -120,10 +124,13 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
   void _startElapsedTimer() {
     _stopElapsedTimer();
     final stopwatch = Stopwatch()..start();
-    _elapsed = Duration.zero;
+    _elapsedNotifier.value = Duration.zero;
     _elapsedTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
-      setState(() => _elapsed = stopwatch.elapsed);
+      if (!mounted) {
+        _stopElapsedTimer();
+        return;
+      }
+      _elapsedNotifier.value = stopwatch.elapsed;
     });
   }
 
@@ -321,39 +328,47 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 physics: const BouncingScrollPhysics(),
-                child: Column(
-                  children: [
-                    if (_isProcessing) ...[
-                      ScanProcessingView(
-                        image: _image,
-                        preview: _preview,
-                        progress: _progress,
-                        compressedBytes: _compressedBytes,
-                        elapsed: _elapsed,
-                        isOfflineOnly: isOfflineOnly,
-                        onCancel: _cancelActiveScan,
-                      ),
-                    ] else if (_image == null) ...[
-                      ScanInitialView(onStartScan: _startScanSequence),
-                    ] else ...[
-                      ScanResultView(
-                        image: _image,
-                        result: _result,
-                        errorMessage: _errorMessage,
-                        detectedTotal: _detectedTotal,
-                        onAmountEdited:
-                            (value) => setState(() => _detectedTotal = value),
-                        onProceed: _proceedWithAmount,
-                        onRescan: _startScanSequence,
-                      ),
-                    ],
-                  ],
+                child: FadeThroughSwitcher(
+                  duration: AppMotion.fast,
+                  alignment: Alignment.topCenter,
+                  child: _buildBodyState(isOfflineOnly),
                 ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildBodyState(bool isOfflineOnly) {
+    if (_isProcessing) {
+      return ScanProcessingView(
+        key: const ValueKey('scan_processing_view'),
+        image: _image,
+        preview: _preview,
+        progress: _progress,
+        compressedBytes: _compressedBytes,
+        elapsedListenable: _elapsedNotifier,
+        isOfflineOnly: isOfflineOnly,
+        onCancel: _cancelActiveScan,
+      );
+    }
+    if (_image == null) {
+      return ScanInitialView(
+        key: const ValueKey('scan_initial_view'),
+        onStartScan: _startScanSequence,
+      );
+    }
+    return ScanResultView(
+      key: const ValueKey('scan_result_view'),
+      image: _image,
+      result: _result,
+      errorMessage: _errorMessage,
+      detectedTotal: _detectedTotal,
+      onAmountEdited: (value) => setState(() => _detectedTotal = value),
+      onProceed: _proceedWithAmount,
+      onRescan: _startScanSequence,
     );
   }
 }

@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -7,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:money_tracker/features/scan/screens/receipt_preview_crop_screen.dart';
 import 'package:money_tracker/features/transaction/screens/add_expense_screen.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/app_logger.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -488,72 +487,69 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                   ),
                 ),
 
-                // Bottom frosted dock
+                // Bottom translucent dock (tanpa BackdropFilter agar preview kamera tetap 60fps)
                 SafeArea(
                   child: Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 16,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.deepInk.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _DockActionButton(
+                              key: const Key('camera_gallery_btn'),
+                              icon: HugeIcons.strokeRoundedFile01,
+                              label: 'Galeri',
+                              onTap: _pickFromGallery,
                             ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.deepInk.withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.18),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _DockActionButton(
-                                  key: const Key('camera_gallery_btn'),
-                                  icon: HugeIcons.strokeRoundedFile01,
-                                  label: 'Galeri',
-                                  onTap: _pickFromGallery,
-                                ),
-                                GestureDetector(
-                                  key: const Key('camera_shutter_btn'),
-                                  onTap: _capturePhoto,
-                                  child: Container(
-                                    width: 72,
-                                    height: 72,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: AppTheme.white,
-                                        width: 3,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.all(5),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color:
-                                            _isCapturing
-                                                ? Colors.white.withValues(
-                                                  alpha: 0.65,
-                                                )
-                                                : AppTheme.white,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
+                            TactilePress(
+                              key: const Key('camera_shutter_btn'),
+                              pressedScale: TactilePress.buttonScale,
+                              enableHaptic: true,
+                              onTap: _capturePhoto,
+                              child: Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppTheme.white,
+                                    width: 3,
                                   ),
                                 ),
-                                _DockActionButton(
-                                  icon: HugeIcons.strokeRoundedAnalytics01,
-                                  label: isOfflineOnly ? 'Lokal' : 'AI + Lokal',
-                                  onTap: () {},
+                                padding: const EdgeInsets.all(5),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color:
+                                        _isCapturing
+                                            ? Colors.white.withValues(
+                                              alpha: 0.65,
+                                            )
+                                            : AppTheme.white,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                            _DockActionButton(
+                              icon: HugeIcons.strokeRoundedAnalytics01,
+                              label: isOfflineOnly ? 'Lokal' : 'AI + Lokal',
+                              onTap: () {},
+                            ),
+                          ],
                         ),
                       ),
                     ),

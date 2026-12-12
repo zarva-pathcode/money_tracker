@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/models/chart_data.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Donut chart tebal bergaya 60-30-10 Electric Cobalt.
@@ -38,6 +39,7 @@ class ExpenseChart extends StatelessWidget {
           ),
           series: <CircularSeries>[
             DoughnutSeries<ChartData, String>(
+              animationDuration: AppMotion.resolveChartAnimationMs(context),
               dataSource: chartData,
               xValueMapper: (ChartData data, _) => data.category,
               yValueMapper: (ChartData data, _) => data.amount,

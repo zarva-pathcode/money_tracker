@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/budget_item.dart';
@@ -7,6 +6,8 @@ import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/shared/widgets/month_picker_button.dart';
@@ -88,16 +89,25 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
               titleSpacing: 20,
               title: Row(
                 children: [
-                  const Text(
-                    'Statistik',
-                    style: TextStyle(
-                      color: AppTheme.deepInk,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 22,
+                  const Flexible(
+                    flex: 2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Statistik',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: AppTheme.deepInk,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 22,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
+                    flex: 4,
                     child: Container(
                       height: 36,
                       padding: const EdgeInsets.all(3),
@@ -131,26 +141,49 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
                           fontSize: 11,
                         ),
                         tabs: const [
-                          Tab(text: 'Bulanan'),
-                          Tab(text: 'Tahunan'),
+                          Tab(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Bulanan', maxLines: 1),
+                            ),
+                          ),
+                          Tab(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Tahunan', maxLines: 1),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (_tabController.index == 0)
-                    MonthPickerButton(
-                      selectedMonth: expenseProvider.selectedMonthFilter,
-                      selectedYear: expenseProvider.selectedYear,
-                      onMonthChanged:
-                          (month, year) =>
-                              expenseProvider.setMonthFilter(month, year: year),
-                    )
-                  else
-                    _YearPillButton(
-                      year: _selectedYear,
-                      onTap: () => _showYearPickerSheet(context),
+                  Flexible(
+                    flex: 2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: FadeThroughSwitcher(
+                        duration: AppMotion.fast,
+                        child:
+                            _tabController.index == 0
+                                ? MonthPickerButton(
+                                  key: const ValueKey('report_month_picker'),
+                                  selectedMonth:
+                                      expenseProvider.selectedMonthFilter,
+                                  selectedYear: expenseProvider.selectedYear,
+                                  onMonthChanged:
+                                      (month, year) => expenseProvider
+                                          .setMonthFilter(month, year: year),
+                                )
+                                : _YearPillButton(
+                                  key: const ValueKey('report_year_picker'),
+                                  year: _selectedYear,
+                                  onTap: () => _showYearPickerSheet(context),
+                                ),
+                      ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -333,75 +366,71 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MonthlySplineCard(
+          StaggeredEntrance(
+            index: 0,
+            child: FadeThroughSwitcher(
+              duration: AppMotion.fast,
+              alignment: Alignment.topCenter,
+              child: MonthlySplineCard(
+                key: ValueKey(
+                  'spline_${expenseProvider.selectedYear}_${expenseProvider.selectedMonthFilter.name}',
+                ),
                 netFlow: netFlow,
                 expenseTotal: expenseTotal,
                 previousExpenseTotal: prevExpense,
                 periodStart: periodStart,
                 expenses: periodExpenses,
-              )
-              .animate()
-              .fadeIn(duration: 360.ms, curve: Curves.easeOut)
-              .slideY(
-                begin: 0.08,
-                end: 0,
-                duration: 360.ms,
-                curve: Curves.easeOutQuad,
               ),
+            ),
+          ),
           const SizedBox(height: 16),
-          MonthlyDonutCard(
-                isIncome: isIncome,
-                totalAmount: totalAmount,
-                chartData: chartData,
-                periodLabel: periodLabel,
-                topCategory: topCategory,
-                topCategoryAmount: topCategoryAmount,
-                topPercent: topPercent,
-                currency: currency,
-                onToggleMode: () => setState(() => _showIncome = !_showIncome),
-                onTopCategoryTap:
-                    topCategory == null
-                        ? null
-                        : () {
-                          final cat = topCategory!;
-                          final typeStr = isIncome ? 'income' : 'expense';
-                          final catTxs =
-                              periodExpenses
-                                  .where(
-                                    (e) =>
-                                        e.category == cat && e.type == typeStr,
-                                  )
-                                  .toList()
-                                ..sort((a, b) => b.date.compareTo(a.date));
-                          BudgetItem? matchedBudget;
-                          for (final b in budgetProvider.budgets) {
-                            if (b.category == cat) {
-                              matchedBudget = b;
-                              break;
-                            }
+          StaggeredEntrance(
+            index: 1,
+            child: MonthlyDonutCard(
+              isIncome: isIncome,
+              totalAmount: totalAmount,
+              chartData: chartData,
+              periodLabel: periodLabel,
+              topCategory: topCategory,
+              topCategoryAmount: topCategoryAmount,
+              topPercent: topPercent,
+              currency: currency,
+              onToggleMode: () => setState(() => _showIncome = !_showIncome),
+              onTopCategoryTap:
+                  topCategory == null
+                      ? null
+                      : () {
+                        final cat = topCategory!;
+                        final typeStr = isIncome ? 'income' : 'expense';
+                        final catTxs =
+                            periodExpenses
+                                .where(
+                                  (e) =>
+                                      e.category == cat && e.type == typeStr,
+                                )
+                                .toList()
+                              ..sort((a, b) => b.date.compareTo(a.date));
+                        BudgetItem? matchedBudget;
+                        for (final b in budgetProvider.budgets) {
+                          if (b.category == cat) {
+                            matchedBudget = b;
+                            break;
                           }
-                          CategoryDetailBottomSheet.show(
-                            context,
-                            categoryName: cat,
-                            transactions: catTxs,
-                            type: typeStr,
-                            periodLabel: periodLabel,
-                            categoryTotal: topCategoryAmount,
-                            grandTotal: totalAmount,
-                            budgetLimit:
-                                isIncome ? null : matchedBudget?.limitAmount,
-                          );
-                        },
-              )
-              .animate()
-              .fadeIn(delay: 80.ms, duration: 360.ms, curve: Curves.easeOut)
-              .slideY(
-                begin: 0.08,
-                end: 0,
-                delay: 80.ms,
-                duration: 360.ms,
-                curve: Curves.easeOutQuad,
-              ),
+                        }
+                        CategoryDetailBottomSheet.show(
+                          context,
+                          categoryName: cat,
+                          transactions: catTxs,
+                          type: typeStr,
+                          periodLabel: periodLabel,
+                          categoryTotal: topCategoryAmount,
+                          grandTotal: totalAmount,
+                          budgetLimit:
+                              isIncome ? null : matchedBudget?.limitAmount,
+                        );
+                      },
+            ),
+          ),
           const SizedBox(height: 16),
           WealthSummaryCard(allTimeBalance: allTimeBal, totalGoals: totalGoals),
           if (_safeReadPlanner(context) case final planner?) ...[
@@ -442,35 +471,57 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Rincian Kategori',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.deepInk,
+              const Expanded(
+                child: Text(
+                  'Rincian Kategori',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.deepInk,
+                  ),
                 ),
               ),
-              Text(
-                '${highlightTotals.length} kategori',
-                style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${highlightTotals.length} kategori',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.mutedText,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          isIncome
-              ? IncomeCategoryBreakdown(
-                totals: highlightTotals,
-                transactions: periodExpenses,
-                grandTotal: incomeTotal,
-                periodLabel: periodLabel,
-              )
-              : ExpenseCategoryBreakdown(
-                totals: highlightTotals,
-                transactions: periodExpenses,
-                grandTotal: expenseTotal,
-                budgets: budgetProvider.budgets,
-                periodLabel: periodLabel,
+          FadeThroughSwitcher(
+            duration: AppMotion.fast,
+            alignment: Alignment.topCenter,
+            child: KeyedSubtree(
+              key: ValueKey(
+                'breakdown_${isIncome}_${expenseProvider.selectedYear}_${expenseProvider.selectedMonthFilter.name}',
               ),
+              child:
+                  isIncome
+                      ? IncomeCategoryBreakdown(
+                        totals: highlightTotals,
+                        transactions: periodExpenses,
+                        grandTotal: incomeTotal,
+                        periodLabel: periodLabel,
+                      )
+                      : ExpenseCategoryBreakdown(
+                        totals: highlightTotals,
+                        transactions: periodExpenses,
+                        grandTotal: expenseTotal,
+                        budgets: budgetProvider.budgets,
+                        periodLabel: periodLabel,
+                      ),
+            ),
+          ),
         ],
       ),
     );
@@ -537,56 +588,47 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
     );
     final yearlyNetSaving = analysisProvider.yearlyNetSaving(year);
 
+    final yearlyCards = <Widget>[
+      if (year < DateTime.now().year)
+        YoyComparisonCard(
+          expenseChange: expenseChange,
+          incomeChange: incomeChange,
+          compareYear: prevYear,
+        ),
+      YearlyBarChart(data: chartData),
+      CashFlowChart(data: chartData),
+      ReportStatGrid(
+        avgExpense: averageMonthlyExpense,
+        avgIncome: averageMonthlyIncome,
+        highestMonth: highestMonth?.key,
+        highestValue: highestMonth?.value ?? 0,
+      ),
+      WealthSummaryCard(allTimeBalance: allTimeBal, totalGoals: totalGoals),
+      MonthlyCashflowList(
+        monthlyExpenses: monthlyExpenses,
+        monthlyIncomes: monthlyIncomes,
+        allExpenses: expenseProvider.allExpenses,
+        year: year,
+      ),
+      GoalsSummaryCard(plans: planProvider.plans, netSaving: yearlyNetSaving),
+    ];
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
       physics: const BouncingScrollPhysics(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-              if (year < DateTime.now().year) ...[
-                YoyComparisonCard(
-                  expenseChange: expenseChange,
-                  incomeChange: incomeChange,
-                  compareYear: prevYear,
-                ),
-                const SizedBox(height: 16),
-              ],
-              YearlyBarChart(data: chartData),
-              const SizedBox(height: 16),
-              CashFlowChart(data: chartData),
-              const SizedBox(height: 16),
-              ReportStatGrid(
-                avgExpense: averageMonthlyExpense,
-                avgIncome: averageMonthlyIncome,
-                highestMonth: highestMonth?.key,
-                highestValue: highestMonth?.value ?? 0,
-              ),
-              const SizedBox(height: 16),
-              WealthSummaryCard(
-                allTimeBalance: allTimeBal,
-                totalGoals: totalGoals,
-              ),
-              const SizedBox(height: 20),
-              MonthlyCashflowList(
-                monthlyExpenses: monthlyExpenses,
-                monthlyIncomes: monthlyIncomes,
-                allExpenses: expenseProvider.allExpenses,
-                year: year,
-              ),
-              const SizedBox(height: 20),
-              GoalsSummaryCard(
-                plans: planProvider.plans,
-                netSaving: yearlyNetSaving,
-              ),
-            ]
-            .animate(interval: 45.ms)
-            .fadeIn(duration: 360.ms, curve: Curves.easeOut)
-            .slideY(
-              begin: 0.08,
-              end: 0,
-              duration: 360.ms,
-              curve: Curves.easeOutQuad,
-            ),
+      child: FadeThroughSwitcher(
+        duration: AppMotion.fast,
+        alignment: Alignment.topCenter,
+        child: Column(
+          key: ValueKey('yearly_report_$year'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (var i = 0; i < yearlyCards.length; i++) ...[
+              if (i > 0) SizedBox(height: i >= yearlyCards.length - 2 ? 20 : 16),
+              StaggeredEntrance(index: i, child: yearlyCards[i]),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -640,7 +682,7 @@ class _YearPillButton extends StatelessWidget {
   final int year;
   final VoidCallback onTap;
 
-  const _YearPillButton({required this.year, required this.onTap});
+  const _YearPillButton({super.key, required this.year, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

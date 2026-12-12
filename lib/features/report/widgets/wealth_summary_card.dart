@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Kartu ringkasan total kekayaan dengan Wealth Split Bar 2-segmen (Kas vs Tabungan).
@@ -49,6 +50,8 @@ class WealthSummaryCard extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'Total Kekayaan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -56,13 +59,21 @@ class WealthSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                currencyFormat.format(totalWealth),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.deepInk,
-                  fontFeatures: AppTheme.tabularFigures,
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    currencyFormat.format(totalWealth),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepInk,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -312,11 +323,23 @@ class GoalsSummaryCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: plan.progressPercentage.clamp(0.0, 1.0),
-                          backgroundColor: AppTheme.trackNeutral,
-                          color: color,
-                          minHeight: 6,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            end: plan.progressPercentage.clamp(0.0, 1.0),
+                          ),
+                          duration: AppMotion.resolveDuration(
+                            context,
+                            AppMotion.slow,
+                          ),
+                          curve: AppMotion.smoothOut,
+                          builder: (context, value, _) {
+                            return LinearProgressIndicator(
+                              value: value,
+                              backgroundColor: AppTheme.trackNeutral,
+                              color: color,
+                              minHeight: 6,
+                            );
+                          },
                         ),
                       ),
                     ],

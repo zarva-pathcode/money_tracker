@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Satu titik data grafik tahunan: label bulan + income + expense.
@@ -67,6 +68,7 @@ class YearlyBarChart extends StatelessWidget {
     final calloutNet =
         calloutPoint != null ? calloutPoint.income - calloutPoint.expense : 0.0;
     final highlightedIndex = calloutPoint?.monthIndex ?? -1;
+    final chartDuration = AppMotion.resolveChartAnimationMs(context);
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
@@ -190,6 +192,7 @@ class YearlyBarChart extends StatelessWidget {
               ),
               series: <CartesianSeries>[
                 ColumnSeries<YearlyChartData, String>(
+                  animationDuration: chartDuration,
                   dataSource: visibleData,
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.income,
@@ -203,6 +206,7 @@ class YearlyBarChart extends StatelessWidget {
                   width: 0.36,
                 ),
                 ColumnSeries<YearlyChartData, String>(
+                  animationDuration: chartDuration,
                   dataSource: visibleData,
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.expense,
@@ -255,6 +259,7 @@ class CashFlowChart extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+    final chartDuration = AppMotion.resolveChartAnimationMs(context);
 
     return DarkInkCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
@@ -329,6 +334,7 @@ class CashFlowChart extends StatelessWidget {
               plotAreaBorderWidth: 0,
               series: <CartesianSeries<_CashFlowData, String>>[
                 SplineAreaSeries<_CashFlowData, String>(
+                  animationDuration: chartDuration,
                   dataSource: cashData,
                   xValueMapper: (d, _) => d.month,
                   yValueMapper: (d, _) => d.cumulative,
@@ -347,6 +353,7 @@ class CashFlowChart extends StatelessWidget {
                 ),
                 if (cashData.isNotEmpty)
                   ScatterSeries<_CashFlowData, String>(
+                    animationDuration: chartDuration,
                     dataSource: [cashData.last],
                     xValueMapper: (d, _) => d.month,
                     yValueMapper: (d, _) => d.cumulative,

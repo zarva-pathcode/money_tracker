@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Overlay visualisasi boundingBox MLKit nyata + sapuan optik monokrom.
@@ -20,6 +21,7 @@ class OpticalReceiptOverlay extends StatefulWidget {
 class _OpticalReceiptOverlayState extends State<OpticalReceiptOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _sweepController;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -27,7 +29,22 @@ class _OpticalReceiptOverlayState extends State<OpticalReceiptOverlay>
     _sweepController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1900),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduce = AppMotion.shouldReduceMotion(context);
+    _reduceMotion = nextReduce;
+    if (_reduceMotion) {
+      if (_sweepController.isAnimating) {
+        _sweepController.stop();
+      }
+      _sweepController.value = 0.0;
+    } else if (!_sweepController.isAnimating) {
+      _sweepController.repeat();
+    }
   }
 
   @override
@@ -38,6 +55,19 @@ class _OpticalReceiptOverlayState extends State<OpticalReceiptOverlay>
 
   @override
   Widget build(BuildContext context) {
+    if (_reduceMotion) {
+      return RepaintBoundary(
+        child: CustomPaint(
+          painter: _OpticalReceiptPainter(
+            preview: widget.preview,
+            sweepProgress: 0.0,
+            showSweep: false,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      );
+    }
+
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _sweepController,
@@ -46,6 +76,7 @@ class _OpticalReceiptOverlayState extends State<OpticalReceiptOverlay>
             painter: _OpticalReceiptPainter(
               preview: widget.preview,
               sweepProgress: _sweepController.value,
+              showSweep: true,
             ),
             child: const SizedBox.expand(),
           );
@@ -58,10 +89,12 @@ class _OpticalReceiptOverlayState extends State<OpticalReceiptOverlay>
 class _OpticalReceiptPainter extends CustomPainter {
   final ReceiptOcrPreview? preview;
   final double sweepProgress;
+  final bool showSweep;
 
   const _OpticalReceiptPainter({
     required this.preview,
     required this.sweepProgress,
+    required this.showSweep,
   });
 
   @override
@@ -114,6 +147,8 @@ class _OpticalReceiptPainter extends CustomPainter {
         }
       }
     }
+
+    if (!showSweep) return;
 
     // Sapuan frosted optical sweep putih-perak (tanpa warna neon).
     final sweepCenterY = size.height * sweepProgress;
@@ -169,6 +204,7 @@ class _OpticalReceiptPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _OpticalReceiptPainter oldDelegate) {
     return oldDelegate.preview != preview ||
-        oldDelegate.sweepProgress != sweepProgress;
+        oldDelegate.sweepProgress != sweepProgress ||
+        oldDelegate.showSweep != showSweep;
   }
 }

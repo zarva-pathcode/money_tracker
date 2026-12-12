@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import '../widgets/expense_chart.dart';
 
@@ -70,67 +71,78 @@ class MonthlyDonutCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (onToggleMode != null)
-                Semantics(
-                  button: true,
-                  label: 'Ganti mode kategori',
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onToggleMode!();
-                    },
-                    borderRadius: BorderRadius.circular(13),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            isIncome
-                                ? AppTheme.emeraldPositive.withValues(
-                                  alpha: 0.12,
-                                )
-                                : AppTheme.scaffoldBg,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Semantics(
+                      button: true,
+                      label: 'Ganti mode kategori',
+                      child: InkWell(
+                        key: const Key('donut_mode_toggle'),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onToggleMode!();
+                        },
                         borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                          color:
-                              isIncome
-                                  ? AppTheme.emeraldPositive.withValues(
-                                    alpha: 0.25,
-                                  )
-                                  : AppTheme.trackNeutral.withValues(
-                                    alpha: 0.7,
-                                  ),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isIncome ? 'Pemasukan' : 'Pengeluaran',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color:
-                                  isIncome
-                                      ? AppTheme.emeraldPositive
-                                      : AppTheme.deepInk,
-                            ),
+                        child: AnimatedContainer(
+                          duration: AppMotion.resolveDuration(
+                            context,
+                            AppMotion.fast,
                           ),
-                          const SizedBox(width: 5),
-                          HugeIcon(
-                            icon:
-                                HugeIcons
-                                    .strokeRoundedArrowDataTransferHorizontal,
-                            size: 12.5,
-                            strokeWidth: 1.9,
+                          curve: AppMotion.standard,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
                             color:
                                 isIncome
-                                    ? AppTheme.emeraldPositive
-                                    : AppTheme.slateText,
+                                    ? AppTheme.emeraldPositive.withValues(
+                                      alpha: 0.12,
+                                    )
+                                    : AppTheme.scaffoldBg,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color:
+                                  isIncome
+                                      ? AppTheme.emeraldPositive.withValues(
+                                        alpha: 0.25,
+                                      )
+                                      : AppTheme.trackNeutral.withValues(
+                                        alpha: 0.7,
+                                      ),
+                            ),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isIncome ? 'Pemasukan' : 'Pengeluaran',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      isIncome
+                                          ? AppTheme.emeraldPositive
+                                          : AppTheme.deepInk,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              HugeIcon(
+                                icon:
+                                    HugeIcons
+                                        .strokeRoundedArrowDataTransferHorizontal,
+                                size: 12.5,
+                                strokeWidth: 1.9,
+                                color:
+                                    isIncome
+                                        ? AppTheme.emeraldPositive
+                                        : AppTheme.slateText,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -157,96 +169,114 @@ class MonthlyDonutCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 132,
-                height: 132,
-                child: ExpenseChart(
-                  totalAmount: totalAmount,
-                  chartData: validItems.isEmpty ? chartData : validItems,
-                  period: periodLabel,
+          FadeThroughSwitcher(
+            duration: AppMotion.fast,
+            alignment: Alignment.topCenter,
+            child: Row(
+              key: ValueKey('donut_body_${isIncome}_$periodLabel'),
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 132,
+                  height: 132,
+                  child: ExpenseChart(
+                    totalAmount: totalAmount,
+                    chartData: validItems.isEmpty ? chartData : validItems,
+                    period: periodLabel,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child:
-                    top4.isEmpty
-                        ? const Text(
-                          'Belum ada transaksi di periode ini',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.mutedText,
-                          ),
-                        )
-                        : Column(
-                          children: List.generate(top4.length, (idx) {
-                            final item = top4[idx];
-                            final pct =
-                                totalAmount > 0
-                                    ? (item.amount / totalAmount).clamp(
-                                      0.0,
-                                      1.0,
-                                    )
-                                    : 0.0;
-                            final barColor =
-                                AppTheme.chartPalette[idx %
-                                    AppTheme.chartPalette.length];
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                bottom: idx == top4.length - 1 ? 0 : 10,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          item.category,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppTheme.deepInk,
+                const SizedBox(width: 16),
+                Expanded(
+                  child:
+                      top4.isEmpty
+                          ? const Text(
+                            'Belum ada transaksi di periode ini',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.mutedText,
+                            ),
+                          )
+                          : Column(
+                            children: List.generate(top4.length, (idx) {
+                              final item = top4[idx];
+                              final pct =
+                                  totalAmount > 0
+                                      ? (item.amount / totalAmount).clamp(
+                                        0.0,
+                                        1.0,
+                                      )
+                                      : 0.0;
+                              final barColor =
+                                  AppTheme.chartPalette[idx %
+                                      AppTheme.chartPalette.length];
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: idx == top4.length - 1 ? 0 : 10,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.category,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppTheme.deepInk,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      ),
-                                      Text(
-                                        '${(pct * 100).round()}% · ${compact.format(item.amount)}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color:
-                                              idx == 0
-                                                  ? AppTheme.electricCobalt
-                                                  : AppTheme.slateText,
-                                          fontFeatures: AppTheme.tabularFigures,
+                                        Text(
+                                          '${(pct * 100).round()}% · ${compact.format(item.amount)}',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                idx == 0
+                                                    ? AppTheme.electricCobalt
+                                                    : AppTheme.slateText,
+                                            fontFeatures:
+                                                AppTheme.tabularFigures,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
-                                    child: LinearProgressIndicator(
-                                      value: pct,
-                                      minHeight: 5,
-                                      backgroundColor: AppTheme.trackNeutral,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        barColor,
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(3),
+                                      child: TweenAnimationBuilder<double>(
+                                        tween: Tween<double>(end: pct),
+                                        duration: AppMotion.resolveDuration(
+                                          context,
+                                          AppMotion.slow,
+                                        ),
+                                        curve: AppMotion.smoothOut,
+                                        builder: (context, value, _) {
+                                          return LinearProgressIndicator(
+                                            value: value.clamp(0.0, 1.0),
+                                            minHeight: 5,
+                                            backgroundColor:
+                                                AppTheme.trackNeutral,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                  barColor,
+                                                ),
+                                          );
+                                        },
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ),
-              ),
-            ],
+                                  ],
+                                ),
+                              );
+                            }),
+                          ),
+                ),
+              ],
+            ),
           ),
           if (topCategory case final String tc) ...[
             const SizedBox(height: 16),

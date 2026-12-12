@@ -162,39 +162,47 @@ class MonthlyCashflowList extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: statusBg,
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            isSurplusMonth
-                                                ? Icons.savings_rounded
-                                                : Icons.warning_rounded,
-                                            size: 11,
-                                            color: statusColor,
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: statusBg,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            isSurplusMonth
-                                                ? 'Surplus ${compactFormat.format(saving)}'
-                                                : 'Defisit ${compactFormat.format(saving.abs())}',
-                                            style: TextStyle(
-                                              fontSize: 11,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              isSurplusMonth
+                                                  ? Icons.savings_rounded
+                                                  : Icons.warning_rounded,
+                                              size: 11,
                                               color: statusColor,
-                                              fontWeight: FontWeight.w700,
-                                              fontFeatures:
-                                                  AppTheme.tabularFigures,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                isSurplusMonth
+                                                    ? 'Surplus ${compactFormat.format(saving)}'
+                                                    : 'Defisit ${compactFormat.format(saving.abs())}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: statusColor,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontFeatures:
+                                                      AppTheme.tabularFigures,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                     if (month > 1) ...[

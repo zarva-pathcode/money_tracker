@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/utils/constants.dart';
 
 class CategoryBreakdown extends StatelessWidget {
@@ -106,11 +107,23 @@ class CategoryBreakdown extends StatelessWidget {
                       // Visual Bar
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: percentage,
-                          backgroundColor: Colors.grey[100],
-                          color: color,
-                          minHeight: 6,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            end: percentage.clamp(0.0, 1.0),
+                          ),
+                          duration: AppMotion.resolveDuration(
+                            context,
+                            AppMotion.slow,
+                          ),
+                          curve: AppMotion.smoothOut,
+                          builder: (context, value, _) {
+                            return LinearProgressIndicator(
+                              value: value,
+                              backgroundColor: Colors.grey[100],
+                              color: color,
+                              minHeight: 6,
+                            );
+                          },
                         ),
                       ),
                     ],

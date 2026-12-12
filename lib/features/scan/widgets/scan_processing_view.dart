@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:money_tracker/models/receipt_ocr_result.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 import 'optical_receipt_overlay.dart';
@@ -15,6 +17,7 @@ class ScanProcessingView extends StatelessWidget {
   final OcrProcessingUpdate? progress;
   final int? compressedBytes;
   final Duration elapsed;
+  final ValueListenable<Duration>? elapsedListenable;
   final bool isOfflineOnly;
   final VoidCallback? onCancel;
 
@@ -25,6 +28,7 @@ class ScanProcessingView extends StatelessWidget {
     this.progress,
     this.compressedBytes,
     this.elapsed = Duration.zero,
+    this.elapsedListenable,
     this.isOfflineOnly = false,
     this.onCancel,
   });
@@ -132,25 +136,53 @@ class ScanProcessingView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    _formatElapsed(elapsed),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.slateText,
-                      fontFeatures: AppTheme.tabularFigures,
+                  if (elapsedListenable != null)
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: elapsedListenable!,
+                      builder: (context, value, _) {
+                        return Text(
+                          _formatElapsed(value),
+                          key: const Key('ocr_elapsed_text'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.slateText,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        );
+                      },
+                    )
+                  else
+                    Text(
+                      _formatElapsed(elapsed),
+                      key: const Key('ocr_elapsed_text'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.slateText,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  value: _stageProgress(),
-                  minHeight: 4,
-                  backgroundColor: AppTheme.deepInk.withValues(alpha: 0.08),
-                  color: AppTheme.deepInk,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: _stageProgress()),
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotion.normal,
+                  ),
+                  curve: AppMotion.smoothOut,
+                  builder: (context, value, _) {
+                    return LinearProgressIndicator(
+                      value: value.clamp(0.0, 1.0),
+                      minHeight: 4,
+                      backgroundColor: AppTheme.deepInk.withValues(alpha: 0.08),
+                      color: AppTheme.deepInk,
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 12),

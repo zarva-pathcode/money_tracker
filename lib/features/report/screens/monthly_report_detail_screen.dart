@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:money_tracker/models/chart_data.dart';
 import 'package:money_tracker/models/expense.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/week_bucket_helper.dart';
@@ -139,118 +140,155 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-                // A. DUAL HERO
-                _buildDualHeroCard(
-                  context,
-                  totalExpense,
-                  totalIncome,
-                  saving,
-                  currencyFormat,
-                  compactFormat,
-                ),
-                const SizedBox(height: 24),
+            // A. DUAL HERO
+            StaggeredEntrance(
+              index: 0,
+              child: _buildDualHeroCard(
+                context,
+                totalExpense,
+                totalIncome,
+                saving,
+                currencyFormat,
+                compactFormat,
+              ),
+            ),
+            const SizedBox(height: 24),
 
-                // B. WEEKLY CHART (dual, judul ada di dalam kartu)
-                _buildDualWeeklyChart(context, weeklyChartData),
-                const SizedBox(height: 24),
+            // B. WEEKLY CHART (dual, judul ada di dalam kartu)
+            StaggeredEntrance(
+              index: 1,
+              child: _buildDualWeeklyChart(context, weeklyChartData),
+            ),
+            const SizedBox(height: 24),
 
-                // C. TOP TRANSACTIONS
-                if (topExpenses.isNotEmpty) ...[
-                  Text(
-                    "Pengeluaran Terbesar",
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.deepInk,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildTopList(
-                    topExpenses.take(3).toList(),
-                    currencyFormat,
-                    AppTheme.redDanger,
-                  ),
-                  const SizedBox(height: 20),
-                ],
-                if (topIncomes.isNotEmpty) ...[
-                  Text(
-                    "Pemasukan Terbesar",
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.deepInk,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildTopList(
-                    topIncomes.take(3).toList(),
-                    currencyFormat,
-                    AppTheme.emeraldPositive,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-
-                // D. DISTRIBUSI KATEGORI: judul + toggle full-width di bawahnya
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // C. TOP TRANSACTIONS
+            if (topExpenses.isNotEmpty) ...[
+              StaggeredEntrance(
+                index: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Distribusi Kategori",
+                      "Pengeluaran Terbesar",
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: AppTheme.deepInk,
                       ),
                     ),
-                    Text(
-                      "${categoryTotals.length} kategori",
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppTheme.mutedText,
-                      ),
+                    const SizedBox(height: 12),
+                    _buildTopList(
+                      topExpenses.take(3).toList(),
+                      currencyFormat,
+                      AppTheme.redDanger,
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                _buildCategoryToggle(context),
-                const SizedBox(height: 12),
-                if (categoryChartData.isNotEmpty) ...[
-                  _buildDistributionCard(
-                    totalActive: totalActive,
-                    chartData: categoryChartData,
-                    periodLabel: periodLabel,
-                    topCategory: topCategory,
-                    topAmount: topCategoryAmount,
-                    topPercent: topPercent,
-                    currencyFormat: currencyFormat,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildCategoryList(
-                    categoryTotals,
-                    totalActive,
-                    currencyFormat,
-                    activeTransactions,
-                    periodLabel,
-                  ),
-                ] else
-                  SizedBox(
-                    height: 80,
-                    child: Center(
-                      child: Text(
-                        _showIncome
-                            ? 'Belum ada pemasukan bulan ini'
-                            : 'Belum ada pengeluaran bulan ini',
-                        style: TextStyle(color: AppTheme.mutedText),
+              ),
+              const SizedBox(height: 20),
+            ],
+            if (topIncomes.isNotEmpty) ...[
+              StaggeredEntrance(
+                index: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Pemasukan Terbesar",
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.deepInk,
                       ),
                     ),
-                  ),
-
-                const SizedBox(height: 40),
-              ]
-              .animate(interval: 60.ms)
-              .fadeIn(duration: 350.ms, curve: Curves.easeOut)
-              .slideY(
-                begin: 0.08,
-                end: 0,
-                duration: 350.ms,
-                curve: Curves.easeOutQuad,
+                    const SizedBox(height: 12),
+                    _buildTopList(
+                      topIncomes.take(3).toList(),
+                      currencyFormat,
+                      AppTheme.emeraldPositive,
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 24),
+            ],
+
+            // D. DISTRIBUSI KATEGORI: judul + toggle full-width di bawahnya
+            StaggeredEntrance(
+              index: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Distribusi Kategori",
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.deepInk,
+                        ),
+                      ),
+                      Text(
+                        "${categoryTotals.length} kategori",
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppTheme.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCategoryToggle(context),
+                  const SizedBox(height: 12),
+                  FadeThroughSwitcher(
+                    duration: AppMotion.fast,
+                    alignment: Alignment.topCenter,
+                    child:
+                        categoryChartData.isNotEmpty
+                            ? Column(
+                              key: ValueKey('detail_cat_$_showIncome'),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildDistributionCard(
+                                  totalActive: totalActive,
+                                  chartData: categoryChartData,
+                                  periodLabel: periodLabel,
+                                  topCategory: topCategory,
+                                  topAmount: topCategoryAmount,
+                                  topPercent: topPercent,
+                                  currencyFormat: currencyFormat,
+                                ),
+                                const SizedBox(height: 16),
+                                _buildCategoryList(
+                                  categoryTotals,
+                                  totalActive,
+                                  currencyFormat,
+                                  activeTransactions,
+                                  periodLabel,
+                                ),
+                              ],
+                            )
+                            : SizedBox(
+                              key: ValueKey('detail_cat_empty_$_showIncome'),
+                              height: 80,
+                              child: Center(
+                                child: Text(
+                                  _showIncome
+                                      ? 'Belum ada pemasukan bulan ini'
+                                      : 'Belum ada pengeluaran bulan ini',
+                                  style: const TextStyle(
+                                    color: AppTheme.mutedText,
+                                  ),
+                                ),
+                              ),
+                            ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 40),
+          ],
         ),
       ),
     );
@@ -513,6 +551,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
               ),
               series: <CartesianSeries<_WeeklyDualData, String>>[
                 ColumnSeries<_WeeklyDualData, String>(
+                  animationDuration: AppMotion.resolveChartAnimationMs(context),
                   dataSource: data,
                   xValueMapper: (d, _) => d.week,
                   yValueMapper: (d, _) => d.income,
@@ -524,6 +563,7 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                   width: 0.35,
                 ),
                 ColumnSeries<_WeeklyDualData, String>(
+                  animationDuration: AppMotion.resolveChartAnimationMs(context),
                   dataSource: data,
                   xValueMapper: (d, _) => d.week,
                   yValueMapper: (d, _) => d.expense,
@@ -883,11 +923,21 @@ class _MonthlyReportDetailScreenState extends State<MonthlyReportDetailScreen> {
                     const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: percent,
-                        backgroundColor: AppTheme.trackNeutral,
-                        color: catColor,
-                        minHeight: 7,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: percent.clamp(0.0, 1.0)),
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotion.slow,
+                        ),
+                        curve: AppMotion.smoothOut,
+                        builder: (context, value, _) {
+                          return LinearProgressIndicator(
+                            value: value,
+                            backgroundColor: AppTheme.trackNeutral,
+                            color: catColor,
+                            minHeight: 7,
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(height: 6),

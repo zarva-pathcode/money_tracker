@@ -7,8 +7,8 @@
 
 - **Branch:** dev
 - **Last Updated:** 2026-12-13
-- **Build Status:** ✅ Wave 2 Motion System (Alur Onboarding, Financial Planner Wizard & Hasil, Form Transaksi, & Tab Rencana/Anggaran). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **633/633 lulus (0 failed)**. Riwayat: Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — sistem gerak terpusat `AppMotion` aktif di seluruh aplikasi termasuk Onboarding, Financial Planner Wizard/Hasil, Form Transaksi, dan Tab Rencana/Anggaran (semua patuh `disableAnimations`, zero pending timer).
+- **Build Status:** ✅ Wave 3 Motion System (Polish Asisten AI, Optimasi CPU & Blur OCR Kamera, serta Animasi Grafik Statistik — seluruh 3 gelombang motion selesai). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **641/641 lulus (0 failed)**. Riwayat: Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — seluruh 3 Wave sistem gerak `AppMotion` aktif merata di Beranda, Shell, Onboarding, Planner, Transaksi, Rencana, Asisten AI, OCR Kamera, dan Laporan Statistik (semua patuh `disableAnimations`, zero pending timer, zero blur di atas live kamera).
 
 ## In Progress
 
@@ -17,6 +17,35 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-13) — Wave 3: Polish Asisten AI, Optimasi CPU & Blur OCR Kamera, serta Animasi Grafik Statistik
+
+- **Asisten Keuangan AI (`ai_assistant_screen.dart`, `ai_result_view.dart`, `ai_loading_view.dart`):** Mengganti `AnimatedSwitcher` 4-state layar AI dengan `FadeThroughSwitcher(duration: 220ms)`, mengoptimalkan `_AnimatedReplyText` dengan cache `widget.text.runes.toList()` di `initState()`/`didUpdateWidget()` serta tampil instan saat `disableAnimations == true`, menambahkan `StaggeredEntrance` (finite, zero timer) pada `AiInsightCardView` dan pill aksi susulan, serta menambahkan guard `AppMotion.shouldReduceMotion(context)` di `didChangeDependencies()` pada `AiLoadingView` agar sheen `.repeat()` dan `Timer.periodic(1s)` berhenti ke tampilan statis bersih saat `disableAnimations == true`.
+- **Optimasi Performa & Polish OCR Kamera (`scan_receipt_screen.dart`, `scan_processing_view.dart`, `custom_camera_screen.dart`, `optical_receipt_overlay.dart`, `receipt_preview_crop_screen.dart`):**
+  - Mengisolasi stopwatch OCR `Timer.periodic(100ms)` ke `ValueNotifier<Duration>` + `ValueListenableBuilder` pada teks durasi saja (menghilangkan 10×/detik full-screen `setState` pada `Image.file` & overlay), mengganti perpindahan state scan dengan `FadeThroughSwitcher`, serta menghaluskan progress bar OCR dengan `TweenAnimationBuilder<double>`.
+  - Melepas `BackdropFilter(sigma 20)` di atas live `CameraPreview` pada `CustomCameraScreen` dan menggantinya dengan permukaan gelap translucent (`#141824` alpha 0.86 + border tipis 1px) serta membungkus tombol shutter dengan `TactilePress(pressedScale: TactilePress.buttonScale, enableHaptic: true)`.
+  - Menambahkan guard `shouldReduceMotion` pada `OpticalReceiptOverlay` sweep `.repeat()`, dan mengganti `RotatedBox` instan di `ReceiptPreviewCropScreen` dengan `AnimatedRotation` (`AppMotion.normal`, `AppMotion.smoothOut`) searah jarum jam tanpa mundur pada putaran 360°.
+- **Grafik & Laporan Statistik (`monthly_report_screen.dart`, `monthly_report_detail_screen.dart`, `expense_chart.dart`, `yearly_charts.dart`, `monthly_donut_card.dart`, `category_breakdown.dart`, `category_detail_bottom_sheet.dart`, `wealth_summary_card.dart`, `monthly_cashflow_list.dart`):**
+  - Menstandarkan seluruh 4 grafik Syncfusion (`SfCircularChart` ×1, `SfCartesianChart` ×3) ke `AppMotion.resolveChartAnimationMs(context)` (`450ms` normal / `0ms` reduce motion).
+  - Menambahkan `FadeThroughSwitcher` pada toggle `IncomeCategoryBreakdown` ↔ `ExpenseCategoryBreakdown`, toggle/filter donut, spline bulanan, tab tahunan, dan header picker.
+  - Menghaluskan 5 `LinearProgressIndicator` kategori/anggaran memakai `TweenAnimationBuilder<double>` (`AppMotion.slow`, `AppMotion.smoothOut`), menghapus seluruh `flutter_animate` stagger yang tersisa di modul report menjadi `StaggeredEntrance`, serta memperbaiki overflow layout laporan di `320×568` + `TextScaler.linear(2.0)`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **641/641 lulus** (+8 test baru di `test/widgets/app_motion_wave3_test.dart`).
+- **Chaos Note — Wave 3 Motion & Optimasi AI/OCR/Report**:
+  1. Skenario: `AiLoadingView` dan `OpticalReceiptOverlay` dirender dengan `disableAnimations: true` lalu diuji dengan `pumpAndSettle()`.
+     Titik gagal: `lib/features/ai/widgets/ai_loading_view.dart`, `lib/features/scan/widgets/optical_receipt_overlay.dart`.
+     Perilaku lama: `.repeat()` di `initState()` dan `Timer.periodic(1s)` berjalan tanpa batas sehingga `pumpAndSettle()` timeout atau menyisakan timer aktif.
+     Perbaikan: Guard `AppMotion.shouldReduceMotion(context)` di `didChangeDependencies()` menghentikan controller & timer ke tampilan statis bersih saat `disableAnimations == true`, dan `dispose()` membersihkan seluruh resource.
+     Bukti: `AiLoadingView lulus pumpAndSettle saat disableAnimations: true tanpa pending timer`, `OpticalReceiptOverlay lulus pumpAndSettle saat disableAnimations: true` (lulus).
+  2. Skenario: `ScanReceiptScreen` di-`dispose()` mendadak saat proses OCR masih menggantung (`_HangingOcrService`) dan stopwatch `Timer.periodic(100ms)` sedang aktif.
+     Titik gagal: `lib/features/scan/screens/scan_receipt_screen.dart` (`_startElapsedTimer`, `dispose`).
+     Perilaku lama: Stopwatch memicu full-screen `setState()` 10 kali per detik; bila pembersihan terlewat berisiko pending timer dan error `setState after dispose`.
+     Perbaikan: Isolasi stopwatch ke `ValueNotifier<Duration>` (`_elapsedNotifier`) dengan `_stopElapsedTimer()` + `_elapsedNotifier.dispose()` + `_ocrService?.cancel()` di `dispose()`.
+     Bukti: `ScanReceiptScreen stopwatch tidak menyisakan pending timer saat dispose di tengah proses scan` (lulus).
+  3. Skenario: `MonthlyReportScreen` (tab Bulanan + toggle Pemasukan/Pengeluaran + tab Tahunan) dirender pada layar sempit `320×568` + `TextScaler.linear(2.0)`.
+     Titik gagal: `monthly_report_screen.dart`, `monthly_donut_card.dart`, `wealth_summary_card.dart`, `monthly_cashflow_list.dart`.
+     Perilaku lama: Merah sebelum perbaikan — `RenderFlex overflowed` pada header `SliverAppBar`, baris judul donut/rincian kategori, nominal total kekayaan, dan pill surplus/defisit arus kas tahunan.
+     Perbaikan: Menambahkan `Flexible`/`Expanded`/`FittedBox(fit: BoxFit.scaleDown)` dan `TextOverflow.ellipsis` pada seluruh baris header/pill terkait.
+     Bukti: `MonthlyReportScreen toggle Pemasukan/Pengeluaran dan tab Bulanan/Tahunan aman di 320x568 + TextScaler 2.0` (lulus).
 
 ## Recently Completed (2026-12-13) — Wave 2: Motion Alur Onboarding, Financial Planner Wizard, Transaksi, & Rencana
 

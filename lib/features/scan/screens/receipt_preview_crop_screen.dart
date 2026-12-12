@@ -8,6 +8,7 @@ import 'package:money_tracker/features/scan/screens/scan_receipt_screen.dart';
 import 'package:money_tracker/services/receipt_image_processor.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 import '../widgets/receipt_crop_overlay.dart';
@@ -40,6 +41,7 @@ class ReceiptPreviewCropScreen extends StatefulWidget {
 class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
   late Rect _cropRect;
   int _quarterTurns = 0;
+  int _visualTurns = 0;
   bool _isProcessing = false;
   bool _leavingForward = false;
 
@@ -69,7 +71,10 @@ class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
 
   void _rotate90() {
     if (_isProcessing) return;
-    setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
+    setState(() {
+      _visualTurns += 1;
+      _quarterTurns = _visualTurns % 4;
+    });
   }
 
   void _resetCrop() {
@@ -77,6 +82,7 @@ class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
     setState(() {
       _cropRect = _defaultRect;
       _quarterTurns = 0;
+      _visualTurns = 0;
     });
   }
 
@@ -226,8 +232,14 @@ class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            RotatedBox(
-                              quarterTurns: _quarterTurns,
+                            AnimatedRotation(
+                              key: const Key('preview_animated_rotation'),
+                              turns: _visualTurns * 0.25,
+                              duration: AppMotion.resolveDuration(
+                                context,
+                                AppMotion.normal,
+                              ),
+                              curve: AppMotion.smoothOut,
                               child:
                                   widget.previewImageBuilder?.call(context) ??
                                   Image.file(

@@ -5,6 +5,7 @@ import 'package:money_tracker/providers/ai_chat_provider.dart';
 import 'package:money_tracker/providers/byok_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/period_helper.dart';
 
@@ -145,10 +146,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 onNewChat: _newChat,
               ),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
+                child: FadeThroughSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  alignment: Alignment.topCenter,
                   child: KeyedSubtree(
                     key: ValueKey(
                       '${provider.status}_${provider.activeSessionId ?? 'new'}',

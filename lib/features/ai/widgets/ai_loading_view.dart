@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/models/ai_chat.dart';
+import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 import 'ai_insight_card.dart';
@@ -50,6 +51,7 @@ class _AiLoadingViewState extends State<AiLoadingView>
   Timer? _timer;
   int _elapsedSeconds = 0;
   bool _expanded = true;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -57,11 +59,30 @@ class _AiLoadingViewState extends State<AiLoadingView>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
-    )..repeat();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _elapsedSeconds++);
-    });
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduce = AppMotion.shouldReduceMotion(context);
+    _reduceMotion = nextReduce;
+    if (_reduceMotion) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _controller.value = 0.5;
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _elapsedSeconds++);
+      });
+    }
   }
 
   @override
@@ -112,15 +133,23 @@ class _AiLoadingViewState extends State<AiLoadingView>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) {
-                      return _TopSheenBar(
-                        progress: _controller.value,
-                        accentColor: accentColor,
-                      );
-                    },
-                  ),
+                  child:
+                      _reduceMotion
+                          ? SizedBox(
+                            height: 2,
+                            child: ColoredBox(
+                              color: accentColor.withValues(alpha: 0.35),
+                            ),
+                          )
+                          : AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, _) {
+                              return _TopSheenBar(
+                                progress: _controller.value,
+                                accentColor: accentColor,
+                              );
+                            },
+                          ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
@@ -137,30 +166,44 @@ class _AiLoadingViewState extends State<AiLoadingView>
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               RepaintBoundary(
-                                child: AnimatedBuilder(
-                                  animation: _controller,
-                                  builder: (context, _) {
-                                    final wave =
-                                        0.5 +
-                                        0.5 *
-                                            math.sin(
-                                              _controller.value * math.pi * 2,
-                                            );
-                                    return Transform.scale(
-                                      scale: 0.88 + 0.24 * wave,
-                                      child: Container(
-                                        width: 9,
-                                        height: 9,
-                                        decoration: BoxDecoration(
-                                          color: accentColor.withValues(
-                                            alpha: 0.55 + 0.45 * wave,
+                                child:
+                                    _reduceMotion
+                                        ? Container(
+                                          width: 9,
+                                          height: 9,
+                                          decoration: BoxDecoration(
+                                            color: accentColor.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            shape: BoxShape.circle,
                                           ),
-                                          shape: BoxShape.circle,
+                                        )
+                                        : AnimatedBuilder(
+                                          animation: _controller,
+                                          builder: (context, _) {
+                                            final wave =
+                                                0.5 +
+                                                0.5 *
+                                                    math.sin(
+                                                      _controller.value *
+                                                          math.pi *
+                                                          2,
+                                                    );
+                                            return Transform.scale(
+                                              scale: 0.88 + 0.24 * wave,
+                                              child: Container(
+                                                width: 9,
+                                                height: 9,
+                                                decoration: BoxDecoration(
+                                                  color: accentColor.withValues(
+                                                    alpha: 0.55 + 0.45 * wave,
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
                               ),
                               const SizedBox(width: 9),
                               Expanded(
@@ -199,7 +242,11 @@ class _AiLoadingViewState extends State<AiLoadingView>
                               const SizedBox(width: 4),
                               AnimatedRotation(
                                 turns: _expanded ? 0.5 : 0.0,
-                                duration: const Duration(milliseconds: 200),
+                                duration: AppMotion.resolveDuration(
+                                  context,
+                                  AppMotion.fast,
+                                ),
+                                curve: AppMotion.standard,
                                 child: const Icon(
                                   Icons.keyboard_arrow_down_rounded,
                                   size: 20,
@@ -234,39 +281,69 @@ class _AiLoadingViewState extends State<AiLoadingView>
                             _expanded
                                 ? CrossFadeState.showSecond
                                 : CrossFadeState.showFirst,
-                        duration: const Duration(milliseconds: 200),
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotion.fast,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       RepaintBoundary(
-                        child: AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, _) {
-                            final shimmer =
-                                0.04 +
-                                0.045 *
-                                    (0.5 +
-                                        0.5 *
-                                            math.sin(
-                                              _controller.value * math.pi * 2,
-                                            ));
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _SkeletonLine(fraction: 1.0, opacity: shimmer),
-                                const SizedBox(height: 8),
-                                _SkeletonLine(
-                                  fraction: 0.78,
-                                  opacity: shimmer * 0.85,
+                        child:
+                            _reduceMotion
+                                ? const Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _SkeletonLine(
+                                      fraction: 1.0,
+                                      opacity: 0.065,
+                                    ),
+                                    SizedBox(height: 8),
+                                    _SkeletonLine(
+                                      fraction: 0.78,
+                                      opacity: 0.055,
+                                    ),
+                                    SizedBox(height: 8),
+                                    _SkeletonLine(
+                                      fraction: 0.52,
+                                      opacity: 0.045,
+                                    ),
+                                  ],
+                                )
+                                : AnimatedBuilder(
+                                  animation: _controller,
+                                  builder: (context, _) {
+                                    final shimmer =
+                                        0.04 +
+                                        0.045 *
+                                            (0.5 +
+                                                0.5 *
+                                                    math.sin(
+                                                      _controller.value *
+                                                          math.pi *
+                                                          2,
+                                                    ));
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _SkeletonLine(
+                                          fraction: 1.0,
+                                          opacity: shimmer,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _SkeletonLine(
+                                          fraction: 0.78,
+                                          opacity: shimmer * 0.85,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _SkeletonLine(
+                                          fraction: 0.52,
+                                          opacity: shimmer * 0.7,
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
-                                const SizedBox(height: 8),
-                                _SkeletonLine(
-                                  fraction: 0.52,
-                                  opacity: shimmer * 0.7,
-                                ),
-                              ],
-                            );
-                          },
-                        ),
                       ),
                     ],
                   ),
