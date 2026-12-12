@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-07
-- **Build Status:** ✅ Langganan Rutin Berbasis Konfirmasi & Pengingat. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **595/595 lulus (0 failed)**. Riwayat: Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Langganan Rutin kini punya tambah manual, kandidat otomatis yang harus dikonfirmasi, frekuensi bulanan/tahunan, pengingat H-3/H-0, dan alur tandai dibayar yang menanyakan pencatatan pengeluaran.
+- **Last Updated:** 2026-12-13
+- **Build Status:** ✅ Data Demo, Format, dan Ekspor PDF. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **595/595 lulus (0 failed)**. Riwayat: Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Langganan Rutin (manual + kandidat terkonfirmasi, bulanan/tahunan, pengingat H-3/H-0), data demo opsional lewat `--dart-define`, dan ekspor PDF yang diperbarui.
 
 ## In Progress
 
@@ -129,6 +129,13 @@
      Perilaku lama: `Column` dengan `Flexible(ListView(shrinkWrap: true))` di dalam `AppGlassSheet` memicu `RenderFlex overflowed by 356 pixels on the bottom`.
      Perbaikan: Menyelaraskan `AiChatHistorySheet` menggunakan `SingleChildScrollView(child: Column(...))` langsung di bawah `AppGlassSheet` dan `Wrap` pada badge/pill.
      Bukti: `AppBar Riwayat & AiChatHistorySheet aman bebas overflow di 320px dan TextScaler 2.0`, `key ambigu atau asing membuka selector 5 provider otomatis dan aman di 320px + TextScaler 2.0` (lulus).
+
+## Recently Completed (2026-12-13) - Data Demo, Format, dan Ekspor PDF
+
+- **Data demo:** `DemoDataSeeder` mengisi transaksi, target, dan anggaran enam bulan hanya di debug build melalui `--dart-define=SEED_DEMO_DATA=true`; reset sekali pakai `SEED_DEMO_DATA_RESET=true`, paksa ulang dengan `SEED_DEMO_DATA_FORCE=true`. Dokumentasi ada di README.
+- **Ekspor PDF:** `pdf_export_service.dart` diperbarui mengikuti format laporan terbaru.
+- **Kerapian UI:** format ulang widget/layar dan penyelarasan `transaction_options_card` serta helper Hive.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **595/595 lulus**.
 
 ## Recently Completed (2026-12-06) — Composer Dock Terpadu AI, Grafik Kuota Circular+Linear, & Perbaikan Border Input
 
