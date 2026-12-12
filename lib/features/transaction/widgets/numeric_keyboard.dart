@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
@@ -30,9 +30,10 @@ class NumericKeyboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: (transparentBackground || transparentContainer)
-          ? Colors.transparent
-          : AppTheme.scaffoldBg,
+      color:
+          (transparentBackground || transparentContainer)
+              ? Colors.transparent
+              : AppTheme.scaffoldBg,
       padding: padding ?? const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: Column(
         children: [
@@ -140,20 +141,22 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildNumberBtn(String label) {
     return Expanded(
       child: Material(
-        color: transparentBackground
-            ? Colors.transparent
-            : Colors.white.withValues(alpha: 0.78),
+        color:
+            transparentBackground
+                ? Colors.transparent
+                : Colors.white.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => onKeyPressed(label),
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            decoration: transparentBackground
-                ? null
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.white),
-                  ),
+            decoration:
+                transparentBackground
+                    ? null
+                    : BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.white),
+                    ),
             child: Center(
               child: Text(
                 label,
@@ -174,29 +177,32 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildCustomBtn(String value, String displayLabel) {
     return Expanded(
       child: Material(
-        color: transparentBackground
-            ? Colors.transparent
-            : Colors.white.withValues(alpha: 0.62),
+        color:
+            transparentBackground
+                ? Colors.transparent
+                : Colors.white.withValues(alpha: 0.62),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => onKeyPressed(value),
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            decoration: transparentBackground
-                ? null
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.white),
-                  ),
+            decoration:
+                transparentBackground
+                    ? null
+                    : BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.white),
+                    ),
             child: Center(
               child: Text(
                 displayLabel,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: transparentBackground
-                      ? AppTheme.slateText
-                      : AppTheme.slateText,
+                  color:
+                      transparentBackground
+                          ? AppTheme.slateText
+                          : AppTheme.slateText,
                   fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
@@ -210,21 +216,23 @@ class NumericKeyboard extends StatelessWidget {
   Widget _buildBackspaceBtn() {
     return Expanded(
       child: Material(
-        color: transparentBackground
-            ? Colors.transparent
-            : Colors.white.withValues(alpha: 0.62),
+        color:
+            transparentBackground
+                ? Colors.transparent
+                : Colors.white.withValues(alpha: 0.62),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onBackspace,
           onLongPress: onBackspace,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            decoration: transparentBackground
-                ? null
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.white),
-                  ),
+            decoration:
+                transparentBackground
+                    ? null
+                    : BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.white),
+                    ),
             child: const Center(
               child: HugeIcon(
                 icon: HugeIcons.strokeRoundedDeletePutBack,

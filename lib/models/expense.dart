@@ -73,9 +73,10 @@ class Expense {
   static Expense fromMap(Map<String, dynamic> map) {
     // Tahan terhadap tipe num/String yang bercampur (file lama, hasil edit manual, atau CSV)
     final rawAmount = map['amount'];
-    final double parsedAmount = rawAmount is num
-        ? rawAmount.toDouble()
-        : double.tryParse(rawAmount.toString()) ?? 0.0;
+    final double parsedAmount =
+        rawAmount is num
+            ? rawAmount.toDouble()
+            : double.tryParse(rawAmount.toString()) ?? 0.0;
 
     return Expense(
       id: map['id'].toString(),

@@ -28,7 +28,11 @@ class DictionaryService {
   late Set<String> _incomeIntents;
   late Set<String> _incomeCategoryKeywords;
 
-  static const Set<String> _incomeCategoryNames = {'Gaji', 'Bonus', 'Investasi'};
+  static const Set<String> _incomeCategoryNames = {
+    'Gaji',
+    'Bonus',
+    'Investasi',
+  };
 
   bool get isLoaded => _loaded;
 
@@ -46,22 +50,29 @@ class DictionaryService {
 
     List<dynamic> toList(dynamic v) => v is List ? v : <dynamic>[];
     Map<String, dynamic> toMap(dynamic v) =>
-        v is Map<String, dynamic> ? v : v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+        v is Map<String, dynamic>
+            ? v
+            : v is Map
+            ? Map<String, dynamic>.from(v)
+            : <String, dynamic>{};
 
     _stopwords = toList(_data['stopwords']).map((e) => e.toString()).toSet();
     _separators = toList(_data['separators']).map((e) => e.toString()).toSet();
     // jaga kompatibel: jika key tidak ada, toList mengembalikan [], jadi Set kosong
-    _monetarySuffixes = toList(_data['monetary_suffixes']).map((e) => e.toString()).toSet();
+    _monetarySuffixes =
+        toList(_data['monetary_suffixes']).map((e) => e.toString()).toSet();
     _unitWords = toList(_data['unit_words']).map((e) => e.toString()).toSet();
 
     final intents = toMap(_data['intents']);
-    _expenseIntents = toList(intents['expense']).map((e) => e.toString()).toSet();
+    _expenseIntents =
+        toList(intents['expense']).map((e) => e.toString()).toSet();
     _incomeIntents = toList(intents['income']).map((e) => e.toString()).toSet();
 
     _categoryKeywords = {};
     final cats = toMap(_data['category_keywords']);
     for (final entry in cats.entries) {
-      _categoryKeywords[entry.key] = toList(entry.value).map((e) => e.toString()).toList();
+      _categoryKeywords[entry.key] =
+          toList(entry.value).map((e) => e.toString()).toList();
     }
 
     _keywordCategory = {};
@@ -71,8 +82,9 @@ class DictionaryService {
       }
     }
 
-    _sortedKeywords = _keywordCategory.keys.toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
+    _sortedKeywords =
+        _keywordCategory.keys.toList()
+          ..sort((a, b) => b.length.compareTo(a.length));
 
     _incomeCategoryKeywords = {};
     for (final name in _incomeCategoryNames) {
@@ -87,10 +99,13 @@ class DictionaryService {
 
   bool isStopword(String word) => _stopwords.contains(word.toLowerCase());
   bool isSeparator(String word) => _separators.contains(word.toLowerCase());
-  bool isMonetarySuffix(String word) => _monetarySuffixes.contains(word.toLowerCase());
+  bool isMonetarySuffix(String word) =>
+      _monetarySuffixes.contains(word.toLowerCase());
   bool isUnitWord(String word) => _unitWords.contains(word.toLowerCase());
-  bool isExpenseIntent(String word) => _expenseIntents.contains(word.toLowerCase());
-  bool isIncomeIntent(String word) => _incomeIntents.contains(word.toLowerCase());
+  bool isExpenseIntent(String word) =>
+      _expenseIntents.contains(word.toLowerCase());
+  bool isIncomeIntent(String word) =>
+      _incomeIntents.contains(word.toLowerCase());
 
   String? matchIntent(String text) {
     final lower = text.toLowerCase();

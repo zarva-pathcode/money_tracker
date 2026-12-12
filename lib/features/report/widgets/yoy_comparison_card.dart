@@ -91,11 +91,7 @@ class _ChangeBadge extends StatelessWidget {
   final double change;
   final bool invertMeaning;
 
-  const _ChangeBadge(
-    this.label,
-    this.change, {
-    required this.invertMeaning,
-  });
+  const _ChangeBadge(this.label, this.change, {required this.invertMeaning});
 
   @override
   Widget build(BuildContext context) {
@@ -104,12 +100,14 @@ class _ChangeBadge extends StatelessWidget {
     // Untuk pengeluaran: naik = merah (buruk). Untuk pemasukan sebaliknya.
     final isGood = invertMeaning ? isDown : isUp;
     final isBad = invertMeaning ? isUp : isDown;
-    final trendColor = isGood
-        ? AppTheme.emeraldPositive
-        : (isBad ? AppTheme.redDanger : AppTheme.mutedText);
-    final trendBg = isGood
-        ? AppTheme.emeraldTint
-        : (isBad ? AppTheme.redTint : AppTheme.scaffoldBg);
+    final trendColor =
+        isGood
+            ? AppTheme.emeraldPositive
+            : (isBad ? AppTheme.redDanger : AppTheme.mutedText);
+    final trendBg =
+        isGood
+            ? AppTheme.emeraldTint
+            : (isBad ? AppTheme.redTint : AppTheme.scaffoldBg);
     return Column(
       children: [
         Text(

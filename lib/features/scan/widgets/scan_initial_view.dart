@@ -62,33 +62,33 @@ class ScanInitialView extends StatelessWidget {
         const SizedBox(height: 24),
         // Kartu panduan scan
         GlassCard(
-          padding: const EdgeInsets.all(18),
-          borderRadius: 22,
-          child: const Column(
-            children: [
-              _GuideRow(
-                icon: FontAwesomeIcons.lightbulb,
-                color: AppTheme.amberWarning,
-                title: 'Pencahayaan cukup',
-                subtitle: 'Pastikan cahaya terang dan tidak berbayang',
+              padding: const EdgeInsets.all(18),
+              borderRadius: 22,
+              child: const Column(
+                children: [
+                  _GuideRow(
+                    icon: FontAwesomeIcons.lightbulb,
+                    color: AppTheme.amberWarning,
+                    title: 'Pencahayaan cukup',
+                    subtitle: 'Pastikan cahaya terang dan tidak berbayang',
+                  ),
+                  SizedBox(height: 14),
+                  _GuideRow(
+                    icon: FontAwesomeIcons.expand,
+                    color: AppTheme.electricCobalt,
+                    title: 'Posisi struk rata',
+                    subtitle: 'Ratakan nota agar tepinya terdeteksi sempurna',
+                  ),
+                  SizedBox(height: 14),
+                  _GuideRow(
+                    icon: FontAwesomeIcons.bolt,
+                    color: AppTheme.emeraldPositive,
+                    title: 'Otomatis terisi',
+                    subtitle: 'Total belanja & nama toko diekstrak oleh AI',
+                  ),
+                ],
               ),
-              SizedBox(height: 14),
-              _GuideRow(
-                icon: FontAwesomeIcons.expand,
-                color: AppTheme.electricCobalt,
-                title: 'Posisi struk rata',
-                subtitle: 'Ratakan nota agar tepinya terdeteksi sempurna',
-              ),
-              SizedBox(height: 14),
-              _GuideRow(
-                icon: FontAwesomeIcons.bolt,
-                color: AppTheme.emeraldPositive,
-                title: 'Otomatis terisi',
-                subtitle: 'Total belanja & nama toko diekstrak oleh AI',
-              ),
-            ],
-          ),
-        )
+            )
             .animate()
             .fadeIn(delay: 100.ms, duration: 350.ms, curve: Curves.easeOut)
             .slideY(

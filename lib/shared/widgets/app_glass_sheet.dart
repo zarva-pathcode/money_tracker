@@ -34,18 +34,12 @@ class AppGlassSheet extends StatelessWidget {
   }
 
   /// Baris header konsisten: judul kiri dan aksi ringan (Atur/Reset/Batal/Hapus) kanan.
-  static Widget headerRow({
-    required Widget title,
-    Widget? trailing,
-  }) {
+  static Widget headerRow({required Widget title, Widget? trailing}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(child: title),
-        if (trailing != null) ...[
-          const SizedBox(width: 12),
-          trailing,
-        ],
+        if (trailing != null) ...[const SizedBox(width: 12), trailing],
       ],
     );
   }

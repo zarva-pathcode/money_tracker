@@ -37,16 +37,18 @@ class TodayBudgetCard extends StatelessWidget {
     final progress = isExhausted ? 1.0 : info.progress;
     final isWarning = !isOver && !isExhausted && progress > 0.85;
 
-    final statusColor = isOver
-        ? AppTheme.redDanger
-        : (isExhausted || isWarning
-            ? AppTheme.amberWarning
-            : AppTheme.electricCobalt);
-    final statusBg = isOver
-        ? AppTheme.redTint
-        : (isExhausted || isWarning
-            ? AppTheme.amberTint
-            : AppTheme.cobaltTint);
+    final statusColor =
+        isOver
+            ? AppTheme.redDanger
+            : (isExhausted || isWarning
+                ? AppTheme.amberWarning
+                : AppTheme.electricCobalt);
+    final statusBg =
+        isOver
+            ? AppTheme.redTint
+            : (isExhausted || isWarning
+                ? AppTheme.amberTint
+                : AppTheme.cobaltTint);
 
     final pctText = '${(progress * 100).clamp(0, 999).round()}%';
     final pillLabel = isOver ? 'Over' : (isExhausted ? 'Habis' : pctText);
@@ -116,50 +118,53 @@ class TodayBudgetCard extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: isExhausted
-                    ? const Text(
-                        'Batas periode tercapai',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.amberWarning,
-                          letterSpacing: -0.3,
-                        ),
-                      )
-                    : Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: isOver
-                                  ? 'Lebih ${mask(info.globalRemainingToday.abs())}'
-                                  : mask(info.globalRemainingToday),
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: isOver
-                                    ? AppTheme.redDanger
-                                    : AppTheme.deepInk,
-                                letterSpacing: -0.3,
-                                fontFeatures: AppTheme.tabularFigures,
+                child:
+                    isExhausted
+                        ? const Text(
+                          'Batas periode tercapai',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.amberWarning,
+                            letterSpacing: -0.3,
+                          ),
+                        )
+                        : Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text:
+                                    isOver
+                                        ? 'Lebih ${mask(info.globalRemainingToday.abs())}'
+                                        : mask(info.globalRemainingToday),
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      isOver
+                                          ? AppTheme.redDanger
+                                          : AppTheme.deepInk,
+                                  letterSpacing: -0.3,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: '  /  ${mask(info.globalDailyAllowance)}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.slateText,
-                                letterSpacing: -0.2,
-                                fontFeatures: AppTheme.tabularFigures,
+                              TextSpan(
+                                text: '  /  ${mask(info.globalDailyAllowance)}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.slateText,
+                                  letterSpacing: -0.2,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          maxLines: 1,
+                          softWrap: false,
                         ),
-                        maxLines: 1,
-                        softWrap: false,
-                      ),
               ),
             ),
             const SizedBox(height: 6),
@@ -185,16 +190,18 @@ class TodayBudgetCard extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: AppGlassSheet.barrierColor,
-      builder: (sheetCtx) => _BreakdownBottomSheet(
-        info: info,
-        hideAmount: hideAmount,
-        onManageBudgetTap: onManageBudgetTap == null
-            ? null
-            : () {
-                Navigator.pop(sheetCtx);
-                onManageBudgetTap!();
-              },
-      ),
+      builder:
+          (sheetCtx) => _BreakdownBottomSheet(
+            info: info,
+            hideAmount: hideAmount,
+            onManageBudgetTap:
+                onManageBudgetTap == null
+                    ? null
+                    : () {
+                      Navigator.pop(sheetCtx);
+                      onManageBudgetTap!();
+                    },
+          ),
     );
   }
 }
@@ -217,23 +224,22 @@ class _BreakdownBottomSheet extends StatelessWidget {
     final isOver = info.globalRemainingToday < 0;
     final progress = isExhausted ? 1.0 : info.progress;
     final isWarning = !isOver && !isExhausted && progress > 0.85;
-    final statusColor = isOver
-        ? AppTheme.redDanger
-        : (isExhausted || isWarning
-            ? AppTheme.amberWarning
-            : AppTheme.electricCobalt);
+    final statusColor =
+        isOver
+            ? AppTheme.redDanger
+            : (isExhausted || isWarning
+                ? AppTheme.amberWarning
+                : AppTheme.electricCobalt);
     final pctText = '${(progress * 100).clamp(0, 999).round()}%';
     final dayFraction = DateTime.now().hour / 24.0;
 
     String mask(double amount) =>
         hideAmount ? 'Rp •••' : Formatters.formatRupiah(amount);
 
-    final overCategories =
-        info.categories.where((c) => c.isDailyOver).toList();
-    final normalCategories = info.categories
-        .where((c) => !c.isDailyOver)
-        .toList()
-      ..sort((a, b) => b.spentToday.compareTo(a.spentToday));
+    final overCategories = info.categories.where((c) => c.isDailyOver).toList();
+    final normalCategories =
+        info.categories.where((c) => !c.isDailyOver).toList()
+          ..sort((a, b) => b.spentToday.compareTo(a.spentToday));
 
     return AppGlassSheet(
       maxHeightFraction: 0.82,
@@ -268,26 +274,27 @@ class _BreakdownBottomSheet extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: onManageBudgetTap == null
-                  ? null
-                  : InkWell(
-                      onTap: onManageBudgetTap,
-                      borderRadius: BorderRadius.circular(12),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          'Atur',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.electricCobalt,
+              trailing:
+                  onManageBudgetTap == null
+                      ? null
+                      : InkWell(
+                        onTap: onManageBudgetTap,
+                        borderRadius: BorderRadius.circular(12),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'Atur',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.electricCobalt,
+                            ),
                           ),
                         ),
                       ),
-                    ),
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -307,11 +314,12 @@ class _BreakdownBottomSheet extends StatelessWidget {
                     fontSize: 34,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.9,
-                    color: isOver
-                        ? AppTheme.redDanger
-                        : (isExhausted
-                            ? AppTheme.amberWarning
-                            : AppTheme.deepInk),
+                    color:
+                        isOver
+                            ? AppTheme.redDanger
+                            : (isExhausted
+                                ? AppTheme.amberWarning
+                                : AppTheme.deepInk),
                     fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
@@ -599,8 +607,9 @@ class _OpenCategoryRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(3),
                           child: LinearProgressIndicator(
                             value: progress,
-                            backgroundColor:
-                                AppTheme.deepInk.withValues(alpha: 0.10),
+                            backgroundColor: AppTheme.deepInk.withValues(
+                              alpha: 0.10,
+                            ),
                             valueColor: AlwaysStoppedAnimation(barColor),
                           ),
                         ),

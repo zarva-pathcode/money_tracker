@@ -30,11 +30,12 @@ class BudgetArcGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final safeProgress = _sanitizeUnit(progress);
     final safePacing = _sanitizeUnit(pacingProgress);
-    final accentColor = safeProgress >= 1.0
-        ? AppTheme.redDanger
-        : (safeProgress >= 0.85
-            ? AppTheme.amberWarning
-            : AppTheme.electricCobalt);
+    final accentColor =
+        safeProgress >= 1.0
+            ? AppTheme.redDanger
+            : (safeProgress >= 0.85
+                ? AppTheme.amberWarning
+                : AppTheme.electricCobalt);
 
     return SizedBox(
       width: size,
@@ -111,11 +112,12 @@ class _BudgetArcPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height);
     final rect = Rect.fromCircle(center: center, radius: radius);
 
-    final trackPaint = Paint()
-      ..color = AppTheme.trackNeutral
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
+    final trackPaint =
+        Paint()
+          ..color = AppTheme.trackNeutral
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.butt;
 
     canvas.drawArc(rect, math.pi, math.pi, false, trackPaint);
 
@@ -125,19 +127,21 @@ class _BudgetArcPainter extends CustomPainter {
       final inkSweep = math.pi * (progress - tipFraction).clamp(0.0, 1.0);
 
       if (inkSweep > 0) {
-        final inkPaint = Paint()
-          ..color = AppTheme.deepInk
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.butt;
+        final inkPaint =
+            Paint()
+              ..color = AppTheme.deepInk
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = strokeWidth
+              ..strokeCap = StrokeCap.butt;
         canvas.drawArc(rect, math.pi, inkSweep, false, inkPaint);
       }
 
-      final accentPaint = Paint()
-        ..color = accentColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt;
+      final accentPaint =
+          Paint()
+            ..color = accentColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeWidth
+            ..strokeCap = StrokeCap.butt;
       canvas.drawArc(
         rect,
         math.pi + inkSweep,
@@ -153,16 +157,8 @@ class _BudgetArcPainter extends CustomPainter {
       center.dx + radius * math.cos(angle),
       center.dy + radius * math.sin(angle),
     );
-    canvas.drawCircle(
-      dotCenter,
-      6.5,
-      Paint()..color = AppTheme.white,
-    );
-    canvas.drawCircle(
-      dotCenter,
-      4.2,
-      Paint()..color = accentColor,
-    );
+    canvas.drawCircle(dotCenter, 6.5, Paint()..color = AppTheme.white);
+    canvas.drawCircle(dotCenter, 4.2, Paint()..color = accentColor);
   }
 
   @override
@@ -291,18 +287,19 @@ class PacingProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeProgress = _sanitizeUnit(progress);
-    final safePacing = pacingProgress == null
-        ? null
-        : _sanitizeUnit(pacingProgress!);
+    final safePacing =
+        pacingProgress == null ? null : _sanitizeUnit(pacingProgress!);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0;
-        final markerLeft = safePacing != null
-            ? (width * safePacing - 1.25)
-                .clamp(0.0, math.max(0.0, width - 2.5))
-                .toDouble()
-            : null;
+        final width =
+            constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0;
+        final markerLeft =
+            safePacing != null
+                ? (width * safePacing - 1.25)
+                    .clamp(0.0, math.max(0.0, width - 2.5))
+                    .toDouble()
+                : null;
 
         return SizedBox(
           height: height + 6,
@@ -320,7 +317,10 @@ class PacingProgressBar extends StatelessWidget {
               if (safeProgress > 0 && width > 0)
                 Container(
                   key: const ValueKey('pacing_progress_fill'),
-                  width: math.min(width, math.max(height, width * safeProgress)),
+                  width: math.min(
+                    width,
+                    math.max(height, width * safeProgress),
+                  ),
                   height: height,
                   decoration: BoxDecoration(
                     color: color,
@@ -375,9 +375,10 @@ class SegmentedSplitBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final valid = segments
-        .where((s) => !s.value.isNaN && !s.value.isInfinite && s.value > 0)
-        .toList();
+    final valid =
+        segments
+            .where((s) => !s.value.isNaN && !s.value.isInfinite && s.value > 0)
+            .toList();
     final total = valid.fold<double>(0, (sum, s) => sum + s.value);
 
     if (valid.isEmpty || total <= 0) {

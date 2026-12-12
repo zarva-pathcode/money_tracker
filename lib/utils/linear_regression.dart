@@ -29,7 +29,8 @@ class LinearRegression {
     return (_sum(yValues) - slope * _sum(xValues)) / n;
   }
 
-  double _sum(List<double> list) => list.isEmpty ? 0 : list.reduce((a, b) => a + b);
+  double _sum(List<double> list) =>
+      list.isEmpty ? 0 : list.reduce((a, b) => a + b);
 
   double _zipMap(double Function(double, double) fn) {
     double sum = 0;
@@ -42,7 +43,10 @@ class LinearRegression {
 
 List<double> forecastMonths(List<double> historical, int monthsAhead) {
   if (historical.length < 2) {
-    return List.filled(monthsAhead, historical.isNotEmpty ? historical.last : 0);
+    return List.filled(
+      monthsAhead,
+      historical.isNotEmpty ? historical.last : 0,
+    );
   }
   final x = List.generate(historical.length, (i) => i.toDouble());
   final regression = LinearRegression(x, historical);

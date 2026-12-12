@@ -87,7 +87,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           height: 180,
                           width: 180,
                           decoration: BoxDecoration(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                            color: Theme.of(
+                              context,
+                            ).primaryColor.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -215,11 +217,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isLastPage
-                          ? (_isAgreed
-                              ? Theme.of(context).primaryColor
-                              : Colors.grey[300])
-                          : Theme.of(context).primaryColor,
+                      backgroundColor:
+                          isLastPage
+                              ? (_isAgreed
+                                  ? Theme.of(context).primaryColor
+                                  : Colors.grey[300])
+                              : Theme.of(context).primaryColor,
                       foregroundColor:
                           isLastPage
                               ? (_isAgreed ? Colors.white : Colors.grey[500])
@@ -254,7 +257,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       height: 8,
       width: _currentIndex == index ? 24 : 8,
       decoration: BoxDecoration(
-        color: _currentIndex == index ? Theme.of(context).primaryColor : Colors.grey[300],
+        color:
+            _currentIndex == index
+                ? Theme.of(context).primaryColor
+                : Colors.grey[300],
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -371,16 +377,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (pendingWidgetUri != null) {
         final uri = pendingWidgetUri!;
         pendingWidgetUri = null;
-        
+
         final category = uri.queryParameters['category'];
-        
+
         // Use a slight delay to ensure MainScreen is mounted
         Future.delayed(const Duration(milliseconds: 100), () {
           navigatorKey.currentState?.push(
             MaterialPageRoute(
-              builder: (context) => AddExpenseScreen(
-                preSelectedCategory: category == 'empty' ? null : category,
-              ),
+              builder:
+                  (context) => AddExpenseScreen(
+                    preSelectedCategory: category == 'empty' ? null : category,
+                  ),
             ),
           );
         });

@@ -109,22 +109,24 @@ class _MonthFilterSelectorState extends State<MonthFilterSelector> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? AppTheme.deepInk
-                    : Colors.white.withValues(alpha: 0.78),
+                color:
+                    isSelected
+                        ? AppTheme.deepInk
+                        : Colors.white.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isSelected ? AppTheme.deepInk : AppTheme.white,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppTheme.deepInk.withValues(alpha: 0.14),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : [],
+                boxShadow:
+                    isSelected
+                        ? [
+                          BoxShadow(
+                            color: AppTheme.deepInk.withValues(alpha: 0.14),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                        : [],
               ),
               child: Text(
                 label,

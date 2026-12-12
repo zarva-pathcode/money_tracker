@@ -212,10 +212,8 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
     _startElapsedTimer();
 
     // Jalur A: Quick-Pass MLKit paralel untuk boundingBox & reuse pass-0.
-    final previewFuture =
-        (widget.previewExtractor ?? OcrService.extractPreviewWithBoxes)(
-          imagePath,
-        );
+    final previewFuture = (widget.previewExtractor ??
+        OcrService.extractPreviewWithBoxes)(imagePath);
     final precomputedTextFuture = previewFuture
         .then((p) {
           if (mounted && requestId == _activeRequestId && p != null) {
@@ -297,10 +295,9 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isOfflineOnly =
-        context.select<SettingsProvider?, bool>(
-          (s) => s?.ocrOfflineOnly ?? false,
-        );
+    final isOfflineOnly = context.select<SettingsProvider?, bool>(
+      (s) => s?.ocrOfflineOnly ?? false,
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg,

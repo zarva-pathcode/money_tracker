@@ -17,8 +17,10 @@ String formatCompactRupiah(double value) {
   }
   String trimDecimal(double n) {
     final s = n.toStringAsFixed(1);
-    return (s.endsWith('.0') ? s.substring(0, s.length - 2) : s)
-        .replaceAll('.', ',');
+    return (s.endsWith('.0') ? s.substring(0, s.length - 2) : s).replaceAll(
+      '.',
+      ',',
+    );
   }
 
   if (value >= 1e9) return 'Rp ${trimDecimal(value / 1e9)}M';
@@ -110,9 +112,10 @@ class CategoryDepthRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final safeProgress = (progress.isNaN || progress.isInfinite)
-        ? 0.0
-        : progress.clamp(0.0, 1.0);
+    final safeProgress =
+        (progress.isNaN || progress.isInfinite)
+            ? 0.0
+            : progress.clamp(0.0, 1.0);
 
     return Material(
       key: rowKey,
@@ -278,8 +281,9 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
         (value.isNaN || value.isInfinite || value < 0) ? 0.0 : value;
 
     final safeGrandTotal = sanitize(grandTotal);
-    final sortedEntries = totals.entries.toList()
-      ..sort((a, b) => sanitize(b.value).compareTo(sanitize(a.value)));
+    final sortedEntries =
+        totals.entries.toList()
+          ..sort((a, b) => sanitize(b.value).compareTo(sanitize(a.value)));
 
     final currencyFormatter = NumberFormat.currency(
       locale: 'id_ID',
@@ -310,12 +314,14 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                 }
 
                 final style = Constants.getCategoryStyle(categoryName);
-                final catTransactions = transactions
-                    .where(
-                      (e) => e.category == categoryName && e.type == 'expense',
-                    )
-                    .toList()
-                  ..sort((a, b) => b.date.compareTo(a.date));
+                final catTransactions =
+                    transactions
+                        .where(
+                          (e) =>
+                              e.category == categoryName && e.type == 'expense',
+                        )
+                        .toList()
+                      ..sort((a, b) => b.date.compareTo(a.date));
 
                 final double rawRatio;
                 final String subtitle;
@@ -328,38 +334,39 @@ class ExpenseCategoryBreakdown extends StatelessWidget {
                 if (budget != null) {
                   rawRatio = spentAmount / budget.limitAmount;
                   final isOver = spentAmount > budget.limitAmount;
-                  subtitle = isOver
-                      ? 'Over +${formatCompactRupiah(spentAmount - budget.limitAmount)}'
-                      : 'Batas ${formatCompactRupiah(budget.limitAmount)}';
-                  depthColor = isOver
-                      ? AppTheme.redDanger.withValues(alpha: 0.085)
-                      : (idx == 0
-                          ? AppTheme.electricCobalt.withValues(alpha: 0.08)
-                          : AppTheme.deepInk.withValues(alpha: 0.055));
+                  subtitle =
+                      isOver
+                          ? 'Over +${formatCompactRupiah(spentAmount - budget.limitAmount)}'
+                          : 'Batas ${formatCompactRupiah(budget.limitAmount)}';
+                  depthColor =
+                      isOver
+                          ? AppTheme.redDanger.withValues(alpha: 0.085)
+                          : (idx == 0
+                              ? AppTheme.electricCobalt.withValues(alpha: 0.08)
+                              : AppTheme.deepInk.withValues(alpha: 0.055));
                   subtitleColor =
                       isOver ? AppTheme.redDanger : AppTheme.mutedText;
-                  subtitleWeight =
-                      isOver ? FontWeight.w600 : FontWeight.w500;
-                  percentColor = isOver
-                      ? AppTheme.redDanger
-                      : (idx == 0
-                          ? AppTheme.electricCobalt
-                          : AppTheme.slateText);
-                  percentWeight =
-                      isOver ? FontWeight.w700 : FontWeight.w600;
+                  subtitleWeight = isOver ? FontWeight.w600 : FontWeight.w500;
+                  percentColor =
+                      isOver
+                          ? AppTheme.redDanger
+                          : (idx == 0
+                              ? AppTheme.electricCobalt
+                              : AppTheme.slateText);
+                  percentWeight = isOver ? FontWeight.w700 : FontWeight.w600;
                 } else {
                   rawRatio =
                       safeGrandTotal > 0 ? (spentAmount / safeGrandTotal) : 0.0;
                   subtitle = '${catTransactions.length} transaksi';
-                  depthColor = idx == 0
-                      ? AppTheme.electricCobalt.withValues(alpha: 0.08)
-                      : AppTheme.deepInk.withValues(alpha: 0.05);
+                  depthColor =
+                      idx == 0
+                          ? AppTheme.electricCobalt.withValues(alpha: 0.08)
+                          : AppTheme.deepInk.withValues(alpha: 0.05);
                   subtitleColor = AppTheme.mutedText;
                   subtitleWeight = FontWeight.w500;
                   percentColor =
                       idx == 0 ? AppTheme.electricCobalt : AppTheme.mutedText;
-                  percentWeight =
-                      idx == 0 ? FontWeight.w600 : FontWeight.w500;
+                  percentWeight = idx == 0 ? FontWeight.w600 : FontWeight.w500;
                 }
 
                 final percentText = '${(rawRatio * 100).round()}%';

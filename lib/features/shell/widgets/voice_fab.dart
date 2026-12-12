@@ -56,8 +56,7 @@ class _VoiceFabState extends State<VoiceFab> {
         if (_dragStartY == null) return;
         final dy = _dragStartY! - details.globalPosition.dy;
         final progress = (dy / 80).clamp(0.0, 1.0);
-        if (progress != _cancelProgress ||
-            (progress >= 1.0) != _isCancelling) {
+        if (progress != _cancelProgress || (progress >= 1.0) != _isCancelling) {
           _cancelProgress = progress;
           _isCancelling = progress >= 1.0;
           widget.onCancelStateChanged(_cancelProgress, _isCancelling);
@@ -112,25 +111,27 @@ class _VoiceFabState extends State<VoiceFab> {
               child: Center(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
-                  transitionBuilder: (child, animation) => ScaleTransition(
-                    scale: animation,
-                    child: FadeTransition(opacity: animation, child: child),
-                  ),
-                  child: widget.isRecording
-                      ? const HugeIcon(
-                          key: ValueKey('fab_stop'),
-                          icon: HugeIcons.strokeRoundedStop,
-                          color: AppTheme.white,
-                          size: 24,
-                          strokeWidth: 2.0,
-                        )
-                      : const HugeIcon(
-                          key: ValueKey('fab_add'),
-                          icon: HugeIcons.strokeRoundedAdd01,
-                          size: 24,
-                          color: AppTheme.white,
-                          strokeWidth: 2.2,
-                        ),
+                  transitionBuilder:
+                      (child, animation) => ScaleTransition(
+                        scale: animation,
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                  child:
+                      widget.isRecording
+                          ? const HugeIcon(
+                            key: ValueKey('fab_stop'),
+                            icon: HugeIcons.strokeRoundedStop,
+                            color: AppTheme.white,
+                            size: 24,
+                            strokeWidth: 2.0,
+                          )
+                          : const HugeIcon(
+                            key: ValueKey('fab_add'),
+                            icon: HugeIcons.strokeRoundedAdd01,
+                            size: 24,
+                            color: AppTheme.white,
+                            strokeWidth: 2.2,
+                          ),
                 ),
               ),
             ),

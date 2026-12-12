@@ -261,7 +261,9 @@ class SubscriptionService {
         final days = group.map((e) => e.date.day).toList();
         final sortedDays = List<int>.from(days)..sort();
         final mid = sortedDays[sortedDays.length ~/ 2];
-        final withinTolerance = days.every((d) => (d - mid).abs() <= _dayTolerance);
+        final withinTolerance = days.every(
+          (d) => (d - mid).abs() <= _dayTolerance,
+        );
         if (withinTolerance) {
           groups[keyA] = group;
         }
@@ -274,17 +276,21 @@ class SubscriptionService {
       final group = entry.value;
       final totalAmount = group.fold<double>(0, (s, e) => s + e.amount);
       final avgAmount = totalAmount / group.length;
-      final mostCommonDay = _mostFrequent(group.map((e) => e.date.day).toList());
+      final mostCommonDay = _mostFrequent(
+        group.map((e) => e.date.day).toList(),
+      );
 
-      result.add(SubscriptionInfo(
-        key: entry.key,
-        title: group.first.title,
-        category: group.first.category,
-        amount: avgAmount,
-        dayOfMonth: mostCommonDay,
-        isAutoDetected: true,
-        isActive: true,
-      ));
+      result.add(
+        SubscriptionInfo(
+          key: entry.key,
+          title: group.first.title,
+          category: group.first.category,
+          amount: avgAmount,
+          dayOfMonth: mostCommonDay,
+          isAutoDetected: true,
+          isActive: true,
+        ),
+      );
     }
 
     return result;
@@ -295,7 +301,10 @@ class SubscriptionService {
     return data.values.map((m) => SubscriptionInfo.fromMap(m)).toList();
   }
 
-  static Future<void> saveToHive(HiveService hiveService, List<SubscriptionInfo> subs) async {
+  static Future<void> saveToHive(
+    HiveService hiveService,
+    List<SubscriptionInfo> subs,
+  ) async {
     for (final s in subs) {
       await hiveService.saveSubscription(s.key, s.toMap());
     }

@@ -100,9 +100,7 @@ class SettingsTile extends StatelessWidget {
                   color: iconColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Center(
-                  child: FaIcon(icon, color: iconColor, size: 15),
-                ),
+                child: Center(child: FaIcon(icon, color: iconColor, size: 15)),
               ),
               const SizedBox(width: 14),
               Expanded(

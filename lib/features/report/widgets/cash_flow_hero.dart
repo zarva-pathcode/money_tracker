@@ -137,10 +137,7 @@ class _FlowItem extends StatelessWidget {
           child: FaIcon(icon, size: 14, color: color),
         ),
         const SizedBox(height: 8),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-        ),
+        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[500])),
         const SizedBox(height: 2),
         Text(
           value,

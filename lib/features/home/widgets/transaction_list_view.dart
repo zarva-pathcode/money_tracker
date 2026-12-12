@@ -20,11 +20,12 @@ class TransactionListView extends StatelessWidget {
   static Map<String, List<Expense>> groupByDay(List<Expense> expenses) {
     final grouped = <String, List<Expense>>{};
     for (var expense in expenses) {
-      final dateKey = DateTime(
-        expense.date.year,
-        expense.date.month,
-        expense.date.day,
-      ).toString();
+      final dateKey =
+          DateTime(
+            expense.date.year,
+            expense.date.month,
+            expense.date.day,
+          ).toString();
       grouped.putIfAbsent(dateKey, () => []).add(expense);
     }
     return grouped;
@@ -80,8 +81,9 @@ class TransactionListView extends StatelessWidget {
     }
 
     final groupedExpenses = groupByDay(expenses);
-    final sortedKeys = groupedExpenses.keys.toList()
-      ..sort((a, b) => DateTime.parse(b).compareTo(DateTime.parse(a)));
+    final sortedKeys =
+        groupedExpenses.keys.toList()
+          ..sort((a, b) => DateTime.parse(b).compareTo(DateTime.parse(a)));
 
     final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     return SliverPadding(
@@ -244,9 +246,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    expense.title.isNotEmpty
-                        ? expense.title
-                        : expense.category,
+                    expense.title.isNotEmpty ? expense.title : expense.category,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -287,9 +287,10 @@ class TransactionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: isIncome
-                            ? AppTheme.emeraldPositive
-                            : AppTheme.deepInk,
+                        color:
+                            isIncome
+                                ? AppTheme.emeraldPositive
+                                : AppTheme.deepInk,
                         fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
@@ -302,18 +303,19 @@ class TransactionCard extends StatelessWidget {
                       hideAmount
                           ? 'Rp •••'
                           : NumberFormat.compactCurrency(
-                              locale: 'id_ID',
-                              symbol: 'Saldo ',
-                              decimalDigits: 0,
-                            ).format(runningBalance),
+                            locale: 'id_ID',
+                            symbol: 'Saldo ',
+                            decimalDigits: 0,
+                          ).format(runningBalance),
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: runningBalance >= 0
-                            ? AppTheme.mutedText
-                            : AppTheme.redDanger,
+                        color:
+                            runningBalance >= 0
+                                ? AppTheme.mutedText
+                                : AppTheme.redDanger,
                         fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),

@@ -68,11 +68,15 @@ class TransactionOptionsCard extends StatelessWidget {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.trackNeutral),
+                      borderSide: const BorderSide(
+                        color: AppTheme.trackNeutral,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.trackNeutral),
+                      borderSide: const BorderSide(
+                        color: AppTheme.trackNeutral,
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -82,25 +86,26 @@ class TransactionOptionsCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  items: plans.map((plan) {
-                    final saldo = NumberFormat.compactCurrency(
-                      locale: 'id_ID',
-                      symbol: 'Rp',
-                      decimalDigits: 0,
-                    ).format(plan.currentAmount);
-                    return DropdownMenuItem(
-                      value: plan,
-                      child: Text(
-                        '${plan.title} · $saldo',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.deepInk,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
+                  items:
+                      plans.map((plan) {
+                        final saldo = NumberFormat.compactCurrency(
+                          locale: 'id_ID',
+                          symbol: 'Rp',
+                          decimalDigits: 0,
+                        ).format(plan.currentAmount);
+                        return DropdownMenuItem(
+                          value: plan,
+                          child: Text(
+                            '${plan.title} · $saldo',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.deepInk,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }).toList(),
                   onChanged: onGoalChanged,
                 ),
               ),

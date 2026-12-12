@@ -39,6 +39,7 @@ import 'services/subscription_reminder_service.dart';
 import 'package:home_widget/home_widget.dart';
 import 'features/transaction/screens/add_expense_screen.dart';
 import 'services/dictionary_service.dart';
+import 'services/demo_data_seeder.dart';
 import 'utils/ai_financial_context.dart';
 import 'utils/app_logger.dart';
 import 'utils/deep_link_router.dart';
@@ -75,9 +76,15 @@ Future<void> bootstrapApp({HiveService Function()? hiveServiceFactory}) async {
   final hiveService = (hiveServiceFactory ?? HiveService.new)();
   try {
     await hiveService.init();
+    await DemoDataSeeder.seedIfEnabled(hiveService);
     AppLogger.info('STARTUP', 'Hive siap');
   } catch (error, stackTrace) {
-    AppLogger.error('STARTUP', 'Inisialisasi Hive gagal', error, stackTrace);
+    AppLogger.error(
+      'STARTUP',
+      'Inisialisasi Hive/data demo gagal',
+      error,
+      stackTrace,
+    );
     runApp(StartupErrorApp(onRetry: bootstrapApp));
     return;
   }
@@ -289,13 +296,16 @@ class _MyAppState extends State<MyApp> {
                   final bp = ctx.read<BudgetProvider>();
                   for (final entry in categoryBudgets.entries) {
                     if (entry.value <= 0) continue;
-                    final existing = bp.budgets
-                        .where(
-                          (b) =>
-                              BudgetProvider.normalizeCategory(b.category) ==
-                              BudgetProvider.normalizeCategory(entry.key),
-                        )
-                        .firstOrNull;
+                    final existing =
+                        bp.budgets
+                            .where(
+                              (b) =>
+                                  BudgetProvider.normalizeCategory(
+                                    b.category,
+                                  ) ==
+                                  BudgetProvider.normalizeCategory(entry.key),
+                            )
+                            .firstOrNull;
                     if (existing != null) {
                       await bp.updateBudget(
                         BudgetItem(
@@ -372,7 +382,8 @@ class _MyAppState extends State<MyApp> {
                       ),
                 ),
                 local: LocalOcrService(),
-                isOfflineOnly: () => ctx.read<SettingsProvider>().ocrOfflineOnly,
+                isOfflineOnly:
+                    () => ctx.read<SettingsProvider>().ocrOfflineOnly,
               ),
         ),
         ChangeNotifierProvider(

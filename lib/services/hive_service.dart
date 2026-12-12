@@ -90,6 +90,10 @@ class HiveService {
     await box.delete(key);
   }
 
+  Future<void> clearAllSettings() async {
+    await Hive.box(settingsBoxName).clear();
+  }
+
   // --- ONBOARDING ---
 
   bool isFirstTime() {

@@ -120,9 +120,10 @@ class _MainNavItem extends StatelessWidget {
                 width: isSelected ? 50 : 40,
                 height: isSelected ? 50 : 40,
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppTheme.electricCobalt.withValues(alpha: 0.14)
-                      : Colors.transparent,
+                  color:
+                      isSelected
+                          ? AppTheme.electricCobalt.withValues(alpha: 0.14)
+                          : Colors.transparent,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -132,9 +133,10 @@ class _MainNavItem extends StatelessWidget {
                     curve: Curves.easeOutBack,
                     child: HugeIcon(
                       icon: icon,
-                      color: isSelected
-                          ? AppTheme.electricCobalt
-                          : AppTheme.mutedText,
+                      color:
+                          isSelected
+                              ? AppTheme.electricCobalt
+                              : AppTheme.mutedText,
                       size: 21,
                       strokeWidth: isSelected ? 2.0 : 1.6,
                     ),

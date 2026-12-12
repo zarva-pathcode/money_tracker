@@ -15,69 +15,70 @@ Future<void> showExportOptionsSheet({
     backgroundColor: Colors.transparent,
     barrierColor: AppGlassSheet.barrierColor,
     isScrollControlled: true,
-    builder: (ctx) => AppGlassSheet(
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppGlassSheet.headerRow(
-              title: const Text(
-                'Ekspor Data',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.deepInk,
+    builder:
+        (ctx) => AppGlassSheet(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppGlassSheet.headerRow(
+                  title: const Text(
+                    'Ekspor Data',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepInk,
+                    ),
+                  ),
+                  trailing: const Text(
+                    'Pilih format',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.slateText,
+                    ),
+                  ),
                 ),
-              ),
-              trailing: const Text(
-                'Pilih format',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.slateText,
+                const SizedBox(height: 10),
+                _OpenFormatRow(
+                  icon: HugeIcons.strokeRoundedCode,
+                  title: 'Cadangan Penuh (JSON)',
+                  subtitle: 'Bisa dipulihkan kembali',
+                  tag: 'Backup',
+                  accentTag: true,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onExportJson();
+                  },
                 ),
-              ),
+                AppGlassSheet.hairlineDivider(),
+                _OpenFormatRow(
+                  icon: HugeIcons.strokeRoundedTable01,
+                  title: 'Spreadsheet (CSV)',
+                  subtitle: 'Siap dibuka di Excel & Sheets',
+                  tag: 'Tabel',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onExportCsv();
+                  },
+                ),
+                AppGlassSheet.hairlineDivider(),
+                _OpenFormatRow(
+                  icon: HugeIcons.strokeRoundedFile01,
+                  title: 'Laporan PDF',
+                  subtitle: 'Ringkasan bulanan siap cetak',
+                  tag: 'Cetak',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onExportPdf();
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            _OpenFormatRow(
-              icon: HugeIcons.strokeRoundedCode,
-              title: 'Cadangan Penuh (JSON)',
-              subtitle: 'Bisa dipulihkan kembali',
-              tag: 'Backup',
-              accentTag: true,
-              onTap: () {
-                Navigator.pop(ctx);
-                onExportJson();
-              },
-            ),
-            AppGlassSheet.hairlineDivider(),
-            _OpenFormatRow(
-              icon: HugeIcons.strokeRoundedTable01,
-              title: 'Spreadsheet (CSV)',
-              subtitle: 'Siap dibuka di Excel & Sheets',
-              tag: 'Tabel',
-              onTap: () {
-                Navigator.pop(ctx);
-                onExportCsv();
-              },
-            ),
-            AppGlassSheet.hairlineDivider(),
-            _OpenFormatRow(
-              icon: HugeIcons.strokeRoundedFile01,
-              title: 'Laporan PDF',
-              subtitle: 'Ringkasan bulanan siap cetak',
-              tag: 'Cetak',
-              onTap: () {
-                Navigator.pop(ctx);
-                onExportPdf();
-              },
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
   );
 }
 
@@ -92,58 +93,59 @@ Future<void> showImportOptionsSheet({
     backgroundColor: Colors.transparent,
     barrierColor: AppGlassSheet.barrierColor,
     isScrollControlled: true,
-    builder: (ctx) => AppGlassSheet(
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppGlassSheet.headerRow(
-              title: const Text(
-                'Impor Data',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.deepInk,
+    builder:
+        (ctx) => AppGlassSheet(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppGlassSheet.headerRow(
+                  title: const Text(
+                    'Impor Data',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepInk,
+                    ),
+                  ),
+                  trailing: const Text(
+                    'Pulihkan file',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.slateText,
+                    ),
+                  ),
                 ),
-              ),
-              trailing: const Text(
-                'Pulihkan file',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.slateText,
+                const SizedBox(height: 10),
+                _OpenFormatRow(
+                  icon: HugeIcons.strokeRoundedCode,
+                  title: 'Dari File JSON',
+                  subtitle: 'Restore backup standar aplikasi',
+                  tag: 'JSON',
+                  accentTag: true,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onImportJson();
+                  },
                 ),
-              ),
+                AppGlassSheet.hairlineDivider(),
+                _OpenFormatRow(
+                  icon: HugeIcons.strokeRoundedTable01,
+                  title: 'Dari File CSV',
+                  subtitle: 'Impor data dari Excel / Sheets',
+                  tag: 'CSV',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onImportCsv();
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            _OpenFormatRow(
-              icon: HugeIcons.strokeRoundedCode,
-              title: 'Dari File JSON',
-              subtitle: 'Restore backup standar aplikasi',
-              tag: 'JSON',
-              accentTag: true,
-              onTap: () {
-                Navigator.pop(ctx);
-                onImportJson();
-              },
-            ),
-            AppGlassSheet.hairlineDivider(),
-            _OpenFormatRow(
-              icon: HugeIcons.strokeRoundedTable01,
-              title: 'Dari File CSV',
-              subtitle: 'Impor data dari Excel / Sheets',
-              tag: 'CSV',
-              onTap: () {
-                Navigator.pop(ctx);
-                onImportCsv();
-              },
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
   );
 }
 

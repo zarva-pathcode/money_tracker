@@ -89,7 +89,10 @@ class PlanItem extends HiveObject {
     final now = DateTime.now();
     final monthsLeft = (td.year - now.year) * 12 + (td.month - now.month);
     if (monthsLeft <= 0) return null;
-    return ((targetAmount - currentAmount) / monthsLeft).clamp(0.0, double.infinity);
+    return ((targetAmount - currentAmount) / monthsLeft).clamp(
+      0.0,
+      double.infinity,
+    );
   }
 
   Color get color => Color(colorValue);
@@ -130,8 +133,13 @@ class PlanItem extends HiveObject {
       currentAmount: toDouble(map['currentAmount'], 0.0),
       colorValue: toInt(map['colorValue']),
       iconCodePoint: toInt(map['iconCodePoint']),
-      targetDate: map['targetDate'] != null ? DateTime.parse(map['targetDate'].toString()) : null,
-      isArchived: map['isArchived'] == true || (map['isArchived']?.toString() == 'true'),
+      targetDate:
+          map['targetDate'] != null
+              ? DateTime.parse(map['targetDate'].toString())
+              : null,
+      isArchived:
+          map['isArchived'] == true ||
+          (map['isArchived']?.toString() == 'true'),
     );
   }
 }

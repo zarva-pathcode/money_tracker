@@ -162,7 +162,8 @@ class _CropMaskPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scrimPaint = Paint()..color = AppTheme.deepInk.withValues(alpha: 0.52);
+    final scrimPaint =
+        Paint()..color = AppTheme.deepInk.withValues(alpha: 0.52);
     final mask =
         Path()
           ..addRect(Offset.zero & size)

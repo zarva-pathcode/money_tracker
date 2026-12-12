@@ -60,9 +60,10 @@ class ReportStatGrid extends StatelessWidget {
                 Icons.warning_amber_rounded,
                 AppTheme.redDanger,
                 AppTheme.redTint,
-                subtitle: highestMonth != null
-                    ? Constants.months[highestMonth! - 1]
-                    : '-',
+                subtitle:
+                    highestMonth != null
+                        ? Constants.months[highestMonth! - 1]
+                        : '-',
               ),
             ),
             const SizedBox(width: 12),
@@ -74,7 +75,9 @@ class ReportStatGrid extends StatelessWidget {
                 surplus > 0 ? AppTheme.deepInk : AppTheme.mutedText,
                 AppTheme.scaffoldBg,
                 subtitle:
-                    surplus > 0 ? 'Positif' : (surplus < 0 ? 'Defisit' : 'Imbang'),
+                    surplus > 0
+                        ? 'Positif'
+                        : (surplus < 0 ? 'Defisit' : 'Imbang'),
               ),
             ),
           ],

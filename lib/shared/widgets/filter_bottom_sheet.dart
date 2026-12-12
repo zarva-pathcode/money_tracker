@@ -183,9 +183,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.deepInk
-              : Colors.white.withValues(alpha: 0.72),
+          color:
+              isSelected
+                  ? AppTheme.deepInk
+                  : Colors.white.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Text(
@@ -210,9 +211,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppTheme.deepInk.withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: AppTheme.deepInk.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,9 +286,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
           decoration: BoxDecoration(
-            color: isActive
-                ? AppTheme.electricCobalt.withValues(alpha: 0.12)
-                : Colors.white.withValues(alpha: 0.72),
+            color:
+                isActive
+                    ? AppTheme.electricCobalt.withValues(alpha: 0.12)
+                    : Colors.white.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(15),
           ),
           alignment: Alignment.center,

@@ -36,8 +36,9 @@ class IncomeCategoryBreakdown extends StatelessWidget {
         (value.isNaN || value.isInfinite || value < 0) ? 0.0 : value;
 
     final safeGrandTotal = sanitize(grandTotal);
-    final sortedEntries = totals.entries.toList()
-      ..sort((a, b) => sanitize(b.value).compareTo(sanitize(a.value)));
+    final sortedEntries =
+        totals.entries.toList()
+          ..sort((a, b) => sanitize(b.value).compareTo(sanitize(a.value)));
 
     final currencyFormatter = NumberFormat.currency(
       locale: 'id_ID',
@@ -60,12 +61,14 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                     safeGrandTotal > 0 ? (amount / safeGrandTotal) : 0.0;
                 final style = Constants.getCategoryStyle(categoryName);
 
-                final catTransactions = transactions
-                    .where(
-                      (e) => e.category == categoryName && e.type == 'income',
-                    )
-                    .toList()
-                  ..sort((a, b) => b.date.compareTo(a.date));
+                final catTransactions =
+                    transactions
+                        .where(
+                          (e) =>
+                              e.category == categoryName && e.type == 'income',
+                        )
+                        .toList()
+                      ..sort((a, b) => b.date.compareTo(a.date));
 
                 return CategoryDepthRow(
                   rowKey: ValueKey(categoryName),
@@ -76,14 +79,14 @@ class IncomeCategoryBreakdown extends StatelessWidget {
                   progress: rawRatio,
                   hugeIcon: style.hugeIcon,
                   iconColor: AppTheme.emeraldPositive,
-                  depthColor: idx == 0
-                      ? AppTheme.emeraldPositive.withValues(alpha: 0.09)
-                      : AppTheme.deepInk.withValues(alpha: 0.05),
+                  depthColor:
+                      idx == 0
+                          ? AppTheme.emeraldPositive.withValues(alpha: 0.09)
+                          : AppTheme.deepInk.withValues(alpha: 0.05),
                   subtitleColor: AppTheme.mutedText,
                   subtitleWeight: FontWeight.w500,
-                  percentColor: idx == 0
-                      ? AppTheme.emeraldPositive
-                      : AppTheme.mutedText,
+                  percentColor:
+                      idx == 0 ? AppTheme.emeraldPositive : AppTheme.mutedText,
                   percentWeight: idx == 0 ? FontWeight.w600 : FontWeight.w500,
                   onTap: () {
                     // Drill-down: tampilkan seluruh transaksi kategori ini

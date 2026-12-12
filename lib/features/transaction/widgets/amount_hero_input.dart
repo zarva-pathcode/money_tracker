@@ -30,8 +30,7 @@ class AmountHeroInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isExpense = transactionType == 'expense';
-    final amountColor =
-        isExpense ? AppTheme.deepInk : AppTheme.emeraldPositive;
+    final amountColor = isExpense ? AppTheme.deepInk : AppTheme.emeraldPositive;
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
@@ -72,14 +71,20 @@ class AmountHeroInput extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: isExpense
-                            ? AppTheme.scaffoldBg
-                            : AppTheme.emeraldPositive.withValues(alpha: 0.12),
+                        color:
+                            isExpense
+                                ? AppTheme.scaffoldBg
+                                : AppTheme.emeraldPositive.withValues(
+                                  alpha: 0.12,
+                                ),
                         borderRadius: BorderRadius.circular(13),
                         border: Border.all(
-                          color: isExpense
-                              ? AppTheme.trackNeutral.withValues(alpha: 0.7)
-                              : AppTheme.emeraldPositive.withValues(alpha: 0.25),
+                          color:
+                              isExpense
+                                  ? AppTheme.trackNeutral.withValues(alpha: 0.7)
+                                  : AppTheme.emeraldPositive.withValues(
+                                    alpha: 0.25,
+                                  ),
                         ),
                       ),
                       child: Row(
@@ -90,19 +95,23 @@ class AmountHeroInput extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: isExpense
-                                  ? AppTheme.deepInk
-                                  : AppTheme.emeraldPositive,
+                              color:
+                                  isExpense
+                                      ? AppTheme.deepInk
+                                      : AppTheme.emeraldPositive,
                             ),
                           ),
                           const SizedBox(width: 5),
                           HugeIcon(
-                            icon: HugeIcons.strokeRoundedArrowDataTransferHorizontal,
+                            icon:
+                                HugeIcons
+                                    .strokeRoundedArrowDataTransferHorizontal,
                             size: 13,
                             strokeWidth: 1.9,
-                            color: isExpense
-                                ? AppTheme.slateText
-                                : AppTheme.emeraldPositive,
+                            color:
+                                isExpense
+                                    ? AppTheme.slateText
+                                    : AppTheme.emeraldPositive,
                           ),
                         ],
                       ),
@@ -192,14 +201,16 @@ class AmountHeroInput extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
-                        color: isFirst
-                            ? AppTheme.cobaltTint
-                            : AppTheme.scaffoldBg,
+                        color:
+                            isFirst ? AppTheme.cobaltTint : AppTheme.scaffoldBg,
                         borderRadius: BorderRadius.circular(13),
                         border: Border.all(
-                          color: isFirst
-                              ? AppTheme.electricCobalt.withValues(alpha: 0.25)
-                              : AppTheme.trackNeutral,
+                          color:
+                              isFirst
+                                  ? AppTheme.electricCobalt.withValues(
+                                    alpha: 0.25,
+                                  )
+                                  : AppTheme.trackNeutral,
                         ),
                       ),
                       alignment: Alignment.center,
@@ -210,9 +221,10 @@ class AmountHeroInput extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: isFirst
-                                ? AppTheme.electricCobalt
-                                : AppTheme.deepInk,
+                            color:
+                                isFirst
+                                    ? AppTheme.electricCobalt
+                                    : AppTheme.deepInk,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),

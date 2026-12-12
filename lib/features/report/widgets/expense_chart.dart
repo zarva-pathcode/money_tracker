@@ -41,8 +41,9 @@ class ExpenseChart extends StatelessWidget {
               dataSource: chartData,
               xValueMapper: (ChartData data, _) => data.category,
               yValueMapper: (ChartData data, _) => data.amount,
-              pointColorMapper: (ChartData data, int idx) =>
-                  AppTheme.chartPalette[idx % AppTheme.chartPalette.length],
+              pointColorMapper:
+                  (ChartData data, int idx) =>
+                      AppTheme.chartPalette[idx % AppTheme.chartPalette.length],
               radius: '100%',
               innerRadius: '60%',
               startAngle: 0,

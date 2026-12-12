@@ -60,9 +60,10 @@ class YearlyBarChart extends StatelessWidget {
       decimalDigits: 1,
     );
     final activePoint = visibleData.where((d) => d.monthIndex == activeMonth);
-    final calloutPoint = activePoint.isNotEmpty
-        ? activePoint.first
-        : (visibleData.isNotEmpty ? visibleData.last : null);
+    final calloutPoint =
+        activePoint.isNotEmpty
+            ? activePoint.first
+            : (visibleData.isNotEmpty ? visibleData.last : null);
     final calloutNet =
         calloutPoint != null ? calloutPoint.income - calloutPoint.expense : 0.0;
     final highlightedIndex = calloutPoint?.monthIndex ?? -1;
@@ -120,9 +121,10 @@ class YearlyBarChart extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       fontSize: 24,
                       letterSpacing: -0.5,
-                      color: totalSurplus >= 0
-                          ? AppTheme.deepInk
-                          : AppTheme.redDanger,
+                      color:
+                          totalSurplus >= 0
+                              ? AppTheme.deepInk
+                              : AppTheme.redDanger,
                       fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
@@ -161,17 +163,18 @@ class YearlyBarChart extends StatelessWidget {
                 majorGridLines: const MajorGridLines(width: 0),
                 axisLine: const AxisLine(width: 0),
                 axisLabelFormatter: (args) {
-                  final isHighlighted = calloutPoint != null &&
-                      args.text == calloutPoint.month;
+                  final isHighlighted =
+                      calloutPoint != null && args.text == calloutPoint.month;
                   return ChartAxisLabel(
                     args.text,
                     TextStyle(
                       fontSize: 10,
                       fontWeight:
                           isHighlighted ? FontWeight.w800 : FontWeight.w600,
-                      color: isHighlighted
-                          ? AppTheme.electricCobalt
-                          : AppTheme.mutedText,
+                      color:
+                          isHighlighted
+                              ? AppTheme.electricCobalt
+                              : AppTheme.mutedText,
                     ),
                   );
                 },
@@ -190,10 +193,11 @@ class YearlyBarChart extends StatelessWidget {
                   dataSource: visibleData,
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.income,
-                  pointColorMapper: (YearlyChartData d, _) =>
-                      d.monthIndex == highlightedIndex
-                          ? AppTheme.electricCobalt
-                          : AppTheme.trackNeutral,
+                  pointColorMapper:
+                      (YearlyChartData d, _) =>
+                          d.monthIndex == highlightedIndex
+                              ? AppTheme.electricCobalt
+                              : AppTheme.trackNeutral,
                   borderRadius: BorderRadius.circular(8),
                   spacing: 0.25,
                   width: 0.36,
@@ -202,10 +206,11 @@ class YearlyBarChart extends StatelessWidget {
                   dataSource: visibleData,
                   xValueMapper: (YearlyChartData d, _) => d.month,
                   yValueMapper: (YearlyChartData d, _) => d.expense,
-                  pointColorMapper: (YearlyChartData d, _) =>
-                      d.monthIndex == highlightedIndex
-                          ? AppTheme.deepInk
-                          : const Color(0xFFCBD5E1),
+                  pointColorMapper:
+                      (YearlyChartData d, _) =>
+                          d.monthIndex == highlightedIndex
+                              ? AppTheme.deepInk
+                              : const Color(0xFFCBD5E1),
                   borderRadius: BorderRadius.circular(8),
                   spacing: 0.25,
                   width: 0.36,
@@ -228,20 +233,23 @@ class CashFlowChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double cumulative = 0;
-    final cashData = data.map((d) {
-      cumulative += d.income - d.expense;
-      return _CashFlowData(
-        month: d.month,
-        net: d.income - d.expense,
-        cumulative: cumulative,
-      );
-    }).toList();
+    final cashData =
+        data.map((d) {
+          cumulative += d.income - d.expense;
+          return _CashFlowData(
+            month: d.month,
+            net: d.income - d.expense,
+            cumulative: cumulative,
+          );
+        }).toList();
 
     final latestCumulative =
         cashData.isNotEmpty ? cashData.last.cumulative : 0.0;
     final totalIn = data.fold<double>(0, (s, d) => s + d.income);
     final savingRatio =
-        totalIn > 0 ? ((latestCumulative / totalIn) * 100).clamp(0, 100).round() : 0;
+        totalIn > 0
+            ? ((latestCumulative / totalIn) * 100).clamp(0, 100).round()
+            : 0;
     final currency = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',

@@ -159,9 +159,7 @@ class ScanProcessingView extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   if (bytes != null && bytes > 0)
-                    _TelemetryPill(
-                      label: '✓ ${(bytes / 1024).round()} KB',
-                    ),
+                    _TelemetryPill(label: '✓ ${(bytes / 1024).round()} KB'),
                   if (blockCount != null)
                     _TelemetryPill(label: '✓ $blockCount blok teks'),
                   _TelemetryPill(

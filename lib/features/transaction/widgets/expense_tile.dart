@@ -82,7 +82,10 @@ class ExpenseTile extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const FaIcon(FontAwesomeIcons.penToSquare, size: 18),
+                      leading: const FaIcon(
+                        FontAwesomeIcons.penToSquare,
+                        size: 18,
+                      ),
                       title: const Text('Edit Transaksi'),
                       onTap: () {
                         Navigator.pop(context);
@@ -90,7 +93,11 @@ class ExpenseTile extends StatelessWidget {
                       },
                     ),
                     ListTile(
-                      leading: const FaIcon(FontAwesomeIcons.trashCan, size: 18, color: Colors.red),
+                      leading: const FaIcon(
+                        FontAwesomeIcons.trashCan,
+                        size: 18,
+                        color: Colors.red,
+                      ),
                       title: const Text(
                         'Hapus Transaksi',
                         style: TextStyle(color: Colors.red),
@@ -116,7 +123,9 @@ class ExpenseTile extends StatelessWidget {
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             title: const Text('Hapus Transaksi?'),
             content: Text('Yakin ingin menghapus "${expense.title}"?'),
             actions: [
@@ -129,7 +138,13 @@ class ExpenseTile extends StatelessWidget {
                   Navigator.pop(context);
                   onDelete();
                 },
-                child: const Text('Hapus', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Hapus',
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),

@@ -36,10 +36,11 @@ class MonthlyDonutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final validItems = chartData
-        .where((c) => c.category != 'Tidak ada data' && c.amount > 0)
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final validItems =
+        chartData
+            .where((c) => c.category != 'Tidak ada data' && c.amount > 0)
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
     final top4 = validItems.take(4).toList();
     final compact = NumberFormat.compactCurrency(
       locale: 'id_ID',
@@ -85,14 +86,22 @@ class MonthlyDonutCard extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: isIncome
-                            ? AppTheme.emeraldPositive.withValues(alpha: 0.12)
-                            : AppTheme.scaffoldBg,
+                        color:
+                            isIncome
+                                ? AppTheme.emeraldPositive.withValues(
+                                  alpha: 0.12,
+                                )
+                                : AppTheme.scaffoldBg,
                         borderRadius: BorderRadius.circular(13),
                         border: Border.all(
-                          color: isIncome
-                              ? AppTheme.emeraldPositive.withValues(alpha: 0.25)
-                              : AppTheme.trackNeutral.withValues(alpha: 0.7),
+                          color:
+                              isIncome
+                                  ? AppTheme.emeraldPositive.withValues(
+                                    alpha: 0.25,
+                                  )
+                                  : AppTheme.trackNeutral.withValues(
+                                    alpha: 0.7,
+                                  ),
                         ),
                       ),
                       child: Row(
@@ -103,20 +112,23 @@ class MonthlyDonutCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: isIncome
-                                  ? AppTheme.emeraldPositive
-                                  : AppTheme.deepInk,
+                              color:
+                                  isIncome
+                                      ? AppTheme.emeraldPositive
+                                      : AppTheme.deepInk,
                             ),
                           ),
                           const SizedBox(width: 5),
                           HugeIcon(
-                            icon: HugeIcons
-                                .strokeRoundedArrowDataTransferHorizontal,
+                            icon:
+                                HugeIcons
+                                    .strokeRoundedArrowDataTransferHorizontal,
                             size: 12.5,
                             strokeWidth: 1.9,
-                            color: isIncome
-                                ? AppTheme.emeraldPositive
-                                : AppTheme.slateText,
+                            color:
+                                isIncome
+                                    ? AppTheme.emeraldPositive
+                                    : AppTheme.slateText,
                           ),
                         ],
                       ),
@@ -159,73 +171,80 @@ class MonthlyDonutCard extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: top4.isEmpty
-                    ? const Text(
-                        'Belum ada transaksi di periode ini',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.mutedText,
-                        ),
-                      )
-                    : Column(
-                        children: List.generate(top4.length, (idx) {
-                          final item = top4[idx];
-                          final pct = totalAmount > 0
-                              ? (item.amount / totalAmount).clamp(0.0, 1.0)
-                              : 0.0;
-                          final barColor = AppTheme
-                              .chartPalette[idx % AppTheme.chartPalette.length];
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom: idx == top4.length - 1 ? 0 : 10,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.category,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppTheme.deepInk,
+                child:
+                    top4.isEmpty
+                        ? const Text(
+                          'Belum ada transaksi di periode ini',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.mutedText,
+                          ),
+                        )
+                        : Column(
+                          children: List.generate(top4.length, (idx) {
+                            final item = top4[idx];
+                            final pct =
+                                totalAmount > 0
+                                    ? (item.amount / totalAmount).clamp(
+                                      0.0,
+                                      1.0,
+                                    )
+                                    : 0.0;
+                            final barColor =
+                                AppTheme.chartPalette[idx %
+                                    AppTheme.chartPalette.length];
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                bottom: idx == top4.length - 1 ? 0 : 10,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.category,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.deepInk,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                    ),
-                                    Text(
-                                      '${(pct * 100).round()}% · ${compact.format(item.amount)}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: idx == 0
-                                            ? AppTheme.electricCobalt
-                                            : AppTheme.slateText,
-                                        fontFeatures: AppTheme.tabularFigures,
+                                      Text(
+                                        '${(pct * 100).round()}% · ${compact.format(item.amount)}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color:
+                                              idx == 0
+                                                  ? AppTheme.electricCobalt
+                                                  : AppTheme.slateText,
+                                          fontFeatures: AppTheme.tabularFigures,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
-                                  child: LinearProgressIndicator(
-                                    value: pct,
-                                    minHeight: 5,
-                                    backgroundColor: AppTheme.trackNeutral,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      barColor,
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: pct,
+                                      minHeight: 5,
+                                      backgroundColor: AppTheme.trackNeutral,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        barColor,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
               ),
             ],
           ),

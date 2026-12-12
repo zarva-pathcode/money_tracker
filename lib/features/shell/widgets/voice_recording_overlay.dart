@@ -117,9 +117,10 @@ class VoiceRecordingOverlay extends StatelessWidget {
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
                               height: 1.38,
-                              color: liveText.isEmpty
-                                  ? Colors.white.withValues(alpha: 0.45)
-                                  : AppTheme.white,
+                              color:
+                                  liveText.isEmpty
+                                      ? Colors.white.withValues(alpha: 0.45)
+                                      : AppTheme.white,
                             ),
                           ),
                         ),
@@ -154,11 +155,12 @@ class VoiceRecordingOverlay extends StatelessWidget {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: isCancelling
-                        ? AppTheme.redDanger
-                        : AppTheme.redDanger.withValues(
-                            alpha: 0.16 + cancelProgress * 0.45,
-                          ),
+                    color:
+                        isCancelling
+                            ? AppTheme.redDanger
+                            : AppTheme.redDanger.withValues(
+                              alpha: 0.16 + cancelProgress * 0.45,
+                            ),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: AppTheme.redDanger.withValues(alpha: 0.55),
@@ -171,9 +173,10 @@ class VoiceRecordingOverlay extends StatelessWidget {
                         isCancelling
                             ? Icons.close_rounded
                             : Icons.keyboard_arrow_up_rounded,
-                        color: isCancelling
-                            ? AppTheme.white
-                            : const Color(0xFFFCA5A5),
+                        color:
+                            isCancelling
+                                ? AppTheme.white
+                                : const Color(0xFFFCA5A5),
                         size: 20,
                       ),
                       const SizedBox(width: 6),
@@ -184,9 +187,10 @@ class VoiceRecordingOverlay extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isCancelling
-                              ? AppTheme.white
-                              : const Color(0xFFFCA5A5),
+                          color:
+                              isCancelling
+                                  ? AppTheme.white
+                                  : const Color(0xFFFCA5A5),
                         ),
                       ),
                     ],

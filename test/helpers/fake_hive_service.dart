@@ -65,6 +65,12 @@ class FakeHiveService extends HiveService {
     _settings.remove(key);
   }
 
+  @override
+  Future<void> clearAllSettings() async {
+    _guardWrite();
+    _settings.clear();
+  }
+
   // --- EXPENSE ---
 
   @override

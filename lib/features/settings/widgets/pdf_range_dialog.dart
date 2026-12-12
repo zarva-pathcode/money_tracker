@@ -18,7 +18,10 @@ class PdfRangeDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('Rentang Laporan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+      title: const Text(
+        'Rentang Laporan',
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+      ),
       content: const Text('Pilih data yang ingin dimasukkan ke laporan PDF:'),
       actions: [
         TextButton(
@@ -29,10 +32,15 @@ class PdfRangeDialog extends StatelessWidget {
           onPressed: () => Navigator.pop(context, PdfReportRange.custom),
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).primaryColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             elevation: 0,
           ),
-          child: const Text('Pilih Rentang', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          child: const Text(
+            'Pilih Rentang',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     );

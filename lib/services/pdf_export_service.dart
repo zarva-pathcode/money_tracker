@@ -59,12 +59,16 @@ class PdfExportService {
       startDate: startDate,
       endDate: endDate,
     );
-    final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+    final dir =
+        await getDownloadsDirectory() ??
+        await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/MoneyTracker');
     if (!await folder.exists()) {
       await folder.create(recursive: true);
     }
-    final file = File('${folder.path}/${_generateFilename(startDate, endDate)}.pdf');
+    final file = File(
+      '${folder.path}/${_generateFilename(startDate, endDate)}.pdf',
+    );
     await file.writeAsBytes(pdf);
   }
 
@@ -86,7 +90,9 @@ class PdfExportService {
       startDate: startDate,
       endDate: endDate,
     );
-    final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+    final dir =
+        await getDownloadsDirectory() ??
+        await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/MoneyTracker');
     if (!await folder.exists()) {
       await folder.create(recursive: true);
@@ -95,10 +101,7 @@ class PdfExportService {
     final file = File('${folder.path}/$filename');
     await file.writeAsBytes(pdf);
 
-    await Printing.sharePdf(
-      bytes: pdf,
-      filename: filename,
-    );
+    await Printing.sharePdf(bytes: pdf, filename: filename);
 
     return file.path;
   }
@@ -117,10 +120,11 @@ class PdfExportService {
   /// Helvetica tidak gagal render atau melempar error encoding.
   static String sanitizePdfText(String text) {
     if (text.isEmpty) return '';
-    final cleaned = text
-        .replaceAll(RegExp(r'[^\x20-\xFF\n\r\t]'), '')
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
-        .trim();
+    final cleaned =
+        text
+            .replaceAll(RegExp(r'[^\x20-\xFF\n\r\t]'), '')
+            .replaceAll(RegExp(r'\s{2,}'), ' ')
+            .trim();
     return cleaned.isEmpty ? '-' : cleaned;
   }
 
@@ -169,16 +173,20 @@ class PdfExportService {
     final totalWealth = allTimeBalance + totalGoals;
 
     final periodIncome = allExpenses
-        .where((e) =>
-            e.type == 'income' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, periodStartDay))
+        .where(
+          (e) =>
+              e.type == 'income' &&
+              e.category != 'Tabungan' &&
+              PeriodHelper.isInPeriod(e.date, periodStartDay),
+        )
         .fold<double>(0, (s, e) => s + e.amount);
     final periodExpense = allExpenses
-        .where((e) =>
-            e.type == 'expense' &&
-            e.category != 'Tabungan' &&
-            PeriodHelper.isInPeriod(e.date, periodStartDay))
+        .where(
+          (e) =>
+              e.type == 'expense' &&
+              e.category != 'Tabungan' &&
+              PeriodHelper.isInPeriod(e.date, periodStartDay),
+        )
         .fold<double>(0, (s, e) => s + e.amount);
     final periodBalance = periodIncome - periodExpense;
 
@@ -200,104 +208,181 @@ class PdfExportService {
         ),
         header: (context) => _buildHeader(context),
         footer: (context) => _buildFooter(context),
-        build: (context) => [
-          // Title
-          pw.Center(
-            child: pw.Column(
-              children: [
-                pw.SizedBox(height: 16),
-                pw.Text(
-                  'LAPORAN KEUANGAN',
-                  style: pw.TextStyle(
-                    font: helveticaBold,
-                    fontSize: 20,
-                    color: PdfColors.black,
+        build:
+            (context) => [
+              // Title
+              pw.Center(
+                child: pw.Column(
+                  children: [
+                    pw.SizedBox(height: 16),
+                    pw.Text(
+                      'LAPORAN KEUANGAN',
+                      style: pw.TextStyle(
+                        font: helveticaBold,
+                        fontSize: 20,
+                        color: PdfColors.black,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      _getPeriodLabel(
+                        startDate,
+                        endDate,
+                        periodStartDay,
+                        monthFormat,
+                      ),
+                      style: pw.TextStyle(
+                        font: helvetica,
+                        fontSize: 11,
+                        color: _textMedium,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      'Dicetak: ${dateFormat.format(DateTime.now())}',
+                      style: pw.TextStyle(
+                        font: helvetica,
+                        fontSize: 10,
+                        color: _textLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 24),
+
+              // Summary row: wealth | period | all-time
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    child: _buildSummaryCard(
+                      'Total Kekayaan',
+                      currency(totalWealth),
+                      _primary,
+                      _lightBg,
+                    ),
                   ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  _getPeriodLabel(startDate, endDate, periodStartDay, monthFormat),
-                  style: pw.TextStyle(font: helvetica, fontSize: 11, color: _textMedium),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'Dicetak: ${dateFormat.format(DateTime.now())}',
-                  style: pw.TextStyle(font: helvetica, fontSize: 10, color: _textLight),
-                ),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 24),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: _buildSummaryCard(
+                      'Saldo Periode',
+                      currency(periodBalance),
+                      _primary,
+                      _lightBg,
+                    ),
+                  ),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: _buildSummaryCard(
+                      'Saldo Riil',
+                      currency(allTimeBalance),
+                      _primary,
+                      _lightBg,
+                    ),
+                  ),
+                ],
+              ),
 
-          // Summary row: wealth | period | all-time
-          pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Expanded(child: _buildSummaryCard('Total Kekayaan', currency(totalWealth), _primary, _lightBg)),
-              pw.SizedBox(width: 12),
-              pw.Expanded(child: _buildSummaryCard('Saldo Periode', currency(periodBalance), _primary, _lightBg)),
-              pw.SizedBox(width: 12),
-              pw.Expanded(child: _buildSummaryCard('Saldo Riil', currency(allTimeBalance), _primary, _lightBg)),
+              pw.SizedBox(height: 16),
+
+              // Sub-row: pemasukan & pengeluaran
+              pw.Row(
+                children: [
+                  pw.Expanded(
+                    child: _buildMiniCard(
+                      'Pemasukan',
+                      currency(periodIncome),
+                      _incomeColor,
+                    ),
+                  ),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: _buildMiniCard(
+                      'Pengeluaran',
+                      currency(periodExpense),
+                      _expenseColor,
+                    ),
+                  ),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: _buildMiniCard(
+                      'Tabungan',
+                      currency(totalGoals),
+                      _accent,
+                    ),
+                  ),
+                ],
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // SECTION: EXPENSE CATEGORY BREAKDOWN
+              _sectionTitle('RINCIAN PENGELUARAN PER KATEGORI'),
+              pw.SizedBox(height: 8),
+              ..._buildCategoryTable(
+                filteredExpenses,
+                'expense',
+                currency,
+                helvetica,
+                helveticaBold,
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // SECTION: INCOME CATEGORY BREAKDOWN
+              _sectionTitle('RINCIAN PEMASUKAN PER KATEGORI'),
+              pw.SizedBox(height: 8),
+              ..._buildCategoryTable(
+                filteredExpenses,
+                'income',
+                currency,
+                helvetica,
+                helveticaBold,
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // SECTION: MONTHLY TRENDS
+              _sectionTitle('TREN BULANAN'),
+              pw.SizedBox(height: 8),
+              ..._buildMonthlyTable(
+                allExpenses,
+                currency,
+                helvetica,
+                helveticaBold,
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // SECTION: TOP TRANSACTIONS
+              _sectionTitle('TRANSAKSI TERBESAR'),
+              pw.SizedBox(height: 8),
+              ..._buildTopTransactionsTable(
+                filteredExpenses,
+                currency,
+                helvetica,
+                helveticaBold,
+                dateFormat,
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // SECTION: GOALS SUMMARY
+              _sectionTitle('RINGKASAN TABUNGAN'),
+              pw.SizedBox(height: 8),
+              if (plans.isEmpty)
+                pw.Container(
+                  padding: pw.EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  decoration: pw.BoxDecoration(color: _lightBg),
+                  child: pw.Text(
+                    'Belum ada tabungan',
+                    style: pw.TextStyle(font: helvetica, color: _textMedium),
+                  ),
+                )
+              else
+                ..._buildGoalsTable(plans, currency, helvetica, helveticaBold),
             ],
-          ),
-
-          pw.SizedBox(height: 16),
-
-          // Sub-row: pemasukan & pengeluaran
-          pw.Row(
-            children: [
-              pw.Expanded(child: _buildMiniCard('Pemasukan', currency(periodIncome), _incomeColor)),
-              pw.SizedBox(width: 12),
-              pw.Expanded(child: _buildMiniCard('Pengeluaran', currency(periodExpense), _expenseColor)),
-              pw.SizedBox(width: 12),
-              pw.Expanded(child: _buildMiniCard('Tabungan', currency(totalGoals), _accent)),
-            ],
-          ),
-
-          pw.SizedBox(height: 24),
-
-          // SECTION: EXPENSE CATEGORY BREAKDOWN
-          _sectionTitle('RINCIAN PENGELUARAN PER KATEGORI'),
-          pw.SizedBox(height: 8),
-          ..._buildCategoryTable(filteredExpenses, 'expense', currency, helvetica, helveticaBold),
-
-          pw.SizedBox(height: 24),
-
-          // SECTION: INCOME CATEGORY BREAKDOWN
-          _sectionTitle('RINCIAN PEMASUKAN PER KATEGORI'),
-          pw.SizedBox(height: 8),
-          ..._buildCategoryTable(filteredExpenses, 'income', currency, helvetica, helveticaBold),
-
-          pw.SizedBox(height: 24),
-
-          // SECTION: MONTHLY TRENDS
-          _sectionTitle('TREN BULANAN'),
-          pw.SizedBox(height: 8),
-          ..._buildMonthlyTable(allExpenses, currency, helvetica, helveticaBold),
-
-          pw.SizedBox(height: 24),
-
-          // SECTION: TOP TRANSACTIONS
-          _sectionTitle('TRANSAKSI TERBESAR'),
-          pw.SizedBox(height: 8),
-          ..._buildTopTransactionsTable(filteredExpenses, currency, helvetica, helveticaBold, dateFormat),
-
-          pw.SizedBox(height: 24),
-
-          // SECTION: GOALS SUMMARY
-          _sectionTitle('RINGKASAN TABUNGAN'),
-          pw.SizedBox(height: 8),
-          if (plans.isEmpty)
-      pw.Container(
-        padding: pw.EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        decoration: pw.BoxDecoration(
-          color: _lightBg,
-        ),
-              child: pw.Text('Belum ada tabungan', style: pw.TextStyle(font: helvetica, color: _textMedium)),
-            )
-          else
-            ..._buildGoalsTable(plans, currency, helvetica, helveticaBold),
-        ],
       ),
     );
 
@@ -305,10 +390,17 @@ class PdfExportService {
   }
 
   static double _sumByType(List<Expense> expenses, String type) {
-    return expenses.where((e) => e.type == type).fold<double>(0, (s, e) => s + e.amount);
+    return expenses
+        .where((e) => e.type == type)
+        .fold<double>(0, (s, e) => s + e.amount);
   }
 
-  static String _getPeriodLabel(DateTime? start, DateTime? end, int payDay, DateFormat df) {
+  static String _getPeriodLabel(
+    DateTime? start,
+    DateTime? end,
+    int payDay,
+    DateFormat df,
+  ) {
     if (start != null && end != null) {
       return '${df.format(start)} - ${df.format(end)}';
     }
@@ -326,14 +418,37 @@ class PdfExportService {
     return pw.Container(
       padding: pw.EdgeInsets.only(bottom: 4),
       decoration: pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: _borderColor, width: 0.5)),
+        border: pw.Border(
+          bottom: pw.BorderSide(color: _borderColor, width: 0.5),
+        ),
       ),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text('Money Tracker', style: pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: 9, color: _textLight)),
-          pw.Text('Laporan Keuangan', style: pw.TextStyle(font: pw.Font.helvetica(), fontSize: 9, color: _textLight)),
-          pw.Text('Halaman ${context.pageNumber}', style: pw.TextStyle(font: pw.Font.helvetica(), fontSize: 9, color: _textLight)),
+          pw.Text(
+            'Money Tracker',
+            style: pw.TextStyle(
+              font: pw.Font.helveticaBold(),
+              fontSize: 9,
+              color: _textLight,
+            ),
+          ),
+          pw.Text(
+            'Laporan Keuangan',
+            style: pw.TextStyle(
+              font: pw.Font.helvetica(),
+              fontSize: 9,
+              color: _textLight,
+            ),
+          ),
+          pw.Text(
+            'Halaman ${context.pageNumber}',
+            style: pw.TextStyle(
+              font: pw.Font.helvetica(),
+              fontSize: 9,
+              color: _textLight,
+            ),
+          ),
         ],
       ),
     );
@@ -350,14 +465,23 @@ class PdfExportService {
         children: [
           pw.Text(
             'Dihasilkan oleh Money Tracker App',
-            style: pw.TextStyle(font: pw.Font.helvetica(), fontSize: 8, color: _textLight),
+            style: pw.TextStyle(
+              font: pw.Font.helvetica(),
+              fontSize: 8,
+              color: _textLight,
+            ),
           ),
         ],
       ),
     );
   }
 
-  static pw.Widget _buildSummaryCard(String label, String value, PdfColor color, PdfColor bg) {
+  static pw.Widget _buildSummaryCard(
+    String label,
+    String value,
+    PdfColor color,
+    PdfColor bg,
+  ) {
     return pw.Container(
       padding: pw.EdgeInsets.all(14),
       decoration: pw.BoxDecoration(
@@ -367,9 +491,23 @@ class PdfExportService {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text(label, style: pw.TextStyle(font: pw.Font.helvetica(), fontSize: 9, color: _textMedium)),
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              font: pw.Font.helvetica(),
+              fontSize: 9,
+              color: _textMedium,
+            ),
+          ),
           pw.SizedBox(height: 6),
-          pw.Text(value, style: pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: 14, color: color)),
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              font: pw.Font.helveticaBold(),
+              fontSize: 14,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -385,8 +523,22 @@ class PdfExportService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(label, style: pw.TextStyle(font: pw.Font.helvetica(), fontSize: 9, color: _textMedium)),
-          pw.Text(value, style: pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: 11, color: color)),
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              font: pw.Font.helvetica(),
+              fontSize: 9,
+              color: _textMedium,
+            ),
+          ),
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              font: pw.Font.helveticaBold(),
+              fontSize: 11,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -398,7 +550,11 @@ class PdfExportService {
       children: [
         pw.Text(
           title,
-          style: pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: 11, color: _textDark),
+          style: pw.TextStyle(
+            font: pw.Font.helveticaBold(),
+            fontSize: 11,
+            color: _textDark,
+          ),
         ),
         pw.SizedBox(height: 4),
         pw.Container(height: 2, width: 50, color: _primary),
@@ -414,15 +570,17 @@ class PdfExportService {
     pw.Font font,
     pw.Font boldFont,
   ) {
-    final filtered = expenses
-        .where((e) => e.type == type && e.category != 'Tabungan')
-        .toList();
+    final filtered =
+        expenses
+            .where((e) => e.type == type && e.category != 'Tabungan')
+            .toList();
     final totals = <String, double>{};
     for (var e in filtered) {
       totals[e.category] = (totals[e.category] ?? 0) + e.amount;
     }
     final totalAmount = totals.values.fold<double>(0, (s, v) => s + v);
-    final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sorted =
+        totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
     if (sorted.isEmpty) {
       return [
@@ -432,8 +590,10 @@ class PdfExportService {
             color: _lightBg,
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
           ),
-          child: pw.Text('Tidak ada data ${type == 'expense' ? 'pengeluaran' : 'pemasukan'}',
-              style: pw.TextStyle(font: font, color: _textMedium)),
+          child: pw.Text(
+            'Tidak ada data ${type == 'expense' ? 'pengeluaran' : 'pemasukan'}',
+            style: pw.TextStyle(font: font, color: _textMedium),
+          ),
         ),
       ];
     }
@@ -447,9 +607,41 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(flex: 2, child: pw.Text('Kategori', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark))),
-            pw.Expanded(flex: 1, child: pw.Text('Jumlah', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
-            pw.Expanded(flex: 1, child: pw.Text('%', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Kategori',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              flex: 1,
+              child: pw.Text(
+                'Jumlah',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              flex: 1,
+              child: pw.Text(
+                '%',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -459,13 +651,47 @@ class PdfExportService {
         return pw.Container(
           padding: pw.EdgeInsets.symmetric(vertical: 5, horizontal: 12),
           decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: _borderColor, width: 0.3)),
+            border: pw.Border(
+              bottom: pw.BorderSide(color: _borderColor, width: 0.3),
+            ),
           ),
           child: pw.Row(
             children: [
-              pw.Expanded(flex: 2, child: pw.Text(sanitizePdfText(entry.key), style: pw.TextStyle(font: font, fontSize: 9, color: _textDark))),
-              pw.Expanded(flex: 1, child: pw.Text(currency(entry.value), style: pw.TextStyle(font: font, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
-              pw.Expanded(flex: 1, child: pw.Text('${pct.toStringAsFixed(1)}%', style: pw.TextStyle(font: font, fontSize: 9, color: _textMedium), textAlign: pw.TextAlign.right)),
+              pw.Expanded(
+                flex: 2,
+                child: pw.Text(
+                  sanitizePdfText(entry.key),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _textDark,
+                  ),
+                ),
+              ),
+              pw.Expanded(
+                flex: 1,
+                child: pw.Text(
+                  currency(entry.value),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _textDark,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
+              pw.Expanded(
+                flex: 1,
+                child: pw.Text(
+                  '${pct.toStringAsFixed(1)}%',
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _textMedium,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
             ],
           ),
         );
@@ -479,9 +705,41 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(flex: 2, child: pw.Text('TOTAL', style: pw.TextStyle(font: boldFont, fontSize: 10, color: _textDark))),
-            pw.Expanded(flex: 1, child: pw.Text(currency(totalAmount), style: pw.TextStyle(font: boldFont, fontSize: 10, color: type == 'expense' ? _expenseColor : _incomeColor), textAlign: pw.TextAlign.right)),
-            pw.Expanded(flex: 1, child: pw.Text('100%', style: pw.TextStyle(font: boldFont, fontSize: 10, color: _textMedium), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'TOTAL',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 10,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              flex: 1,
+              child: pw.Text(
+                currency(totalAmount),
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 10,
+                  color: type == 'expense' ? _expenseColor : _incomeColor,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              flex: 1,
+              child: pw.Text(
+                '100%',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 10,
+                  color: _textMedium,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -503,13 +761,27 @@ class PdfExportService {
     }
     for (var e in allExpenses) {
       if (e.date.year != year || e.category == 'Tabungan') continue;
-      if (e.type == 'expense') monthlyExpense[e.date.month] = (monthlyExpense[e.date.month] ?? 0) + e.amount;
-      if (e.type == 'income') monthlyIncome[e.date.month] = (monthlyIncome[e.date.month] ?? 0) + e.amount;
+      if (e.type == 'expense')
+        monthlyExpense[e.date.month] =
+            (monthlyExpense[e.date.month] ?? 0) + e.amount;
+      if (e.type == 'income')
+        monthlyIncome[e.date.month] =
+            (monthlyIncome[e.date.month] ?? 0) + e.amount;
     }
 
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
 
     return [
@@ -520,10 +792,49 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(child: pw.Text('Bulan', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark))),
-            pw.Expanded(child: pw.Text('Pemasukan', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
-            pw.Expanded(child: pw.Text('Pengeluaran', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
-            pw.Expanded(child: pw.Text('Sisa', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              child: pw.Text(
+                'Bulan',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                'Pemasukan',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                'Pengeluaran',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                'Sisa',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -532,14 +843,55 @@ class PdfExportService {
           padding: pw.EdgeInsets.symmetric(vertical: 5, horizontal: 12),
           decoration: pw.BoxDecoration(
             color: i % 2 == 0 ? _lightBg : _cardBg,
-            border: pw.Border(bottom: pw.BorderSide(color: _borderColor, width: 0.3)),
+            border: pw.Border(
+              bottom: pw.BorderSide(color: _borderColor, width: 0.3),
+            ),
           ),
           child: pw.Row(
             children: [
-              pw.Expanded(child: pw.Text(months[i - 1], style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark))),
-              pw.Expanded(child: pw.Text(currency(monthlyIncome[i] ?? 0), style: pw.TextStyle(font: font, fontSize: 9, color: _incomeColor), textAlign: pw.TextAlign.right)),
-              pw.Expanded(child: pw.Text(currency(monthlyExpense[i] ?? 0), style: pw.TextStyle(font: font, fontSize: 9, color: _expenseColor), textAlign: pw.TextAlign.right)),
-              pw.Expanded(child: pw.Text(currency((monthlyIncome[i] ?? 0) - (monthlyExpense[i] ?? 0)), style: pw.TextStyle(font: font, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
+              pw.Expanded(
+                child: pw.Text(
+                  months[i - 1],
+                  style: pw.TextStyle(
+                    font: boldFont,
+                    fontSize: 9,
+                    color: _textDark,
+                  ),
+                ),
+              ),
+              pw.Expanded(
+                child: pw.Text(
+                  currency(monthlyIncome[i] ?? 0),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _incomeColor,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
+              pw.Expanded(
+                child: pw.Text(
+                  currency(monthlyExpense[i] ?? 0),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _expenseColor,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
+              pw.Expanded(
+                child: pw.Text(
+                  currency((monthlyIncome[i] ?? 0) - (monthlyExpense[i] ?? 0)),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 9,
+                    color: _textDark,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
             ],
           ),
         ),
@@ -552,10 +904,49 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(child: pw.Text('RATA-RATA', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark))),
-            pw.Expanded(child: pw.Text(currency(_avg(monthlyIncome)), style: pw.TextStyle(font: boldFont, fontSize: 9, color: _incomeColor), textAlign: pw.TextAlign.right)),
-            pw.Expanded(child: pw.Text(currency(_avg(monthlyExpense)), style: pw.TextStyle(font: boldFont, fontSize: 9, color: _expenseColor), textAlign: pw.TextAlign.right)),
-            pw.Expanded(child: pw.Text('', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              child: pw.Text(
+                'RATA-RATA',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                currency(_avg(monthlyIncome)),
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _incomeColor,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                currency(_avg(monthlyExpense)),
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _expenseColor,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                '',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -576,15 +967,22 @@ class PdfExportService {
     pw.Font boldFont,
     DateFormat dateFormat,
   ) {
-    final allTx = List<Expense>.from(expenses)..sort((a, b) => b.amount.compareTo(a.amount));
+    final allTx = List<Expense>.from(expenses)
+      ..sort((a, b) => b.amount.compareTo(a.amount));
     final top = allTx.take(10).toList();
 
     if (top.isEmpty) {
       return [
         pw.Container(
           padding: pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(color: _lightBg, borderRadius: pw.BorderRadius.all(pw.Radius.circular(8))),
-          child: pw.Text('Tidak ada transaksi', style: pw.TextStyle(font: font, color: _textMedium)),
+          decoration: pw.BoxDecoration(
+            color: _lightBg,
+            borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
+          ),
+          child: pw.Text(
+            'Tidak ada transaksi',
+            style: pw.TextStyle(font: font, color: _textMedium),
+          ),
         ),
       ];
     }
@@ -597,10 +995,53 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(flex: 3, child: pw.Text('Judul', style: pw.TextStyle(font: boldFont, fontSize: 8, color: _textDark))),
-            pw.Expanded(flex: 2, child: pw.Text('Kategori', style: pw.TextStyle(font: boldFont, fontSize: 8, color: _textDark), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 2, child: pw.Text('Tanggal', style: pw.TextStyle(font: boldFont, fontSize: 8, color: _textDark), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 2, child: pw.Text('Jumlah', style: pw.TextStyle(font: boldFont, fontSize: 8, color: _textDark), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              flex: 3,
+              child: pw.Text(
+                'Judul',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 8,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Kategori',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 8,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Tanggal',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 8,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Jumlah',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 8,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -609,22 +1050,61 @@ class PdfExportService {
           padding: pw.EdgeInsets.symmetric(vertical: 4, horizontal: 12),
           decoration: pw.BoxDecoration(
             color: i % 2 == 0 ? _cardBg : _lightBg,
-            border: pw.Border(bottom: pw.BorderSide(color: _borderColor, width: 0.3)),
+            border: pw.Border(
+              bottom: pw.BorderSide(color: _borderColor, width: 0.3),
+            ),
           ),
           child: pw.Row(
             children: [
-              pw.Expanded(flex: 3, child: pw.Text(sanitizePdfText(top[i].title), style: pw.TextStyle(font: font, fontSize: 8, color: _textDark), maxLines: 1)),
-              pw.Expanded(flex: 2, child: pw.Text(sanitizePdfText(top[i].category), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium), textAlign: pw.TextAlign.center)),
-              pw.Expanded(flex: 2, child: pw.Text(dateFormat.format(top[i].date), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium), textAlign: pw.TextAlign.center)),
-              pw.Expanded(flex: 2, child: pw.Text(
-                currency(top[i].amount),
-                style: pw.TextStyle(
-                  font: boldFont,
-                  fontSize: 8,
-                  color: top[i].type == 'income' ? _incomeColor : _expenseColor,
+              pw.Expanded(
+                flex: 3,
+                child: pw.Text(
+                  sanitizePdfText(top[i].title),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 8,
+                    color: _textDark,
+                  ),
+                  maxLines: 1,
                 ),
-                textAlign: pw.TextAlign.right,
-              )),
+              ),
+              pw.Expanded(
+                flex: 2,
+                child: pw.Text(
+                  sanitizePdfText(top[i].category),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 8,
+                    color: _textMedium,
+                  ),
+                  textAlign: pw.TextAlign.center,
+                ),
+              ),
+              pw.Expanded(
+                flex: 2,
+                child: pw.Text(
+                  dateFormat.format(top[i].date),
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: 8,
+                    color: _textMedium,
+                  ),
+                  textAlign: pw.TextAlign.center,
+                ),
+              ),
+              pw.Expanded(
+                flex: 2,
+                child: pw.Text(
+                  currency(top[i].amount),
+                  style: pw.TextStyle(
+                    font: boldFont,
+                    fontSize: 8,
+                    color:
+                        top[i].type == 'income' ? _incomeColor : _expenseColor,
+                  ),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
             ],
           ),
         ),
@@ -645,9 +1125,41 @@ class PdfExportService {
         ),
         child: pw.Row(
           children: [
-            pw.Expanded(flex: 3, child: pw.Text('Tabungan', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark))),
-            pw.Expanded(flex: 2, child: pw.Text('Progress', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 2, child: pw.Text('Target', style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark), textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+              flex: 3,
+              child: pw.Text(
+                'Tabungan',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Progress',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                'Target',
+                style: pw.TextStyle(
+                  font: boldFont,
+                  fontSize: 9,
+                  color: _textDark,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ],
         ),
       ),
@@ -659,7 +1171,9 @@ class PdfExportService {
         return pw.Container(
           padding: pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: _borderColor, width: 0.3)),
+            border: pw.Border(
+              bottom: pw.BorderSide(color: _borderColor, width: 0.3),
+            ),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -667,8 +1181,22 @@ class PdfExportService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text(sanitizePdfText(plan.title), style: pw.TextStyle(font: boldFont, fontSize: 9, color: _textDark)),
-                  pw.Text('${pct.toStringAsFixed(0)}%', style: pw.TextStyle(font: boldFont, fontSize: 9, color: color)),
+                  pw.Text(
+                    sanitizePdfText(plan.title),
+                    style: pw.TextStyle(
+                      font: boldFont,
+                      fontSize: 9,
+                      color: _textDark,
+                    ),
+                  ),
+                  pw.Text(
+                    '${pct.toStringAsFixed(0)}%',
+                    style: pw.TextStyle(
+                      font: boldFont,
+                      fontSize: 9,
+                      color: color,
+                    ),
+                  ),
                 ],
               ),
               pw.SizedBox(height: 4),
@@ -686,7 +1214,9 @@ class PdfExportService {
                       height: 8,
                       decoration: pw.BoxDecoration(
                         color: color,
-                        borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
+                        borderRadius: pw.BorderRadius.all(
+                          pw.Radius.circular(4),
+                        ),
                       ),
                     ),
                   ],
@@ -696,8 +1226,22 @@ class PdfExportService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text(currency(current), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium)),
-                  pw.Text(currency(target), style: pw.TextStyle(font: font, fontSize: 8, color: _textMedium)),
+                  pw.Text(
+                    currency(current),
+                    style: pw.TextStyle(
+                      font: font,
+                      fontSize: 8,
+                      color: _textMedium,
+                    ),
+                  ),
+                  pw.Text(
+                    currency(target),
+                    style: pw.TextStyle(
+                      font: font,
+                      fontSize: 8,
+                      color: _textMedium,
+                    ),
+                  ),
                 ],
               ),
             ],

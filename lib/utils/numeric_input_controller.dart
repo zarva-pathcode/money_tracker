@@ -22,10 +22,7 @@ class NumericInputController {
     int unformattedCursor = 0;
     if (cursorPosition >= 0 && cursorPosition <= formattedText.length) {
       unformattedCursor =
-          formattedText
-              .substring(0, cursorPosition)
-              .replaceAll('.', '')
-              .length;
+          formattedText.substring(0, cursorPosition).replaceAll('.', '').length;
     } else {
       unformattedCursor = currentText.length;
     }
@@ -58,10 +55,7 @@ class NumericInputController {
     int unformattedCursor = 0;
     if (cursorPosition >= 0 && cursorPosition <= formattedText.length) {
       unformattedCursor =
-          formattedText
-              .substring(0, cursorPosition)
-              .replaceAll('.', '')
-              .length;
+          formattedText.substring(0, cursorPosition).replaceAll('.', '').length;
     } else {
       unformattedCursor = currentText.length;
     }
@@ -83,9 +77,7 @@ class NumericInputController {
     final adjustedCursor = formattedBeforeCursor.length;
 
     controller.text = formattedText;
-    controller.selection = TextSelection.collapsed(
-      offset: adjustedCursor,
-    );
+    controller.selection = TextSelection.collapsed(offset: adjustedCursor);
     cursorPosition = adjustedCursor;
   }
 

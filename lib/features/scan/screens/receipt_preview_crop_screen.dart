@@ -101,7 +101,8 @@ class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
 
-    final result = await (widget.imageProcessor ?? ReceiptImageProcessor.process)(
+    final result = await (widget.imageProcessor ??
+        ReceiptImageProcessor.process)(
       ReceiptCropRequest(
         sourcePath: widget.imagePath,
         normalizedRect: _cropRect,
@@ -296,8 +297,7 @@ class _ReceiptPreviewCropScreenState extends State<ReceiptPreviewCropScreen> {
                         height: 50,
                         child: ElevatedButton(
                           key: const Key('preview_process_btn'),
-                          onPressed:
-                              _isProcessing ? null : _processAndContinue,
+                          onPressed: _isProcessing ? null : _processAndContinue,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.deepInk,
                             foregroundColor: AppTheme.white,

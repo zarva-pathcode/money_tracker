@@ -45,7 +45,8 @@ class ModernInputField extends StatelessWidget {
       onTap: onTap,
       onFieldSubmitted: onSubmitted,
       textInputAction: textInputAction,
-      style: textStyle ??
+      style:
+          textStyle ??
           TextStyle(
             fontSize: compact ? 13.5 : 15,
             fontWeight: FontWeight.w600,
@@ -62,14 +63,15 @@ class ModernInputField extends StatelessWidget {
         ),
         prefixIcon: Padding(
           padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 12),
-          child: hugeIcon != null
-              ? HugeIcon(
-                  icon: hugeIcon!,
-                  color: iconColor,
-                  size: iconSize,
-                  strokeWidth: 1.8,
-                )
-              : Icon(icon, color: iconColor, size: iconSize),
+          child:
+              hugeIcon != null
+                  ? HugeIcon(
+                    icon: hugeIcon!,
+                    color: iconColor,
+                    size: iconSize,
+                    strokeWidth: 1.8,
+                  )
+                  : Icon(icon, color: iconColor, size: iconSize),
         ),
         prefixIconConstraints: BoxConstraints(minWidth: compact ? 38 : 40),
         prefixText: prefixText,

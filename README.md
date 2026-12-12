@@ -64,6 +64,26 @@ Build Android:
 flutter build apk --debug
 ```
 
+## Data Demo (Development)
+
+Isi data contoh realistis 6 bulan (gaji, tagihan, belanja, tabungan, anggaran)
+hanya di debug build:
+
+```bash
+flutter run --dart-define=SEED_DEMO_DATA=true
+```
+
+Ganti data yang sudah ada sekali:
+
+```bash
+flutter run \
+  --dart-define=SEED_DEMO_DATA=true \
+  --dart-define=SEED_DEMO_DATA_RESET=true
+```
+
+Reset hanya berjalan sekali. Untuk memaksa seed ulang, tambahkan
+`--dart-define=SEED_DEMO_DATA_FORCE=true`.
+
 ## AI Gateway
 
 Layar Asisten Keuangan memakai worker `money_tracker_ai_proxy`. Isi konfigurasi

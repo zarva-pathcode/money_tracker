@@ -51,15 +51,16 @@ class GlassCard extends StatelessWidget {
       child: child,
     );
 
-    final card = useBlur
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(borderRadius),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: inner,
-            ),
-          )
-        : inner;
+    final card =
+        useBlur
+            ? ClipRRect(
+              borderRadius: BorderRadius.circular(borderRadius),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: inner,
+              ),
+            )
+            : inner;
 
     if (margin != null) {
       return Padding(padding: margin!, child: card);

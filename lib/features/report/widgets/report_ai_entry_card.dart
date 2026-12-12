@@ -60,10 +60,7 @@ class ReportAiEntryCard extends StatelessWidget {
                     'Analisis pengeluaran & sisa jatah harian',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.slateText,
-                    ),
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.slateText),
                   ),
                 ],
               ),

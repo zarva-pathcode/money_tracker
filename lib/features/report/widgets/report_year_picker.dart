@@ -35,9 +35,8 @@ class ReportYearPicker extends StatelessWidget {
           // Tombol tahun sebelumnya
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: selectedYear > 2020
-                ? () => onChanged(selectedYear - 1)
-                : null,
+            onPressed:
+                selectedYear > 2020 ? () => onChanged(selectedYear - 1) : null,
             style: IconButton.styleFrom(
               backgroundColor: Colors.grey[100],
               shape: RoundedRectangleBorder(
@@ -93,9 +92,8 @@ class ReportYearPicker extends StatelessWidget {
           // Tombol tahun berikutnya
           IconButton(
             icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: selectedYear < now
-                ? () => onChanged(selectedYear + 1)
-                : null,
+            onPressed:
+                selectedYear < now ? () => onChanged(selectedYear + 1) : null,
             style: IconButton.styleFrom(
               backgroundColor: Colors.grey[100],
               shape: RoundedRectangleBorder(

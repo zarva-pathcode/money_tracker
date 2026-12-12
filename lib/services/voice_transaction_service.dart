@@ -20,14 +20,16 @@ class VoiceTransactionService {
     final now = DateTime.now();
     for (final r in results) {
       if (r.amount <= 0) continue;
-      expenses.add(Expense(
-        id: _uuid.v4(),
-        title: r.description,
-        amount: r.amount.toDouble(),
-        date: now,
-        category: r.category,
-        type: r.type,
-      ));
+      expenses.add(
+        Expense(
+          id: _uuid.v4(),
+          title: r.description,
+          amount: r.amount.toDouble(),
+          date: now,
+          category: r.category,
+          type: r.type,
+        ),
+      );
     }
     return expenses;
   }

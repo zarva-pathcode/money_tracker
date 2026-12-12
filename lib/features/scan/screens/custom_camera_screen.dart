@@ -260,8 +260,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
     try {
-      final path =
-          await (widget.pickGalleryImage ?? _defaultGalleryPicker)();
+      final path = await (widget.pickGalleryImage ?? _defaultGalleryPicker)();
       if (!mounted || _disposed) return;
       if (path == null || path.trim().isEmpty) {
         setState(() => _isCapturing = false);
@@ -363,10 +362,9 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       );
     }
 
-    final isOfflineOnly =
-        context.select<SettingsProvider?, bool>(
-          (s) => s?.ocrOfflineOnly ?? false,
-        );
+    final isOfflineOnly = context.select<SettingsProvider?, bool>(
+      (s) => s?.ocrOfflineOnly ?? false,
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.deepInk,
@@ -402,9 +400,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
 
                 // Vignette & 4 corner brackets monokrom putih (tanpa neon)
                 IgnorePointer(
-                  child: CustomPaint(
-                    painter: _ViewfinderBracketsPainter(),
-                  ),
+                  child: CustomPaint(painter: _ViewfinderBracketsPainter()),
                 ),
 
                 if (_focusIndicator != null)
@@ -699,7 +695,8 @@ class _ViewfinderBracketsPainter extends CustomPainter {
       size.height - bottomInset,
     );
 
-    final scrimPaint = Paint()..color = AppTheme.deepInk.withValues(alpha: 0.54);
+    final scrimPaint =
+        Paint()..color = AppTheme.deepInk.withValues(alpha: 0.54);
     final outerPath =
         Path()
           ..addRect(Offset.zero & size)

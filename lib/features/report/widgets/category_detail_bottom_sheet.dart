@@ -43,15 +43,16 @@ class CategoryDetailBottomSheet extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: AppGlassSheet.barrierColor,
-      builder: (context) => CategoryDetailBottomSheet(
-        categoryName: categoryName,
-        transactions: transactions,
-        type: type,
-        periodLabel: periodLabel,
-        categoryTotal: categoryTotal,
-        grandTotal: grandTotal,
-        budgetLimit: budgetLimit,
-      ),
+      builder:
+          (context) => CategoryDetailBottomSheet(
+            categoryName: categoryName,
+            transactions: transactions,
+            type: type,
+            periodLabel: periodLabel,
+            categoryTotal: categoryTotal,
+            grandTotal: grandTotal,
+            budgetLimit: budgetLimit,
+          ),
     );
   }
 
@@ -78,10 +79,12 @@ class CategoryDetailBottomSheet extends StatelessWidget {
       0,
       (max, e) => e.amount > max ? e.amount : max,
     );
-    final sharePct = grandTotal > 0 ? ((categoryTotal / grandTotal) * 100).round() : 0;
+    final sharePct =
+        grandTotal > 0 ? ((categoryTotal / grandTotal) * 100).round() : 0;
     final bl = budgetLimit;
     final hasBudget = bl != null && bl > 0;
-    final budgetProgress = hasBudget ? (categoryTotal / bl).clamp(0.0, 1.0) : 0.0;
+    final budgetProgress =
+        hasBudget ? (categoryTotal / bl).clamp(0.0, 1.0) : 0.0;
     final isOverBudget = hasBudget && categoryTotal > bl;
 
     return AppGlassSheet(
@@ -285,9 +288,10 @@ class CategoryDetailBottomSheet extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: isExpense
-                                    ? AppTheme.deepInk
-                                    : AppTheme.emeraldPositive,
+                                color:
+                                    isExpense
+                                        ? AppTheme.deepInk
+                                        : AppTheme.emeraldPositive,
                                 fontFeatures: AppTheme.tabularFigures,
                               ),
                             ),
