@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 
@@ -59,7 +60,10 @@ class CategoryPicker extends StatelessWidget {
     final isSelected = selectedCategory == category;
     final style = Constants.getCategoryStyle(category);
 
-    return GestureDetector(
+    return TactilePress(
+      pressedScale: TactilePress.buttonScale,
+      debounceDuration: Duration.zero,
+      enableHaptic: true,
       onTap: () => onCategoryChanged(category),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),

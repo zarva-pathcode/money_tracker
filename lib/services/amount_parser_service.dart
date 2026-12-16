@@ -99,6 +99,8 @@ class AmountParserService {
       final full = m.group(0);
       final raw = m.group(1);
       if (full == null || raw == null) continue;
+      // Nominal negatif (mis. "-5000") bukan transaksi uang yang valid.
+      if (m.start > 0 && text[m.start - 1] == '-') continue;
       spans.add(
         MonetarySpan(
           start: m.start,

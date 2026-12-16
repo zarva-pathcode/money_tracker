@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 
 class CategoryChip extends StatelessWidget {
   final String category;
@@ -8,7 +9,10 @@ class CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TactilePress(
+      pressedScale: TactilePress.buttonScale,
+      debounceDuration: Duration.zero,
+      enableHaptic: true,
       onTap: () => onTap(),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),

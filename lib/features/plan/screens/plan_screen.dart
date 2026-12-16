@@ -19,7 +19,9 @@ import 'package:money_tracker/features/plan/widgets/budget_tab.dart';
 import 'add_plan_screen.dart';
 
 class PlanScreen extends StatefulWidget {
-  const PlanScreen({super.key});
+  final bool isActive;
+
+  const PlanScreen({super.key, this.isActive = true});
 
   @override
   State<PlanScreen> createState() => PlanScreenState();
@@ -313,7 +315,10 @@ class PlanScreenState extends State<PlanScreen>
           },
           body: TabBarView(
             controller: _tabController,
-            children: [const BudgetTab(), _buildGoalsTab(context)],
+            children: [
+              BudgetTab(isActive: widget.isActive && _tabController.index == 0),
+              _buildGoalsTab(context),
+            ],
           ),
         ),
       ),
@@ -330,6 +335,7 @@ class PlanScreenState extends State<PlanScreen>
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: StaggeredEntrance(
+ active: widget.isActive && _tabController.index == 1,
                 index: 0,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -421,6 +427,7 @@ class PlanScreenState extends State<PlanScreen>
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                 child: StaggeredEntrance(
+ active: widget.isActive && _tabController.index == 1,
                   index: 0,
                   child: DarkInkCard(
                     padding: const EdgeInsets.all(20),
@@ -533,6 +540,7 @@ class PlanScreenState extends State<PlanScreen>
                   final plan = plans[index];
                   final ringColor = segColors[index % segColors.length];
                   return StaggeredEntrance(
+ active: widget.isActive && _tabController.index == 1,
                     index: index + 1,
                     child: _buildGoalCard(
                       context,

@@ -36,8 +36,9 @@ import '../widgets/yoy_comparison_card.dart';
 
 class MonthlyReportScreen extends StatefulWidget {
   final VoidCallback? onAiTap;
+  final bool isActive;
 
-  const MonthlyReportScreen({super.key, this.onAiTap});
+  const MonthlyReportScreen({super.key, this.onAiTap, this.isActive = true});
 
   @override
   State<MonthlyReportScreen> createState() => _MonthlyReportScreenState();
@@ -367,6 +368,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StaggeredEntrance(
+ active: widget.isActive,
             index: 0,
             child: FadeThroughSwitcher(
               duration: AppMotion.fast,
@@ -385,6 +387,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
           ),
           const SizedBox(height: 16),
           StaggeredEntrance(
+ active: widget.isActive,
             index: 1,
             child: MonthlyDonutCard(
               isIncome: isIncome,
@@ -625,7 +628,8 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen>
           children: <Widget>[
             for (var i = 0; i < yearlyCards.length; i++) ...[
               if (i > 0) SizedBox(height: i >= yearlyCards.length - 2 ? 20 : 16),
-              StaggeredEntrance(index: i, child: yearlyCards[i]),
+              StaggeredEntrance(
+ active: widget.isActive,index: i, child: yearlyCards[i]),
             ],
           ],
         ),

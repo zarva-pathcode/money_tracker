@@ -20,6 +20,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onSavingsTap;
   final VoidCallback? onAiTap;
   final VoidCallback? onManageBudgetTap;
+  final bool isActive;
 
   const HomeScreen({
     super.key,
@@ -28,6 +29,7 @@ class HomeScreen extends StatefulWidget {
     this.onSavingsTap,
     this.onAiTap,
     this.onManageBudgetTap,
+    this.isActive = true,
   });
 
   @override
@@ -70,6 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
             provider.startDate != null ||
             provider.minAmount != null ||
             provider.selectedSortFilter != SortFilter.newest;
+        final filterSignature =
+            '${provider.selectedYear}_${provider.selectedMonthFilter.name}_'
+            '${provider.selectedSortFilter.name}_'
+            '${provider.startDate?.millisecondsSinceEpoch ?? 0}_'
+            '${provider.minAmount ?? 0}';
 
         return CustomScrollView(
           controller: _scrollController,
@@ -132,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onModeChanged:
                       (value) => setState(() => _showKekayaanMode = value),
                   hasActiveFilter: hasActiveFilter,
+                  isActive: widget.isActive,
                   onFilterTap: () {
                     showModalBottomSheet(
                       context: context,
@@ -160,7 +168,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             // 3. List Transaksi
-            TransactionListView(expenses: provider.expenses),
+            TransactionListView(
+              expenses: provider.expenses,
+              filterSignature: filterSignature,
+              isActive: widget.isActive,
+            ),
           ],
         );
       },

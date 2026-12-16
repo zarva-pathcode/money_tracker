@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-13
-- **Build Status:** ✅ Wave 3 Motion System (Polish Asisten AI, Optimasi CPU & Blur OCR Kamera, serta Animasi Grafik Statistik — seluruh 3 gelombang motion selesai). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **641/641 lulus (0 failed)**. Riwayat: Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — seluruh 3 Wave sistem gerak `AppMotion` aktif merata di Beranda, Shell, Onboarding, Planner, Transaksi, Rencana, Asisten AI, OCR Kamera, dan Laporan Statistik (semua patuh `disableAnimations`, zero pending timer, zero blur di atas live kamera).
+- **Last Updated:** 2026-12-16
+- **Build Status:** ✅ Bugfix Voice/STT (fallback locale `id_ID` → bahasa sistem, error ramah, stop/cancel bersih, race long-press, dan overlay responsif). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **669/669 lulus (0 failed)**. Riwayat: Bugfix Voice 669; Kalibrasi Motion 647; Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Voice/STT kembali siap dipakai (fallback bahasa perangkat, error ramah, cancel aman), motion system terkalibrasi, AI/OCR Hybrid, Langganan Rutin, dan planner first-launch aktif.
 
 ## In Progress
 
@@ -17,6 +17,55 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-16) — Bugfix Voice/STT (Persiapan Demo)
+
+- **Fallback locale STT (`lib/services/speech_service.dart`):** `startListening` tidak lagi memaksa `localeId: 'id_ID'`; service membaca daftar locale perangkat, memakai `id_ID`/`id-ID` bila tersedia, dan jatuh ke bahasa sistem (`localeId: null`) bila tidak tersedia. Kegagalan membaca daftar locale tidak menghentikan rekaman.
+- **Siklus hidup & cancel (`speech_service.dart`, `main_screen.dart`):** Ditambahkan session token, `stopListening()` yang mengembalikan transkrip dan mengabaikan hasil/error telat, `cancelListening()` yang memanggil `cancel()` native dan membersihkan callback, serta `dispose()` yang membatalkan sesi tanpa pending timer. `MainScreen` memakai DI `speechService` dan menangani race long-press: melepas jari saat inisialisasi belum selesai akan membatalkan permintaan mulai, bukan memulai rekaman terlambat.
+- **Pesan error ramah:** `SpeechService.friendlyErrorMessage` memetakan error bahasa, izin mikrofon, suara tidak terdeteksi, jaringan/timeout, sibuk, audio, dan gagal mulai ke pesan Bahasa Indonesia. `MainScreen` menampilkan snackbar dan tidak lagi membatalkan rekaman diam-diam.
+- **Overlay responsif:** Baris status “Mendengarkan…” dan zona cancel memakai `Flexible` + ellipsis sehingga aman di `320px` + `TextScaler.linear(2.0)`; `pumpAndSettle()` lulus saat `disableAnimations: true`.
+- **Parser:** Nominal negatif (`-5000`) ditolak sehingga input tidak valid tidak tersimpan; test voice pengeluaran, pemasukan, `rp`/`ribu`/`juta`, dan kategori terbaru ditambahkan.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **669/669 lulus**. Test baru: `speech_service_test.dart`, `transaction_parser_service_test.dart`, `voice_recording_flow_test.dart`.
+- **Chaos Note — Bugfix Voice/STT**:
+  1. Skenario: Pengguna melepas jari sebelum inisialisasi/permission STT selesai, lalu inisialisasi sukses dengan cepat.
+     Titik gagal: `lib/features/shell/screens/main_screen.dart` (`_startRecording`, `_handleRecordEnd` race).
+     Perilaku lama: `_stopAndSave`/cancel mengabaikan karena `_isRecording` masih `false`; setelah init selesai recorder tetap dimulai tanpa jari menahan.
+     Perbaikan: token `_startToken` + `_isStarting`; release/cancel saat starting menaikkan token dan memanggil `cancelListening()` sehingga `listen` tidak dimulai.
+     Bukti: `lepas jari saat inisialisasi belum selesai tidak mulai rekam` (lulus).
+  2. Skenario: Perangkat mengirim `error_no_match`/`error_language_not_supported`, lalu pengguna mencoba lagi; sesi lama juga mengirim hasil/error telat.
+     Titik gagal: `lib/services/speech_service.dart` (`_handlePluginError`, `stopListening`, `cancelListening`) dan `main_screen.dart` (`_handleSpeechError`).
+     Perilaku lama: Error dibuang tanpa pesan; locale `id_ID` dipaksa; callback telat masih menulis `_liveText`.
+     Perbaikan: fallback locale ke bahasa sistem, session token mengabaikan callback telat, `cancelListening()` memanggil cancel native, dan error dipetakan ke pesan ramah.
+     Bukti: `memakai id_ID saat tersedia`, `fallback ke bahasa sistem bila id_ID tidak tersedia`, `error plugin diteruskan ke callback dan menandai berhenti`, `error STT menampilkan pesan ramah, bukan crash`, `geser ke atas membatalkan rekaman tanpa menyimpan transaksi` (lulus).
+  3. Skenario: Overlay rekaman tampil di layar `320px` dengan `TextScaler.linear(2.0)` saat `disableAnimations: true`.
+     Titik gagal: `lib/features/shell/widgets/voice_recording_overlay.dart` (Row status & zona cancel).
+     Perilaku lama: Teks 2× skala memicu RenderFlex overflow dan `pumpAndSettle()` berisiko menggantung saat pulse repeat.
+     Perbaikan: `Flexible` + maxLines/ellipsis pada kedua baris; pulse hanya repeat bila reduce motion tidak aktif dan di-stop/reset di stop/cancel/dispose.
+     Bukti: `overlay rekaman aman di 320px + TextScaler 2.0`, `Voice valid ... pumpAndSettle`, `VoiceRecordingOverlay tidak menggantung pumpAndSettle saat disableAnimations` (lulus).
+
+## Recently Completed (2026-12-13) — Kalibrasi Visibilitas Motion, TactilePress Spring/Debounce, & Stagger Daftar Transaksi / Tab Aktif
+
+- **Kalibrasi Token & Shared Motion (`app_motion.dart`, `staggered_entrance.dart`, `tactile_press.dart`, `rolling_number_text.dart`, `fade_indexed_stack.dart`):**
+  - `StaggeredEntrance`: beralih dari `SlideTransition` fraksi `0.04` ke translasi piksel konsisten `Transform.translate` (`Offset(0, 18)` → `Offset.zero`), durasi item `340ms` (`AppMotion.moderate`), kurva `AppMotion.emphasizedDecelerate`, `staggerStep = 55ms` (capped `maxStaggerIndex = 6`), serta parameter `bool active` yang menahan & memicu ulang stagger saat tab benar-benar tampil.
+  - `TactilePress`: sensasi tekan-rilis nyata (`cardScale = 0.96`, `buttonScale = 0.93`, tekan `90ms`, rilis membal mikro ~`1.025` lalu settle ke `1.0` dalam `220ms`), debounce default `300ms` anti double-tap, dan `delayCallbackForFeel` (`50ms`, selalu `0ms` saat `disableAnimations == true`, batal aman di `dispose()`).
+  - `FadeIndexedStack`: ditingkatkan dari fade datar `180ms` menjadi **Fade Through** (`240ms`, fade + scale `0.97` → `1.0`, patuh `disableAnimations`).
+  - `RollingNumberText`: durasi default `420ms` (`AppMotion.slow`) + `animateOnMount: true` di `HomeHeroCard` dan `TodayBudgetCard`.
+- **Daftar Transaksi, Numpad, & Tab Aktif (`transaction_list_view.dart`, `home_screen.dart`, `home_hero_card.dart`, `today_budget_card.dart`, `numeric_keyboard.dart`, `category_picker.dart`, `category_chip.dart`, `main_screen.dart`, `plan_screen.dart`, `budget_tab.dart`, `monthly_report_screen.dart`):**
+  - Membungkus header grup tanggal dan tiap `TransactionCard` dengan `StaggeredEntrance` (capped `maxStaggerIndex = 6`) ber-key `filterSignature` agar ter-trigger ulang saat filter berubah, plus `TactilePress(enableHaptic: true)` pada kartu transaksi, quick actions Beranda, dan chip kategori.
+  - Menyetel `debounceDuration: Duration.zero` & `delayCallbackForFeel: false` pada `NumericKeyboard` agar ketik digit berulang cepat (`50000`) tidak pernah terlewat.
+  - Menyambungkan `isActive` dari `MainScreen` (`_currentIndex`) ke `HomeScreen`, `MonthlyReportScreen`, `PlanScreen`, dan `BudgetTab` agar animasi stagger tidak habis di background saat `IndexedStack` melakukan pre-mount.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **647/647 lulus** (+6 test kalibrasi baru di `test/widgets/app_motion_wave1_test.dart`).
+- **Chaos Note — Kalibrasi Motion System**:
+  1. Skenario: Tap ganda cepat (< 300ms) pada tombol aksi `TactilePress` default vs tap beruntun cepat (< 20ms) `5-0-0-0-0` pada `NumericKeyboard`.
+     Titik gagal: `lib/shared/widgets/tactile_press.dart`, `lib/features/transaction/widgets/numeric_keyboard.dart`.
+     Perilaku lama: Tidak ada debounce pada tombol aksi (rawan navigasi/aksi ganda) dan jika debounce dipasang seragam akan memakan digit berulang di numpad.
+     Perbaikan: Debounce default `300ms` berbasis timer yang batal aman saat `dispose()`, dengan pengecualian eksplisit `debounceDuration: Duration.zero` dan `delayCallbackForFeel: false` pada `NumericKeyboard`.
+     Bukti: `klik ganda cepat (<300ms) hanya mengeksekusi onTap 1 kali`, `NumericKeyboard debounce 0ms: tap beruntun tidak ada yang terlewat` (lulus).
+  2. Skenario: `TactilePress(delayCallbackForFeel: true)` di-`dispose()` mendadak 10ms setelah tap sebelum jeda 50ms selesai.
+     Titik gagal: `lib/shared/widgets/tactile_press.dart` (`_handleTap`, `dispose`).
+     Perilaku lama: Jeda `Timer` tanpa pembatalan di `dispose()` akan memicu *pending timer* atau memanggil callback pada widget yang sudah unmounted.
+     Perbaikan: Membatalkan `_callbackTimer` & `_debounceTimer` di `dispose()` serta mengecek `if (!mounted) return;`, dan mematikan jeda ke `0ms` saat `disableAnimations == true`.
+     Bukti: `dispose di tengah delayCallbackForFeel tidak memicu pending timer`, `delayCallbackForFeel menunda ~50ms dan 0ms saat disableAnimations` (lulus).
 
 ## Recently Completed (2026-12-13) — Wave 3: Polish Asisten AI, Optimasi CPU & Blur OCR Kamera, serta Animasi Grafik Statistik
 

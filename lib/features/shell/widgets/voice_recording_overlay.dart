@@ -80,12 +80,16 @@ class VoiceRecordingOverlay extends StatelessWidget {
                                 ),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Mendengarkan...',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.white,
+                      const Flexible(
+                        child: Text(
+                          'Mendengarkan...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.white,
+                          ),
                         ),
                       ),
                     ],
@@ -174,48 +178,53 @@ class VoiceRecordingOverlay extends StatelessWidget {
                       horizontal: 24,
                       vertical: 12,
                     ),
-                  decoration: BoxDecoration(
-                    color:
-                        isCancelling
-                            ? AppTheme.redDanger
-                            : AppTheme.redDanger.withValues(
-                              alpha: 0.16 + cancelProgress * 0.45,
-                            ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: AppTheme.redDanger.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isCancelling
-                            ? Icons.close_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        color:
-                            isCancelling
-                                ? AppTheme.white
-                                : const Color(0xFFFCA5A5),
-                        size: 20,
+                    decoration: BoxDecoration(
+                      color:
+                          isCancelling
+                              ? AppTheme.redDanger
+                              : AppTheme.redDanger.withValues(
+                                alpha: 0.16 + cancelProgress * 0.45,
+                              ),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: AppTheme.redDanger.withValues(alpha: 0.55),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isCancelling
-                            ? 'Lepas untuk membatalkan'
-                            : 'Geser ke atas untuk batal',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isCancelling
+                              ? Icons.close_rounded
+                              : Icons.keyboard_arrow_up_rounded,
                           color:
                               isCancelling
                                   ? AppTheme.white
                                   : const Color(0xFFFCA5A5),
+                          size: 20,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            isCancelling
+                                ? 'Lepas untuk membatalkan'
+                                : 'Geser ke atas untuk batal',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  isCancelling
+                                      ? AppTheme.white
+                                      : const Color(0xFFFCA5A5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(

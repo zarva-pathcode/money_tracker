@@ -9,15 +9,18 @@ class AppMotion {
 
   // --- Token Durasi ---
   static const Duration instant = Duration.zero;
+  static const Duration pressDown = Duration(milliseconds: 90);
   static const Duration micro = Duration(milliseconds: 110);
   static const Duration fast = Duration(milliseconds: 180);
+  static const Duration pressRelease = Duration(milliseconds: 220);
+  static const Duration tabFadeThrough = Duration(milliseconds: 240);
   static const Duration sheet = Duration(milliseconds: 260);
   static const Duration normal = Duration(milliseconds: 280);
   static const Duration moderate = Duration(milliseconds: 340);
   static const Duration slow = Duration(milliseconds: 420);
 
-  // --- Stagger Capped (Zero-Timer, Total <= 520ms) ---
-  static const Duration staggerStep = Duration(milliseconds: 40);
+  // --- Stagger Capped (Zero-Timer, Total <= 670ms) ---
+  static const Duration staggerStep = Duration(milliseconds: 55);
   static const int maxStaggerIndex = 6;
 
   // --- Token Kurva & Spring ---

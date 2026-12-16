@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/services/transaction_parser_service.dart';
 import 'package:money_tracker/services/dictionary_service.dart';
+import 'package:money_tracker/utils/constants.dart';
 
 void main() {
   setUpAll(() async {
@@ -76,5 +77,57 @@ void main() {
       expect(result.length, 1);
       expect(result.first.amount, 1250000);
     });
+
+    test('kalimat voice pengeluaran lengkap dipetakan ke Makanan', () {
+      final result = TransactionParserService.parse('beli makan siang 25 ribu');
+
+      expect(result.length, 1);
+      expect(result.first.type, 'expense');
+      expect(result.first.amount, 25000);
+      expect(result.first.category, 'Makanan');
+      expect(result.first.description, isNotEmpty);
+    });
+
+    test('kalimat voice pemasukan gaji dipetakan ke Gaji', () {
+      final result = TransactionParserService.parse('gaji 5 juta');
+
+      expect(result.length, 1);
+      expect(result.first.type, 'income');
+      expect(result.first.amount, 5000000);
+      expect(result.first.category, 'Gaji');
+    });
+
+    test('prefix rp, suffix ribu, dan kategori Belanja terbaca', () {
+      final result = TransactionParserService.parse('beli baju rp 50 ribu');
+
+      expect(result.length, 1);
+      expect(result.first.type, 'expense');
+      expect(result.first.amount, 50000);
+      expect(result.first.category, 'Belanja');
+    });
+
+    test('kategori voice selalu berasal dari daftar kategori form terbaru', () {
+      final expense = TransactionParserService.parse('beli kopi 25 ribu');
+      final income = TransactionParserService.parse('bonus 1 juta');
+      final savingsWord = TransactionParserService.parse('menabung 100 ribu');
+
+      expect(expense.single.category, isIn(Constants.manualExpenseCategories));
+      expect(income.single.category, isIn(Constants.incomeCategories));
+      expect(savingsWord.single.category, isNot(Constants.savingsCategory));
+      expect(
+        savingsWord.single.category,
+        isIn(Constants.manualExpenseCategories),
+      );
+    });
+
+    test(
+      'input kosong, tanpa nominal, atau nominal nol menghasilkan list kosong',
+      () {
+        expect(TransactionParserService.parse(''), isEmpty);
+        expect(TransactionParserService.parse('halo dunia'), isEmpty);
+        expect(TransactionParserService.parse('beli kopi 0'), isEmpty);
+        expect(TransactionParserService.parse('beli kopi -5000'), isEmpty);
+      },
+    );
   });
 }

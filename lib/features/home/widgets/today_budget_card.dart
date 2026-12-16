@@ -57,6 +57,7 @@ class TodayBudgetCard extends StatelessWidget {
     final dayFraction = DateTime.now().hour / 24.0;
 
     return TactilePress(
+      enableHaptic: true,
       onTap: () => _showBreakdownBottomSheet(context, info, hideAmount),
       child: GlassCard(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 11),
@@ -146,6 +147,7 @@ class TodayBudgetCard extends StatelessWidget {
                                           : Formatters.formatRupiah(v),
                               isMasked: hideAmount,
                               maskedText: isOver ? 'Lebih Rp •••' : 'Rp •••',
+                              animateOnMount: true,
                               fitScaleDown: false,
                               style: TextStyle(
                                 fontSize: 18,
@@ -170,6 +172,7 @@ class TodayBudgetCard extends StatelessWidget {
                               formatter: (v) => Formatters.formatRupiah(v),
                               isMasked: hideAmount,
                               maskedText: 'Rp •••',
+                              animateOnMount: true,
                               fitScaleDown: false,
                               style: const TextStyle(
                                 fontSize: 16,

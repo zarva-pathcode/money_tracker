@@ -6,11 +6,9 @@ import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
-import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
 import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
 import 'package:money_tracker/shared/widgets/tactile_press.dart';
-import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Hero Home bergaya Clean Open Glass (60-30-10 Electric Cobalt):
@@ -25,6 +23,7 @@ class HomeHeroCard extends StatelessWidget {
   final VoidCallback? onScanTap;
   final VoidCallback? onSavingsTap;
   final VoidCallback? onAiTap;
+  final bool isActive;
 
   const HomeHeroCard({
     super.key,
@@ -36,6 +35,7 @@ class HomeHeroCard extends StatelessWidget {
     this.onScanTap,
     this.onSavingsTap,
     this.onAiTap,
+    this.isActive = true,
   });
 
   @override
@@ -86,7 +86,7 @@ class HomeHeroCard extends StatelessWidget {
 
         return StaggeredEntrance(
           index: 0,
-          duration: AppMotion.normal,
+          active: isActive,
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -209,6 +209,7 @@ class HomeHeroCard extends StatelessWidget {
                         formatter: (v) => currencyFormat.format(v.round()),
                         isMasked: hideAmount,
                         maskedText: 'Rp •••••',
+                        animateOnMount: true,
                         alignment: Alignment.centerLeft,
                         style: const TextStyle(
                           color: AppTheme.deepInk,
@@ -477,7 +478,9 @@ class _QuickActionSquircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: AnimatedTap(
+      child: TactilePress(
+        pressedScale: TactilePress.cardScale,
+        enableHaptic: true,
         onTap: onTap ?? () {},
         child: Container(
           height: 76,

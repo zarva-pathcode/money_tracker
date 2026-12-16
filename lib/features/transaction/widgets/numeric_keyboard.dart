@@ -143,6 +143,8 @@ class NumericKeyboard extends StatelessWidget {
     return Expanded(
       child: TactilePress(
         pressedScale: TactilePress.buttonScale,
+        debounceDuration: Duration.zero,
+        delayCallbackForFeel: false,
         enableHaptic: true,
         onTap: () => onKeyPressed(label),
         child: Material(
@@ -180,6 +182,8 @@ class NumericKeyboard extends StatelessWidget {
     return Expanded(
       child: TactilePress(
         pressedScale: TactilePress.buttonScale,
+        debounceDuration: Duration.zero,
+        delayCallbackForFeel: false,
         enableHaptic: true,
         onTap: () => onKeyPressed(value),
         child: Material(
@@ -217,6 +221,8 @@ class NumericKeyboard extends StatelessWidget {
     return Expanded(
       child: TactilePress(
         pressedScale: TactilePress.buttonScale,
+        debounceDuration: Duration.zero,
+        delayCallbackForFeel: false,
         enableHaptic: true,
         onTap: onBackspace,
         onLongPress: onBackspace,

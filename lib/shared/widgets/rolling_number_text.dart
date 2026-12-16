@@ -17,7 +17,7 @@ class RollingNumberText extends StatefulWidget {
     this.fitScaleDown = true,
     this.isMasked = false,
     this.maskedText = 'Rp •••••',
-    this.duration = AppMotion.normal,
+    this.duration = AppMotion.slow,
     this.curve = AppMotion.smoothOut,
     this.animateOnMount = false,
   });

@@ -31,7 +31,9 @@ import '../widgets/voice_fab.dart';
 import '../widgets/voice_recording_overlay.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final SpeechService? speechService;
+
+  const MainScreen({super.key, this.speechService});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -42,27 +44,21 @@ class _MainScreenState extends State<MainScreen>
   int _currentIndex = 0;
   final GlobalKey<PlanScreenState> _planKey = GlobalKey<PlanScreenState>();
 
-  final SpeechService _speechService = SpeechService();
+  late final SpeechService _speechService;
   final SingleFlightExecutor _voiceExecution = SingleFlightExecutor();
   bool _isRecording = false;
+  bool _isStarting = false;
   bool _isProcessing = false;
+  int _startToken = 0;
   String _liveText = '';
   late AnimationController _pulseController;
   double _cancelProgress = 0;
   bool _isCancelling = false;
 
-  late List<Widget> _screens;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    );
-
-    _screens = [
+  List<Widget> _buildScreens() {
+    return [
       HomeScreen(
+        isActive: _currentIndex == 0,
         onAddExpenseTap:
             () => _push(
               const AddExpenseScreen(initialTransactionType: 'expense'),
@@ -72,10 +68,23 @@ class _MainScreenState extends State<MainScreen>
         onAiTap: _openAiAssistant,
         onManageBudgetTap: () => _onNavItemSelected(2),
       ),
-      MonthlyReportScreen(onAiTap: _openAiAssistant),
-      PlanScreen(key: _planKey),
+      MonthlyReportScreen(
+        isActive: _currentIndex == 1,
+        onAiTap: _openAiAssistant,
+      ),
+      PlanScreen(key: _planKey, isActive: _currentIndex == 2),
       const SettingsScreen(),
     ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _speechService = widget.speechService ?? SpeechService();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (pendingWidgetUri != null) {
@@ -123,7 +132,7 @@ class _MainScreenState extends State<MainScreen>
       body: PastelMeshBackground(
         child: Stack(
           children: [
-            FadeIndexedStack(index: _currentIndex, children: _screens),
+            FadeIndexedStack(index: _currentIndex, children: _buildScreens()),
             if (_isRecording)
               VoiceRecordingOverlay(
                 liveText: _liveText,
@@ -151,18 +160,21 @@ class _MainScreenState extends State<MainScreen>
                         bottom: 24,
                         child: VoiceFab(
                           isRecording: _isRecording,
-                          onTap: () => _showAddTransactionBottomSheet(context),
+                          onTap: () {
+                            if (_isRecording || _isStarting || _isProcessing) {
+                              return;
+                            }
+                            _showAddTransactionBottomSheet(context);
+                          },
                           onRecordStart: _startRecording,
-                          onRecordEnd:
-                              (cancelled) =>
-                                  cancelled
-                                      ? _cancelRecording()
-                                      : _stopAndSave(),
-                          onCancelStateChanged:
-                              (progress, cancelling) => setState(() {
-                                _cancelProgress = progress;
-                                _isCancelling = cancelling;
-                              }),
+                          onRecordEnd: _handleRecordEnd,
+                          onCancelStateChanged: (progress, cancelling) {
+                            if (!mounted) return;
+                            setState(() {
+                              _cancelProgress = progress;
+                              _isCancelling = cancelling;
+                            });
+                          },
                         ),
                       ),
                     ],
@@ -188,30 +200,38 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Future<void> _startRecording() async {
-    if (_voiceExecution.isInFlight('voice-stop-save') || _isProcessing) return;
-    final init = await _speechService.initializeWithStatus();
-    if (!init.isReady) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                init.message,
-                style: const TextStyle(color: AppTheme.white),
-              ),
-              backgroundColor: AppTheme.deepInk,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
+    if (_voiceExecution.isInFlight('voice-stop-save') ||
+        _isProcessing ||
+        _isRecording ||
+        _isStarting) {
       return;
     }
 
-    if (!mounted) return;
+    final token = ++_startToken;
+    _isStarting = true;
+
+    SpeechInitResult init;
+    try {
+      init = await _speechService.initializeWithStatus();
+    } catch (error, stackTrace) {
+      AppLogger.warn('SPEECH', 'Gagal menyiapkan mikrofon', error);
+      AppLogger.debug('SPEECH', stackTrace.toString());
+      init = SpeechInitResult.error;
+    }
+
+    if (!mounted || token != _startToken) return;
+    if (!init.isReady) {
+      _isStarting = false;
+      _showSpeechMessage(init.message);
+      return;
+    }
+
     setState(() {
+      _isStarting = false;
       _isRecording = true;
       _liveText = '';
+      _cancelProgress = 0;
+      _isCancelling = false;
     });
     if (!AppMotion.shouldReduceMotion(context)) {
       _pulseController.repeat(reverse: true);
@@ -219,16 +239,52 @@ class _MainScreenState extends State<MainScreen>
       _pulseController.value = 0.5;
     }
 
-    _speechService.startListening(
-      onResult: (text) {
-        if (mounted) {
-          setState(() => _liveText = text);
-        }
-      },
-      onError: (error) {
-        if (mounted) _cancelRecording();
-      },
+    unawaited(
+      _speechService.startListening(
+        onResult: (text) {
+          if (mounted && _isRecording) {
+            setState(() => _liveText = text);
+          }
+        },
+        onError: _handleSpeechError,
+      ),
     );
+  }
+
+  void _handleRecordEnd(bool cancelled) {
+    if (cancelled) {
+      _cancelRecording();
+      return;
+    }
+    if (_isStarting) {
+      _cancelRecording();
+      return;
+    }
+    if (_isRecording) {
+      _stopAndSave();
+    }
+  }
+
+  void _handleSpeechError(String? error) {
+    if (!mounted) return;
+    final message = SpeechService.friendlyErrorMessage(error);
+    _cancelRecording();
+    _showSpeechMessage(message);
+  }
+
+  void _showSpeechMessage(String message) {
+    if (!mounted || message.trim().isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message, style: const TextStyle(color: AppTheme.white)),
+          backgroundColor: AppTheme.deepInk,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
   }
 
   Future<void> _stopAndSave() {
@@ -243,43 +299,28 @@ class _MainScreenState extends State<MainScreen>
 
     final idempotencyKey = const Uuid().v4();
     try {
-      await _speechService.stopListening();
+      final text = (await _speechService.stopListening()).trim();
       _pulseController.stop();
       _pulseController.reset();
 
-      final text = _liveText.trim();
       if (mounted) {
         setState(() {
           _isRecording = false;
           _liveText = '';
           _isProcessing = true;
+          _cancelProgress = 0;
+          _isCancelling = false;
         });
       }
 
       if (text.length < 5) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Teks terlalu pendek, tidak ada transaksi disimpan',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+        _showSpeechMessage('Teks terlalu pendek, tidak ada transaksi disimpan');
         return;
       }
 
       final results = await Future(() => TransactionParserService.parse(text));
       if (results.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tidak dapat mengenali transaksi dari suara'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+        _showSpeechMessage('Tidak dapat mengenali transaksi dari suara');
         return;
       }
 
@@ -322,19 +363,16 @@ class _MainScreenState extends State<MainScreen>
         );
       }
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(mapTransactionError(error)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      _showSpeechMessage(mapTransactionError(error));
     } finally {
       if (mounted) {
         setState(() {
           _isProcessing = false;
           _isRecording = false;
+          _isStarting = false;
+          _liveText = '';
+          _cancelProgress = 0;
+          _isCancelling = false;
         });
       }
     }
@@ -374,13 +412,18 @@ class _MainScreenState extends State<MainScreen>
 
   void _cancelRecording() {
     if (_voiceExecution.isInFlight('voice-stop-save')) return;
-    if (!_isRecording) return;
-    _speechService.stopListening();
+    if (!_isRecording && !_isStarting) return;
+    _startToken++;
+    _isStarting = false;
+    unawaited(_speechService.cancelListening());
     _pulseController.stop();
     _pulseController.reset();
+    if (!mounted) return;
     setState(() {
       _isRecording = false;
       _liveText = '';
+      _cancelProgress = 0;
+      _isCancelling = false;
     });
   }
 

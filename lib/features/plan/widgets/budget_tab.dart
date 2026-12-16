@@ -16,7 +16,9 @@ import 'package:money_tracker/utils/period_helper.dart';
 import 'add_budget_bottom_sheet.dart';
 
 class BudgetTab extends StatelessWidget {
-  const BudgetTab({super.key});
+  final bool isActive;
+
+  const BudgetTab({super.key, this.isActive = true});
 
   double _computePeriodPacing(int payDay) {
     final now = DateTime.now();
@@ -39,6 +41,7 @@ class BudgetTab extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: StaggeredEntrance(
+ active: isActive,
                 index: 0,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -116,6 +119,7 @@ class BudgetTab extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                 child: StaggeredEntrance(
+ active: isActive,
                   index: 0,
                   child: GlassCard(
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
@@ -228,6 +232,7 @@ class BudgetTab extends StatelessWidget {
                     }
                   }
                   return StaggeredEntrance(
+ active: isActive,
                     index: index + 1,
                     child: _buildBudgetCard(
                       context,

@@ -5,8 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
-import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
+import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
+import 'package:money_tracker/shared/widgets/tactile_press.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'expense_options_sheet.dart';
@@ -14,8 +15,15 @@ import 'expense_options_sheet.dart';
 /// Daftar transaksi Home yang dikelompokkan per hari (kartu kaca + ikon monokrom).
 class TransactionListView extends StatelessWidget {
   final List<Expense> expenses;
+  final String filterSignature;
+  final bool isActive;
 
-  const TransactionListView({super.key, required this.expenses});
+  const TransactionListView({
+    super.key,
+    required this.expenses,
+    this.filterSignature = '',
+    this.isActive = true,
+  });
 
   static Map<String, List<Expense>> groupByDay(List<Expense> expenses) {
     final grouped = <String, List<Expense>>{};
@@ -104,57 +112,73 @@ class TransactionListView extends StatelessWidget {
               context.read<AnalysisProvider>().getRunningBalances();
           final hideAmount = context.read<SettingsProvider>().hideAmount;
 
+          // Hitung offset urutan item sebelum grup ini untuk stagger capped.
+          var itemOffset = 0;
+          for (var i = 0; i < index; i++) {
+            itemOffset += 1 + (groupedExpenses[sortedKeys[i]]?.length ?? 0);
+          }
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(2, index == 0 ? 16 : 14, 2, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _formatDayLabel(date),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.deepInk,
+              StaggeredEntrance(
+                key: ValueKey('tx_hdr_${filterSignature}_$dateKey'),
+                index: itemOffset,
+                active: isActive,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(2, index == 0 ? 16 : 14, 2, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _formatDayLabel(date),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.deepInk,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (dailyIncome > 0)
-                          _DailyBadge(
-                            text:
-                                '+${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(dailyIncome)}',
-                            color: AppTheme.emeraldPositive,
-                            bg: AppTheme.emeraldTint,
-                          ),
-                        if (dailyExpense > 0)
-                          _DailyBadge(
-                            text:
-                                '-${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(dailyExpense)}',
-                            color: AppTheme.slateText,
-                            bg: Colors.white.withValues(alpha: 0.78),
-                          ),
-                      ],
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (dailyIncome > 0)
+                            _DailyBadge(
+                              text:
+                                  '+${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(dailyIncome)}',
+                              color: AppTheme.emeraldPositive,
+                              bg: AppTheme.emeraldTint,
+                            ),
+                          if (dailyExpense > 0)
+                            _DailyBadge(
+                              text:
+                                  '-${NumberFormat.compactCurrency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(dailyExpense)}',
+                              color: AppTheme.slateText,
+                              bg: Colors.white.withValues(alpha: 0.78),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              ...dayExpenses.map((expense) {
-                final after = runningBalances[expense.id] ?? 0.0;
-                return TransactionCard(
-                  expense: expense,
-                  runningBalance: after,
-                  hideAmount: hideAmount,
-                  onTap: () => showExpenseOptionsSheet(context, expense),
-                );
-              }),
+              for (var i = 0; i < dayExpenses.length; i++)
+                StaggeredEntrance(
+                  key: ValueKey(
+                    'tx_item_${filterSignature}_${dayExpenses[i].id}',
+                  ),
+                  index: itemOffset + 1 + i,
+                  active: isActive,
+                  child: TransactionCard(
+                    expense: dayExpenses[i],
+                    runningBalance: runningBalances[dayExpenses[i].id] ?? 0.0,
+                    hideAmount: hideAmount,
+                    onTap: () => showExpenseOptionsSheet(context, dayExpenses[i]),
+                  ),
+                ),
             ],
           );
         }, childCount: sortedKeys.length),
@@ -216,8 +240,10 @@ class TransactionCard extends StatelessWidget {
     final style = Constants.getCategoryStyle(expense.category);
     final isIncome = expense.type == 'income';
 
-    return AnimatedTap(
+    return TactilePress(
       onTap: onTap,
+      pressedScale: TactilePress.cardScale,
+      enableHaptic: true,
       child: GlassCard(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),

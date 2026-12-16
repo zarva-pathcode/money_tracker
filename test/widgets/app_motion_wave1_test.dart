@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/features/shell/widgets/fade_indexed_stack.dart';
 import 'package:money_tracker/features/shell/widgets/main_bottom_nav.dart';
 import 'package:money_tracker/features/shell/widgets/voice_recording_overlay.dart';
+import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 import 'package:money_tracker/shared/widgets/animated_tap.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
@@ -195,6 +196,187 @@ void main() {
       await tester.pumpAndSettle();
       expect(tapped, isTrue);
     });
+
+    testWidgets('klik ganda cepat (<300ms) hanya mengeksekusi onTap 1 kali', (
+      tester,
+    ) async {
+      var count = 0;
+      await tester.pumpWidget(
+        _wrap(
+          Center(
+            child: TactilePress(
+              onTap: () => count++,
+              child: const SizedBox(width: 120, height: 48, child: Text('Ganda')),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Ganda'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Ganda'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(count, 1);
+
+      // Setelah jeda debounce lewat, tap berikutnya kembali diterima.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Ganda'));
+      await tester.pumpAndSettle();
+      expect(count, 2);
+    });
+
+    testWidgets('NumericKeyboard debounce 0ms: tap beruntun tidak ada yang terlewat', (
+      tester,
+    ) async {
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            height: 300,
+            child: NumericKeyboard(
+              onKeyPressed: pressed.add,
+              onBackspace: () {},
+              onSubmit: () {},
+            ),
+          ),
+        ),
+      );
+
+      for (final digit in ['5', '0', '0', '0', '0']) {
+        await tester.tap(find.text(digit).first);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(pressed, ['5', '0', '0', '0', '0']);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('dispose di tengah delayCallbackForFeel tidak memicu pending timer', (
+      tester,
+    ) async {
+      var count = 0;
+      await tester.pumpWidget(
+        _wrap(
+          Center(
+            child: TactilePress(
+              delayCallbackForFeel: true,
+              onTap: () => count++,
+              child: const SizedBox(width: 120, height: 48, child: Text('Tunda')),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Tunda'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(count, 0);
+
+      await tester.pumpWidget(_wrap(const SizedBox.shrink()));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(count, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('delayCallbackForFeel menunda ~50ms dan 0ms saat disableAnimations', (
+      tester,
+    ) async {
+      var count = 0;
+      Widget build(bool reduce) => _wrap(
+        Center(
+          child: TactilePress(
+            delayCallbackForFeel: true,
+            debounceDuration: Duration.zero,
+            onTap: () => count++,
+            child: const SizedBox(width: 120, height: 48, child: Text('Tunda')),
+          ),
+        ),
+        disableAnimations: reduce,
+      );
+
+      await tester.pumpWidget(build(false));
+      await tester.tap(find.text('Tunda'));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(count, 0);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(count, 1);
+
+      await tester.pumpWidget(build(true));
+      await tester.tap(find.text('Tunda'));
+      await tester.pump();
+      expect(count, 2);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('rilis membal mikro ~1.025 lalu settle di 1.0', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          Center(
+            child: TactilePress(
+              onTap: () {},
+              child: const SizedBox(key: Key('press_box'), width: 120, height: 48),
+            ),
+          ),
+        ),
+      );
+
+      double scaleOf() {
+        final t = tester.widget<Transform>(
+          find.descendant(
+            of: find.byType(TactilePress),
+            matching: find.byType(Transform),
+          ).first,
+        );
+        return t.transform.storage[0];
+      }
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('press_box'))),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(scaleOf(), closeTo(TactilePress.cardScale, 0.01));
+
+      await gesture.up();
+      var peak = 0.0;
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        final s = scaleOf();
+        if (s > peak) peak = s;
+      }
+      expect(peak, greaterThan(1.0));
+      expect(peak, lessThanOrEqualTo(1.03));
+      await tester.pumpAndSettle();
+      expect(scaleOf(), closeTo(1.0, 0.001));
+    });
+
+    testWidgets(
+      'StaggeredEntrance active false->true memicu animasi saat tab tampil',
+      (tester) async {
+        Widget build(bool active) => _wrap(
+          StaggeredEntrance(
+            active: active,
+            child: const SizedBox(key: Key('stag'), width: 50, height: 50),
+          ),
+        );
+
+        await tester.pumpWidget(build(false));
+        await tester.pump(const Duration(milliseconds: 400));
+        final opacityFinder =
+            find
+                .ancestor(
+                  of: find.byKey(const Key('stag')),
+                  matching: find.byType(Opacity),
+                )
+                .first;
+        expect(tester.widget<Opacity>(opacityFinder).opacity, 0.0);
+
+        await tester.pumpWidget(build(true));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(tester.widget<Opacity>(opacityFinder).opacity, greaterThan(0.0));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Opacity>(opacityFinder).opacity, 1.0);
+      },
+    );
   });
 
   group('RollingNumberText', () {
