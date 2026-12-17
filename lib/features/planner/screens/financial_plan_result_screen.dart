@@ -17,6 +17,7 @@ import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
 import '../widgets/plan_allocation_editor_sheet.dart';
+import '../widgets/planner_revision_sheet.dart';
 import '../widgets/planner_ui_parts.dart';
 import 'planner_onboarding_navigator.dart';
 
@@ -87,6 +88,41 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
         options: updatedOptions,
         lockedCategories: edited.option.lockedCategories,
       );
+    });
+  }
+
+  Future<void> _openRevision() async {
+    final selected = _selectedOption;
+    if (selected == null) return;
+    final optionForRevise =
+        selected.lockedCategories.isEmpty &&
+                _profile.lockedCategories.isNotEmpty
+            ? selected.copyWith(lockedCategories: _profile.lockedCategories)
+            : selected;
+    final planner = context.read<FinancialPlanProvider>();
+    final result = await showPlannerRevisionSheet(
+      context,
+      option: optionForRevise,
+      input: _profile.input,
+      diagnosis: _profile.diagnosis,
+      planner: planner,
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      final updatedOptions = _profile.options
+          .map(
+            (option) =>
+                option.id == result.sourceOptionId
+                    ? result.revisedOption
+                    : option,
+          )
+          .toList(growable: false);
+      _profile = _profile.copyWith(
+        options: updatedOptions,
+        selectedOptionId: result.revisedOption.id,
+        lockedCategories: result.revisedOption.lockedCategories,
+      );
+      _selectedOptionId = result.revisedOption.id;
     });
   }
 
@@ -283,6 +319,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                             option: selectedOpt,
                             currency: currency,
                             onEditManual: _openManualEditor,
+                            onReviseAi: _openRevision,
                           ),
                         ),
                       ],
@@ -1151,11 +1188,13 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
     required this.option,
     required this.currency,
     required this.onEditManual,
+    required this.onReviseAi,
   });
 
   final FinancialPlanOption option;
   final NumberFormat currency;
   final VoidCallback onEditManual;
+  final VoidCallback onReviseAi;
 
   @override
   Widget build(BuildContext context) {
@@ -1357,6 +1396,26 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
             child: const Text(
               'Ubah Porsi Manual',
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('planner_ai_revision_button'),
+            onPressed: onReviseAi,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.deepInk,
+              minimumSize: const Size.fromHeight(44),
+              side: const BorderSide(color: AppTheme.trackNeutral),
+              shape: const StadiumBorder(),
+            ),
+            child: const Text(
+              'Diskusi / Sanggah AI',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),

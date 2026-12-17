@@ -4,11 +4,13 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../features/planner/models/planner_revision.dart';
 import '../models/ai_chat.dart';
 import '../models/byok_config.dart';
 import '../models/financial_plan.dart';
 import '../utils/app_logger.dart';
 import '../utils/constants.dart';
+import '../utils/planner_revision_feedback_guard.dart';
 
 /// Hasil permintaan pertanyaan pendalaman AI.
 sealed class PlannerFollowUpResult {
@@ -68,6 +70,49 @@ class PlannerGenerateCancelled extends PlannerGenerateResult {
   const PlannerGenerateCancelled();
 }
 
+/// Error terstruktur untuk alur sanggahan rencana.
+class PlannerRevisionException implements Exception {
+  const PlannerRevisionException({
+    required this.code,
+    required this.message,
+    required this.retryable,
+    this.statusCode,
+  });
+
+  final String code;
+  final String message;
+  final bool retryable;
+  final int? statusCode;
+
+  @override
+  String toString() =>
+      'PlannerRevisionException($code, retryable: $retryable): $message';
+}
+
+/// Sanggahan di luar domain perencanaan keuangan; tidak boleh di-retry otomatis.
+class PlannerOffTopicFeedbackException extends PlannerRevisionException {
+  const PlannerOffTopicFeedbackException({
+    super.message = defaultMessage,
+    super.statusCode = 422,
+  }) : super(code: 'OFF_TOPIC_FEEDBACK', retryable: false);
+
+  static const String defaultMessage =
+      'Maaf, sanggahan ini di luar perencanaan keuangan. Coba sampaikan '
+      'penyesuaian pada pos anggaran, tabungan, atau prioritas keuanganmu.';
+}
+
+/// Kontrak khusus revisi rencana agar layanan lain tidak terdampak.
+abstract interface class PlannerRevisionService {
+  Future<PlannerRevisionResult> revisePlan({
+    required FinancialPlanCoreInput input,
+    required FinancialDiagnosis diagnosis,
+    required FinancialPlanOption currentOption,
+    required String userFeedback,
+    List<PlannerRevisionTurn> revisionHistory = const <PlannerRevisionTurn>[],
+    AiChatMode mode = AiChatMode.fast,
+  });
+}
+
 /// Kontrak layanan AI untuk Hybrid Smart Financial Planner.
 abstract interface class PlannerAiService {
   Future<PlannerFollowUpResult> fetchFollowUp({
@@ -84,8 +129,9 @@ abstract interface class PlannerAiService {
   void cancel();
 }
 
-/// Implementasi HTTP asli AI Gateway untuk `/v1/planner/follow-up` dan `/v1/planner/generate`.
-class GatewayPlannerService implements PlannerAiService {
+/// Implementasi HTTP asli AI Gateway untuk `/v1/planner/follow-up`, `/v1/planner/generate`, dan `/v1/planner/revise`.
+class GatewayPlannerService
+    implements PlannerAiService, PlannerRevisionService {
   GatewayPlannerService({
     required String baseUrl,
     required String appToken,
@@ -255,6 +301,285 @@ class GatewayPlannerService implements PlannerAiService {
     }
   }
 
+  @override
+  Future<PlannerRevisionResult> revisePlan({
+    required FinancialPlanCoreInput input,
+    required FinancialDiagnosis diagnosis,
+    required FinancialPlanOption currentOption,
+    required String userFeedback,
+    List<PlannerRevisionTurn> revisionHistory = const <PlannerRevisionTurn>[],
+    AiChatMode mode = AiChatMode.fast,
+  }) async {
+    final rawFeedback = userFeedback.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (rawFeedback.length < PlannerRevisionFeedbackGuard.minLength ||
+        rawFeedback.length > PlannerRevisionFeedbackGuard.maxLength) {
+      throw const PlannerRevisionException(
+        code: 'INVALID_FEEDBACK',
+        message: 'Sanggahan harus 3–500 karakter.',
+        retryable: false,
+      );
+    }
+    final feedback = PlannerRevisionFeedbackGuard.sanitize(userFeedback);
+    final history =
+        revisionHistory.length > 3
+            ? revisionHistory.sublist(revisionHistory.length - 3)
+            : revisionHistory;
+
+    final res = await _postJson(
+      path: '/v1/planner/revise',
+      body: <String, dynamic>{
+        'mode': mode.name,
+        'coreInput': <String, dynamic>{
+          ...input.toApiJson(),
+          'diagnosis': diagnosis.toStorageMap(),
+        },
+        'currentOption': _currentOptionPayload(currentOption),
+        'userFeedback': feedback,
+        'revisionHistory':
+            history.map((entry) => entry.toJson()).toList(growable: false),
+      },
+    );
+
+    switch (res) {
+      case _GatewayCancelled():
+        throw const PlannerRevisionException(
+          code: 'CANCELLED',
+          message: 'Permintaan revisi dibatalkan.',
+          retryable: false,
+        );
+      case _GatewayFailure(
+        :final code,
+        :final message,
+        :final status,
+        :final isNet,
+      ):
+        if (code == 'OFF_TOPIC_FEEDBACK' || status == 422) {
+          final text = message.trim();
+          throw PlannerOffTopicFeedbackException(
+            message:
+                text.isEmpty
+                    ? PlannerOffTopicFeedbackException.defaultMessage
+                    : text,
+            statusCode: status ?? 422,
+          );
+        }
+        final retryable =
+            isNet ||
+            status == 429 ||
+            status == 502 ||
+            status == 503 ||
+            status == 504 ||
+            (status != null && status >= 500) ||
+            code == 'CLIENT_TIMEOUT' ||
+            code == 'NETWORK_ERROR' ||
+            code == 'UNKNOWN_ERROR';
+        throw PlannerRevisionException(
+          code: code,
+          message: _friendlyRevisionErrorMessage(code, message),
+          retryable: retryable,
+          statusCode: status,
+        );
+      case _GatewayOk(:final json):
+        final rawOption = json['revisedOption'];
+        if (rawOption is! Map) {
+          throw const PlannerRevisionException(
+            code: 'INVALID_RESPONSE',
+            message: 'Format revisi rencana tidak valid.',
+            retryable: true,
+          );
+        }
+        final rawExplanation = json['revisionExplanation'];
+        if (rawExplanation is! Map) {
+          throw const PlannerRevisionException(
+            code: 'INVALID_RESPONSE',
+            message: 'Penjelasan revisi rencana tidak valid.',
+            retryable: true,
+          );
+        }
+        final rawOptionMap = Map<String, dynamic>.from(rawOption);
+        rawOptionMap.putIfAbsent(
+          'lockedCategories',
+          () => currentOption.lockedCategories.toList(growable: false),
+        );
+        final revisedOption = AiPlannerOptionDraft.fromJson(rawOptionMap);
+        final explanation = PlannerRevisionExplanation.fromJson(
+          Map<String, dynamic>.from(rawExplanation),
+        );
+        final respected = _parseStringList(
+          json['respectedLockedCategories'],
+        );
+        final remainingQuota = _parseQuota(
+          json['remainingQuota'] ?? json['remaining_quota'],
+        );
+        final meta =
+            json['meta'] is Map
+                ? AiResponseMeta.fromJson(
+                  Map<String, dynamic>.from(json['meta'] as Map),
+                )
+                : null;
+        return PlannerRevisionResult(
+          revisedOption: revisedOption,
+          revisionExplanation: explanation,
+          respectedLockedCategories: respected,
+          remainingQuota: remainingQuota,
+          meta: meta,
+        );
+    }
+  }
+
+  Map<String, dynamic> _currentOptionPayload(FinancialPlanOption option) {
+    final wireId = _wireOptionIdFor(option);
+    final allocatable =
+        _nonNegative(option.variableAmount) +
+        _nonNegative(option.lifestyleAmount) +
+        _nonNegative(option.savingAmount);
+    final defaults = switch (wireId) {
+      'protective' => (0.30, 0.20, 0.50),
+      'accelerated' => (0.60, 0.10, 0.30),
+      _ => (0.45, 0.15, 0.40),
+    };
+    final variableWeight =
+        allocatable > 0
+            ? _cleanWeight(option.variableAmount / allocatable)
+            : defaults.$1;
+    final lifestyleWeight =
+        allocatable > 0
+            ? _cleanWeight(option.lifestyleAmount / allocatable)
+            : defaults.$2;
+    final savingWeight =
+        allocatable > 0
+            ? _cleanWeight(option.savingAmount / allocatable)
+            : defaults.$3;
+
+    final rawBudgets = option.categoryBudgets;
+    var categories =
+        rawBudgets.keys
+            .map((key) => key.trim())
+            .where((key) => key.isNotEmpty)
+            .toList(growable: false);
+    if (categories.isEmpty) {
+      categories = Constants.manualExpenseCategories;
+    }
+    final spending = categories.fold<int>(
+      0,
+      (sum, category) => sum + _nonNegative(rawBudgets[category] ?? 0),
+    );
+    final categoryWeights = <String, double>{};
+    for (final category in categories) {
+      final amount = _nonNegative(rawBudgets[category] ?? 0);
+      categoryWeights[category] =
+          spending > 0
+              ? _cleanWeight(amount / spending)
+              : _cleanWeight(1 / categories.length);
+    }
+
+    final canonicalByLower = <String, String>{
+      for (final key in categoryWeights.keys) key.toLowerCase(): key,
+    };
+    final locked = <String>[];
+    for (final raw in option.lockedCategories) {
+      final canonical = canonicalByLower[raw.trim().toLowerCase()];
+      if (canonical != null && !locked.contains(canonical)) {
+        locked.add(canonical);
+      }
+    }
+
+    return <String, dynamic>{
+      'id': wireId,
+      'title': option.name.trim().isEmpty ? 'Rencana $wireId' : option.name.trim(),
+      'subtitle': option.tagline.trim(),
+      'isRecommended': option.isRecommended,
+      'rationale': option.rationale.trim(),
+      'framework': option.framework?.toStorageMap(),
+      'tradeOff': option.tradeOff.trim(),
+      'categoryRationales': option.categoryRationales,
+      'variableWeight': variableWeight,
+      'lifestyleWeight': lifestyleWeight,
+      'savingWeight': savingWeight,
+      'categoryWeights': categoryWeights,
+      'actionSteps': option.actionSteps,
+      'lockedCategories': locked,
+    };
+  }
+
+  String _wireOptionIdFor(FinancialPlanOption option) {
+    final id = option.id.trim().toLowerCase();
+    if (id == 'protective' || id == 'balanced' || id == 'accelerated') {
+      return id;
+    }
+    final name = option.name.trim().toLowerCase();
+    if (id.contains('protect') ||
+        id.contains('proteksi') ||
+        name.contains('proteksi') ||
+        name.contains('konservatif')) {
+      return 'protective';
+    }
+    if (id.contains('acceler') ||
+        id.contains('agres') ||
+        name.contains('akselerasi') ||
+        name.contains('agresif')) {
+      return 'accelerated';
+    }
+    if (id.contains('saving') ||
+        id.contains('tabung') ||
+        name.contains('tabungan')) {
+      return 'protective';
+    }
+    if (id.contains('flex') ||
+        id.contains('fleksibel') ||
+        name.contains('fleksibel')) {
+      return 'accelerated';
+    }
+    if (id.contains('balanc') ||
+        id.contains('seimbang') ||
+        name.contains('seimbang')) {
+      return 'balanced';
+    }
+    final total =
+        _nonNegative(option.variableAmount) +
+        _nonNegative(option.lifestyleAmount) +
+        _nonNegative(option.savingAmount);
+    if (total > 0) {
+      final savingRatio = option.savingAmount / total;
+      if (savingRatio >= 0.4) return 'protective';
+      if (savingRatio <= 0.25) return 'accelerated';
+    }
+    return 'balanced';
+  }
+
+  String _friendlyRevisionErrorMessage(String code, String message) {
+    switch (code) {
+      case 'INVALID_USER_API_KEY':
+        return 'Kunci API pribadi tidak valid. Periksa di Pengaturan > '
+            'AI & Pemindai Struk.';
+      case 'USER_KEY_RATE_LIMITED':
+        return 'Kunci API pribadi sedang dibatasi provider. Coba lagi '
+            'beberapa saat lagi.';
+      case 'RATE_LIMITED':
+        return 'Kuota harian AI habis.';
+    }
+    final trimmed = message.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return 'Layanan AI sedang bermasalah. Coba lagi sebentar.';
+  }
+
+  Set<String> _parseStringList(dynamic raw) {
+    if (raw is! List) return const <String>{};
+    return Set<String>.unmodifiable(
+      raw
+          .map((entry) => entry.toString().trim())
+          .where((entry) => entry.isNotEmpty),
+    );
+  }
+
+  int _nonNegative(int value) => value < 0 ? 0 : value;
+
+  double _cleanWeight(double raw) {
+    if (!raw.isFinite) return 0;
+    final clamped = raw < 0 ? 0.0 : (raw > 1 ? 1.0 : raw);
+    return double.parse(clamped.toStringAsFixed(12));
+  }
+
   Future<_GatewayPostResult> _postJson({
     required String path,
     required Map<String, dynamic> body,
@@ -350,6 +675,7 @@ class GatewayPlannerService implements PlannerAiService {
         code: code,
         message: msg,
         isQuota: isQuota,
+        status: response.statusCode,
       );
     } on http.RequestAbortedException {
       return const _GatewayCancelled();
@@ -413,12 +739,14 @@ class _GatewayFailure extends _GatewayPostResult {
     required this.message,
     this.isQuota = false,
     this.isNet = false,
+    this.status,
   });
 
   final String code;
   final String message;
   final bool isQuota;
   final bool isNet;
+  final int? status;
 }
 
 class _GatewayCancelled extends _GatewayPostResult {

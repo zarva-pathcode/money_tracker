@@ -9,6 +9,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import 'plan_allocation_editor_sheet.dart';
+import 'planner_revision_sheet.dart';
 
 /// Membuka editor Living Plan: ubah pemasukan dan/atau porsi kategori.
 Future<void> openLivingPlanAdjustment(
@@ -53,54 +54,8 @@ Future<void> openLivingPlanAdjustment(
     updatedProfile,
     selectedOptionId: edited.option.id,
   );
-
   if (!context.mounted) return;
-  if (!provider.handlesCategoryBudgetSync) {
-    try {
-      final budgetProvider = context.read<BudgetProvider>();
-      for (final entry in edited.option.categoryBudgets.entries) {
-        final existing =
-            budgetProvider.budgets
-                .where(
-                  (budget) =>
-                      BudgetProvider.normalizeCategory(budget.category) ==
-                      BudgetProvider.normalizeCategory(entry.key),
-                )
-                .firstOrNull;
-        if (entry.value <= 0) {
-          if (existing != null) {
-            await budgetProvider.deleteBudget(existing.id);
-          }
-          continue;
-        }
-        if (existing != null) {
-          await budgetProvider.updateBudget(
-            BudgetItem(
-              id: existing.id,
-              category: existing.category,
-              limitAmount: entry.value.toDouble(),
-              threshold: existing.threshold,
-              granularity: 'monthly',
-            ),
-          );
-        } else {
-          await budgetProvider.addBudget(
-            BudgetItem(
-              id:
-                  'plan_${entry.key}_${DateTime.now().microsecondsSinceEpoch}',
-              category: entry.key,
-              limitAmount: entry.value.toDouble(),
-              threshold: 80.0,
-              granularity: 'monthly',
-            ),
-          );
-        }
-      }
-    } catch (_) {
-      // BudgetProvider tidak tersedia pada konteks pemanggil tertentu.
-    }
-  }
-
+  await _syncCategoryBudgetsIfNeeded(context, provider, edited.option);
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
@@ -111,6 +66,117 @@ Future<void> openLivingPlanAdjustment(
         backgroundColor: AppTheme.deepInk,
       ),
     );
+}
+
+/// Membuka alur Diskusi / Sanggah AI untuk Rencana Aktif (Living Plan).
+Future<void> openLivingPlanRevision(
+  BuildContext context,
+  FinancialPlanProfile activePlan, {
+  FinancialPlanCoreInput? updatedInput,
+  FinancialDiagnosis? updatedDiagnosis,
+}) async {
+  final provider = context.read<FinancialPlanProvider>();
+  final selected = activePlan.selectedOption;
+  if (selected == null) return;
+  final optionForRevise =
+      selected.lockedCategories.isEmpty &&
+              activePlan.lockedCategories.isNotEmpty
+          ? selected.copyWith(lockedCategories: activePlan.lockedCategories)
+          : selected;
+  final input = updatedInput ?? activePlan.input;
+  final diagnosis = updatedDiagnosis ?? activePlan.diagnosis;
+
+  final result = await showPlannerRevisionSheet(
+    context,
+    option: optionForRevise,
+    input: input,
+    diagnosis: diagnosis,
+    planner: provider,
+  );
+  if (!context.mounted || result == null) return;
+
+  final updatedOptions = activePlan.options
+      .map(
+        (option) =>
+            option.id == result.sourceOptionId
+                ? result.revisedOption
+                : option,
+      )
+      .toList(growable: false);
+  final updatedProfile = activePlan.copyWith(
+    input: input,
+    diagnosis: diagnosis,
+    options: updatedOptions,
+    selectedOptionId: result.revisedOption.id,
+    lockedCategories: result.revisedOption.lockedCategories,
+  );
+
+  await provider.applyPlan(
+    updatedProfile,
+    selectedOptionId: result.revisedOption.id,
+  );
+  if (!context.mounted) return;
+  await _syncCategoryBudgetsIfNeeded(context, provider, result.revisedOption);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('Rencana aktif berhasil diperbarui.'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppTheme.deepInk,
+      ),
+    );
+}
+
+Future<void> _syncCategoryBudgetsIfNeeded(
+  BuildContext context,
+  FinancialPlanProvider provider,
+  FinancialPlanOption option,
+) async {
+  if (provider.handlesCategoryBudgetSync) return;
+  try {
+    final budgetProvider = context.read<BudgetProvider>();
+    for (final entry in option.categoryBudgets.entries) {
+      final existing =
+          budgetProvider.budgets
+              .where(
+                (budget) =>
+                    BudgetProvider.normalizeCategory(budget.category) ==
+                    BudgetProvider.normalizeCategory(entry.key),
+              )
+              .firstOrNull;
+      if (entry.value <= 0) {
+        if (existing != null) {
+          await budgetProvider.deleteBudget(existing.id);
+        }
+        continue;
+      }
+      if (existing != null) {
+        await budgetProvider.updateBudget(
+          BudgetItem(
+            id: existing.id,
+            category: existing.category,
+            limitAmount: entry.value.toDouble(),
+            threshold: existing.threshold,
+            granularity: 'monthly',
+          ),
+        );
+      } else {
+        await budgetProvider.addBudget(
+          BudgetItem(
+            id: 'plan_${entry.key}_${DateTime.now().microsecondsSinceEpoch}',
+            category: entry.key,
+            limitAmount: entry.value.toDouble(),
+            threshold: 80.0,
+            granularity: 'monthly',
+          ),
+        );
+      }
+    }
+  } catch (_) {
+    // BudgetProvider tidak tersedia pada konteks pemanggil tertentu.
+  }
 }
 
 /// Kartu ringkas Rencana Aktif di halaman Rencana.
@@ -211,6 +277,26 @@ class ActivePlanSummaryCard extends StatelessWidget {
               child: const Text(
                 'Sesuaikan Rencana',
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              key: const Key('planner_ai_revision_button'),
+              onPressed: () => openLivingPlanRevision(context, activePlan),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.deepInk,
+                minimumSize: const Size.fromHeight(40),
+                side: const BorderSide(color: AppTheme.trackNeutral),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                'Diskusi / Sanggah AI',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
               ),
             ),

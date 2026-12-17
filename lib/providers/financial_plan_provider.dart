@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../features/planner/models/planner_revision.dart';
 import '../models/ai_chat.dart';
 import '../models/financial_plan.dart';
 import '../services/financial_plan_storage_service.dart';
@@ -38,6 +39,7 @@ class FinancialPlanProvider extends ChangeNotifier {
   FinancialPlanDraft? _draft;
   bool _isLoading = false;
   bool _isApplying = false;
+  bool _isRevising = false;
   bool _disposed = false;
   late final Future<void> _ready;
 
@@ -46,6 +48,7 @@ class FinancialPlanProvider extends ChangeNotifier {
   Future<void> get ready => _ready;
   bool get isLoading => _isLoading;
   bool get isApplying => _isApplying;
+  bool get isRevising => _isRevising;
   bool get handlesSavingsGoalSync => _onApplySavingsGoal != null;
   bool get handlesCategoryBudgetSync => _onApplyCategoryBudgets != null;
 
@@ -157,6 +160,44 @@ class FinancialPlanProvider extends ChangeNotifier {
     );
   }
 
+  Future<PlannerRevisionResult> revisePlan({
+    required FinancialPlanCoreInput input,
+    required FinancialDiagnosis diagnosis,
+    required FinancialPlanOption currentOption,
+    required String userFeedback,
+    List<PlannerRevisionTurn> revisionHistory = const <PlannerRevisionTurn>[],
+    AiChatMode mode = AiChatMode.fast,
+  }) async {
+    final revisionAi =
+        _aiService is PlannerRevisionService
+            ? _aiService as PlannerRevisionService
+            : null;
+    if (revisionAi == null) {
+      throw const PlannerRevisionException(
+        code: 'UNSUPPORTED',
+        message: 'Layanan sanggahan rencana belum tersedia.',
+        retryable: false,
+      );
+    }
+    _isRevising = true;
+    _notify();
+    try {
+      return await revisionAi.revisePlan(
+        input: input,
+        diagnosis: diagnosis,
+        currentOption: currentOption,
+        userFeedback: userFeedback,
+        revisionHistory: revisionHistory,
+        mode: mode,
+      );
+    } finally {
+      if (!_disposed) {
+        _isRevising = false;
+        _notify();
+      }
+    }
+  }
+
   Future<void> applyPlan(
     FinancialPlanProfile profile, {
     required String selectedOptionId,
@@ -201,8 +242,9 @@ class FinancialPlanProvider extends ChangeNotifier {
 
   void cancelRequest() {
     _aiService.cancel();
-    if (_isLoading) {
+    if (_isLoading || _isRevising) {
       _isLoading = false;
+      _isRevising = false;
       _notify();
     }
   }
