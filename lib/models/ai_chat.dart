@@ -5,7 +5,9 @@
 /// Dart agar konsisten dengan model lain di proyek ini.
 library;
 
+import 'agentic_execution_receipt.dart';
 import 'byok_config.dart';
+import '../features/ai/models/chat_action.dart';
 
 String? _stringOrNull(dynamic value) {
   if (value is String && value.trim().isNotEmpty) return value;
@@ -38,6 +40,10 @@ class AiChatMessage {
   final AiInsightCard? insightCard;
   final List<AiSuggestedAction> suggestedActions;
   final AiResponseMeta? meta;
+  final ChatAction? action;
+  final ChatActionStatus? actionStatus;
+  final bool answeredQuestions;
+  final AgenticExecutionReceipt? executionReceipt;
 
   const AiChatMessage({
     required this.role,
@@ -45,7 +51,33 @@ class AiChatMessage {
     this.insightCard,
     this.suggestedActions = const <AiSuggestedAction>[],
     this.meta,
+    this.action,
+    this.actionStatus,
+    this.answeredQuestions = false,
+    this.executionReceipt,
   });
+
+  bool get isProposal =>
+      action is ChatProposePlanAction || action is ChatProposeRevisionAction;
+
+  AiChatMessage copyWith({
+    ChatAction? action,
+    ChatActionStatus? actionStatus,
+    bool? answeredQuestions,
+    AgenticExecutionReceipt? executionReceipt,
+  }) {
+    return AiChatMessage(
+      role: role,
+      text: text,
+      insightCard: insightCard,
+      suggestedActions: suggestedActions,
+      meta: meta,
+      action: action ?? this.action,
+      actionStatus: actionStatus ?? this.actionStatus,
+      answeredQuestions: answeredQuestions ?? this.answeredQuestions,
+      executionReceipt: executionReceipt ?? this.executionReceipt,
+    );
+  }
 
   /// Payload ringkas untuk kontrak request HTTP `/v1/chat`.
   Map<String, dynamic> toJson() => {'role': role, 'text': text};
@@ -59,6 +91,11 @@ class AiChatMessage {
       'suggested_actions':
           suggestedActions.map((action) => action.toJson()).toList(),
     if (meta != null) 'meta': meta!.toJson(),
+    if (action != null) 'action': action!.toJson(),
+    if (actionStatus != null) 'actionStatus': actionStatus!.wireName,
+    if (answeredQuestions) 'answeredQuestions': true,
+    if (executionReceipt != null)
+      'executionReceipt': executionReceipt!.toJson(),
   };
 
   factory AiChatMessage.fromStorageMap(Map<dynamic, dynamic> raw) {
@@ -79,6 +116,18 @@ class AiChatMessage {
     final rawInsight = json['insight_card'];
     final rawMeta = json['meta'];
 
+    ChatAction? parsedAction;
+    if (json.containsKey('action')) {
+      parsedAction = ChatAction.fromJson(json['action']);
+    }
+    var status = ChatActionStatus.fromWire(json['actionStatus']);
+    if ((parsedAction is ChatProposePlanAction ||
+            parsedAction is ChatProposeRevisionAction) &&
+        status == null) {
+      status = ChatActionStatus.pending;
+    }
+    final rawReceipt = json['executionReceipt'];
+
     return AiChatMessage(
       role: role!,
       text: rawText,
@@ -91,6 +140,10 @@ class AiChatMessage {
           rawMeta is Map
               ? AiResponseMeta.fromJson(Map<String, dynamic>.from(rawMeta))
               : null,
+      action: parsedAction,
+      actionStatus: status,
+      answeredQuestions: json['answeredQuestions'] == true,
+      executionReceipt: AgenticExecutionReceipt.fromJson(rawReceipt),
     );
   }
 }
@@ -302,6 +355,7 @@ class AiChatSuccess extends AiChatResponse {
   final int? remainingQuota;
   final int? quotaLimit;
   final AiResponseMeta? meta;
+  final ChatAction action;
 
   const AiChatSuccess({
     required this.reply,
@@ -310,6 +364,7 @@ class AiChatSuccess extends AiChatResponse {
     this.remainingQuota,
     this.quotaLimit,
     this.meta,
+    this.action = const ChatAnswerOnlyAction(),
   });
 
   factory AiChatSuccess.fromJson(Map<String, dynamic> json) {
@@ -342,6 +397,7 @@ class AiChatSuccess extends AiChatResponse {
                 Map<String, dynamic>.from(json['meta'] as Map),
               )
               : null,
+      action: ChatAction.fromJson(json['action']),
     );
   }
 }

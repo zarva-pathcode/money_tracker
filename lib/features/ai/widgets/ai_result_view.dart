@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/features/ai/models/chat_action.dart';
 import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
 import 'package:money_tracker/themes/app_motion.dart';
@@ -22,6 +23,9 @@ class AiResultView extends StatelessWidget {
   final Future<void> Function(String text) onCopy;
   final VoidCallback onRegenerate;
   final VoidCallback onOpenStatistics;
+  final AiChatMessage? currentMessage;
+  final int currentMessageIndex;
+  final Widget? Function(AiChatMessage message, int index)? actionBuilder;
 
   const AiResultView({
     super.key,
@@ -35,6 +39,9 @@ class AiResultView extends StatelessWidget {
     required this.onCopy,
     required this.onRegenerate,
     required this.onOpenStatistics,
+    this.currentMessage,
+    this.currentMessageIndex = -1,
+    this.actionBuilder,
   });
 
   @override
@@ -47,11 +54,14 @@ class AiResultView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final message in previousMessages) ...[
-            if (message.role == 'user')
-              AiUserBubble(text: message.text)
+          for (var i = 0; i < previousMessages.length; i++) ...[
+            if (previousMessages[i].role == 'user')
+              AiUserBubble(text: previousMessages[i].text)
             else
-              AiPreviousReplyCard(message: message),
+              AiPreviousReplyCard(
+                message: previousMessages[i],
+                actionWidget: actionBuilder?.call(previousMessages[i], i),
+              ),
             const SizedBox(height: 16),
           ],
           AiUserBubble(text: prompt),
@@ -132,12 +142,37 @@ class AiResultView extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (_currentActionWidget() case final widget?) ...[
+                  const SizedBox(height: 4),
+                  widget,
+                ],
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget? _currentActionWidget() {
+    final builder = actionBuilder;
+    if (builder == null) return null;
+    final message =
+        currentMessage ??
+        (result.action is ChatAnswerOnlyAction
+            ? null
+            : AiChatMessage(
+              role: 'model',
+              text: result.reply,
+              action: result.action,
+              actionStatus:
+                  result.action is ChatProposePlanAction ||
+                          result.action is ChatProposeRevisionAction
+                      ? ChatActionStatus.pending
+                      : null,
+            ));
+    if (message == null || message.action == null) return null;
+    return builder(message, currentMessageIndex >= 0 ? currentMessageIndex : 1);
   }
 
   String _metaLabel() {

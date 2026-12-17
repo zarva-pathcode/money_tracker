@@ -33,12 +33,14 @@ class AiLoadingView extends StatefulWidget {
   final String prompt;
   final AiChatMode mode;
   final List<AiChatMessage> previousMessages;
+  final Widget? Function(AiChatMessage message, int index)? actionBuilder;
 
   const AiLoadingView({
     super.key,
     required this.prompt,
     this.mode = AiChatMode.fast,
     this.previousMessages = const <AiChatMessage>[],
+    this.actionBuilder,
   });
 
   @override
@@ -114,11 +116,17 @@ class _AiLoadingViewState extends State<AiLoadingView>
       key: const ValueKey('ai_loading_view'),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
       children: [
-        for (final message in widget.previousMessages) ...[
-          if (message.role == 'user')
-            AiUserBubble(text: message.text)
+        for (var i = 0; i < widget.previousMessages.length; i++) ...[
+          if (widget.previousMessages[i].role == 'user')
+            AiUserBubble(text: widget.previousMessages[i].text)
           else
-            _PreviousLoadingReplyCard(message: message),
+            _PreviousLoadingReplyCard(
+              message: widget.previousMessages[i],
+              actionWidget: widget.actionBuilder?.call(
+                widget.previousMessages[i],
+                i,
+              ),
+            ),
           const SizedBox(height: 16),
         ],
         AiUserBubble(text: widget.prompt),
@@ -475,9 +483,13 @@ class _SkeletonLine extends StatelessWidget {
 }
 
 class _PreviousLoadingReplyCard extends StatelessWidget {
-  const _PreviousLoadingReplyCard({required this.message});
+  const _PreviousLoadingReplyCard({
+    required this.message,
+    this.actionWidget,
+  });
 
   final AiChatMessage message;
+  final Widget? actionWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +521,7 @@ class _PreviousLoadingReplyCard extends StatelessWidget {
             const SizedBox(height: 14),
             AiInsightCardView(card: message.insightCard!),
           ],
+          if (actionWidget != null) actionWidget!,
         ],
       ),
     );

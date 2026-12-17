@@ -918,7 +918,7 @@ class FinancialPlanProfile {
   /// Ringkasan ringan untuk disisipkan ke `financialContext` `/v1/chat`.
   Map<String, dynamic> toAiContextSummary() {
     final chosen = selectedOption;
-    return <String, dynamic>{
+    final summary = <String, dynamic>{
       'primaryGoal': input.primaryGoal.name,
       'incomeStability': input.incomeStability.name,
       'effectiveBaseIncome': diagnosis.effectiveBaseIncome,
@@ -933,6 +933,93 @@ class FinancialPlanProfile {
         'savingsRate': chosen.savingsRate,
       },
     };
+    if (chosen == null) return summary;
+
+    final wireId = _plannerWireOptionId(chosen);
+    final defaults = switch (wireId) {
+      'protective' => (0.30, 0.20, 0.50),
+      'accelerated' => (0.60, 0.10, 0.30),
+      _ => (0.45, 0.15, 0.40),
+    };
+    final allocatable =
+        chosen.variableAmount + chosen.lifestyleAmount + chosen.savingAmount;
+    final hasAllocatable = allocatable > 0;
+    final variableWeight =
+        hasAllocatable
+            ? _cleanPlannerWeight(chosen.variableAmount / allocatable)
+            : defaults.$1;
+    final lifestyleWeight =
+        hasAllocatable
+            ? _cleanPlannerWeight(chosen.lifestyleAmount / allocatable)
+            : defaults.$2;
+    final savingWeight =
+        hasAllocatable
+            ? _cleanPlannerWeight(chosen.savingAmount / allocatable)
+            : defaults.$3;
+
+    final rawCategories = <String, int>{};
+    for (final entry in chosen.categoryBudgets.entries) {
+      final key = entry.key.trim();
+      if (key.isEmpty || key == 'Tabungan') continue;
+      final value = entry.value < 0 ? 0 : entry.value;
+      if (value > 0) rawCategories[key] = value;
+    }
+    if (rawCategories.isEmpty) {
+      for (final category in const <String>[
+        'Makanan',
+        'Transportasi',
+        'Belanja',
+        'Hiburan',
+        'Tagihan',
+        'Kesehatan',
+        'Lainnya',
+      ]) {
+        rawCategories[category] = 1;
+      }
+    }
+    final categoryTotal = rawCategories.values.fold<int>(
+      0,
+      (sum, value) => sum + value,
+    );
+    final categoryWeights = <String, double>{};
+    for (final entry in rawCategories.entries) {
+      categoryWeights[entry.key] =
+          categoryTotal > 0
+              ? _cleanPlannerWeight(entry.value / categoryTotal)
+              : _cleanPlannerWeight(1 / rawCategories.length);
+    }
+
+    final locked = <String>[];
+    final combinedLocked = <String>{
+      ...chosen.lockedCategories,
+      ...lockedCategories,
+    };
+    for (final raw in combinedLocked) {
+      final target = normalizePlannerCategoryKey(raw);
+      String? canonical;
+      for (final key in categoryWeights.keys) {
+        if (normalizePlannerCategoryKey(key) == target) {
+          canonical = key;
+          break;
+        }
+      }
+      if (canonical != null && !locked.contains(canonical)) {
+        locked.add(canonical);
+      }
+    }
+
+    summary.addAll(<String, dynamic>{
+      'id': wireId,
+      'title':
+          chosen.name.trim().isEmpty ? 'Rencana Monera' : chosen.name.trim(),
+      'monthlyIncome': diagnosis.effectiveBaseIncome,
+      'categoryWeights': categoryWeights,
+      'variableWeight': variableWeight,
+      'lifestyleWeight': lifestyleWeight,
+      'savingWeight': savingWeight,
+      'lockedCategories': locked,
+    });
+    return summary;
   }
 
   Map<String, dynamic> toStorageMap() => <String, dynamic>{
@@ -997,6 +1084,55 @@ class FinancialPlanProfile {
       lockedCategories: _parseStringSet(json['lockedCategories']),
     );
   }
+}
+
+String _plannerWireOptionId(FinancialPlanOption option) {
+  final id = option.id.trim().toLowerCase();
+  if (id == 'protective' || id == 'balanced' || id == 'accelerated') {
+    return id;
+  }
+  final name = option.name.trim().toLowerCase();
+  if (id.contains('protect') ||
+      id.contains('proteksi') ||
+      name.contains('proteksi') ||
+      name.contains('konservatif')) {
+    return 'protective';
+  }
+  if (id.contains('acceler') ||
+      id.contains('agres') ||
+      name.contains('akselerasi') ||
+      name.contains('agresif')) {
+    return 'accelerated';
+  }
+  if (id.contains('saving') ||
+      id.contains('tabung') ||
+      name.contains('tabungan')) {
+    return 'protective';
+  }
+  if (id.contains('flex') ||
+      id.contains('fleksibel') ||
+      name.contains('fleksibel')) {
+    return 'accelerated';
+  }
+  if (id.contains('balanc') ||
+      id.contains('seimbang') ||
+      name.contains('seimbang')) {
+    return 'balanced';
+  }
+  final total =
+      option.variableAmount + option.lifestyleAmount + option.savingAmount;
+  if (total > 0) {
+    final savingRatio = option.savingAmount / total;
+    if (savingRatio >= 0.4) return 'protective';
+    if (savingRatio <= 0.25) return 'accelerated';
+  }
+  return 'balanced';
+}
+
+double _cleanPlannerWeight(double raw) {
+  if (!raw.isFinite) return 0;
+  final clamped = raw < 0 ? 0.0 : (raw > 1 ? 1.0 : raw);
+  return double.parse(clamped.toStringAsFixed(12));
 }
 
 /// Draf progres wizard agar tidak hilang jika user keluar di tengah jalan.

@@ -240,6 +240,35 @@ class FinancialPlanProvider extends ChangeNotifier {
     _notify();
   }
 
+  /// Menyimpan profil aktif tanpa menjalankan callback sampingan.
+  ///
+  /// Dipakai oleh `AgenticPlanExecutor` yang menyinkronkan anggaran, target,
+  /// dan langganan secara terkoordinasi agar bisa di-rollback utuh.
+  Future<void> saveActiveProfile(
+    FinancialPlanProfile profile, {
+    bool clearDraft = true,
+  }) async {
+    await _storage.saveActivePlan(profile);
+    if (clearDraft) {
+      await _storage.clearDraft();
+      _draft = null;
+    }
+    _activePlan = profile;
+    _notify();
+  }
+
+  /// Mengembalikan `activePlan` ke snapshot sebelumnya; null menghapusnya.
+  Future<void> restoreActiveProfile(FinancialPlanProfile? profile) async {
+    if (profile == null) {
+      await _storage.clearActivePlan();
+      _activePlan = null;
+    } else {
+      await _storage.saveActivePlan(profile);
+      _activePlan = profile;
+    }
+    _notify();
+  }
+
   void cancelRequest() {
     _aiService.cancel();
     if (_isLoading || _isRevising) {

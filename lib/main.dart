@@ -18,6 +18,7 @@ import 'features/planner/screens/financial_planner_wizard_screen.dart';
 import 'features/shell/screens/main_screen.dart';
 import 'features/shell/screens/startup_error_app.dart';
 import 'features/settings/screens/onboarding_screen.dart';
+import 'services/agentic_plan_executor.dart';
 import 'services/ai_chat_history_service.dart';
 import 'services/ai_gateway_config.dart';
 import 'services/backup_restore_service.dart';
@@ -366,6 +367,15 @@ class _MyAppState extends State<MyApp> {
                     }
                   }
                 },
+              ),
+        ),
+        Provider<AgenticPlanExecutor>(
+          create:
+              (ctx) => AgenticPlanExecutor(
+                financialPlanProvider: ctx.read<FinancialPlanProvider>(),
+                budgetProvider: ctx.read<BudgetProvider>(),
+                planProvider: ctx.read<PlanProvider>(),
+                subscriptionProvider: ctx.read<SubscriptionProvider>(),
               ),
         ),
         ChangeNotifierProvider(

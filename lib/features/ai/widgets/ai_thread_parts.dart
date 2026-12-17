@@ -47,9 +47,14 @@ class AiUserBubble extends StatelessWidget {
 
 /// Kartu ringkas jawaban asisten sebelumnya di dalam thread percakapan.
 class AiPreviousReplyCard extends StatelessWidget {
-  const AiPreviousReplyCard({super.key, required this.message});
+  const AiPreviousReplyCard({
+    super.key,
+    required this.message,
+    this.actionWidget,
+  });
 
   final AiChatMessage message;
+  final Widget? actionWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +86,7 @@ class AiPreviousReplyCard extends StatelessWidget {
             const SizedBox(height: 14),
             AiInsightCardView(card: message.insightCard!),
           ],
+          if (actionWidget != null) actionWidget!,
         ],
       ),
     );

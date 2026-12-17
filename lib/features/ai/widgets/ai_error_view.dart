@@ -12,6 +12,7 @@ class AiErrorView extends StatelessWidget {
   final List<AiChatMessage> previousMessages;
   final VoidCallback onRetry;
   final VoidCallback onOpenStatistics;
+  final Widget? Function(AiChatMessage message, int index)? actionBuilder;
 
   const AiErrorView({
     super.key,
@@ -20,6 +21,7 @@ class AiErrorView extends StatelessWidget {
     this.previousMessages = const <AiChatMessage>[],
     required this.onRetry,
     required this.onOpenStatistics,
+    this.actionBuilder,
   });
 
   bool get _canRetry {
@@ -50,11 +52,14 @@ class AiErrorView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final message in previousMessages) ...[
-            if (message.role == 'user')
-              AiUserBubble(text: message.text)
+          for (var i = 0; i < previousMessages.length; i++) ...[
+            if (previousMessages[i].role == 'user')
+              AiUserBubble(text: previousMessages[i].text)
             else
-              AiPreviousReplyCard(message: message),
+              AiPreviousReplyCard(
+                message: previousMessages[i],
+                actionWidget: actionBuilder?.call(previousMessages[i], i),
+              ),
             const SizedBox(height: 16),
           ],
           AiUserBubble(text: prompt),

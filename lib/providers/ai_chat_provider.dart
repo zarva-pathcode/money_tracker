@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../features/ai/models/chat_action.dart';
+import '../models/agentic_execution_receipt.dart';
 import '../models/ai_chat.dart';
 import '../models/ai_chat_session.dart';
+import '../models/financial_plan.dart';
 import '../services/ai_chat_history_service.dart';
 import '../services/ai_service.dart';
 import '../utils/ai_prompt_guard.dart';
@@ -108,7 +111,10 @@ class AiChatProvider extends ChangeNotifier {
   }
 
   /// Mengirim pertanyaan baru. Input tidak bermakna ditolak sebelum request.
-  Future<void> ask(String prompt) async {
+  ///
+  /// [answeredAskUserIndex] menandai kartu `ask_user` pada indeks tersebut
+  /// sebagai sudah terjawab sebelum pesan balasan dikirim.
+  Future<void> ask(String prompt, {int? answeredAskUserIndex}) async {
     final trimmed = prompt.trim();
     final validationError = AiPromptGuard.validate(prompt);
     if (validationError != null) {
@@ -118,6 +124,16 @@ class AiChatProvider extends ChangeNotifier {
       return;
     }
     _promptValidationMessage = null;
+
+    if (answeredAskUserIndex != null &&
+        answeredAskUserIndex >= 0 &&
+        answeredAskUserIndex < _history.length) {
+      final next = List<AiChatMessage>.from(_history);
+      next[answeredAskUserIndex] = next[answeredAskUserIndex].copyWith(
+        answeredQuestions: true,
+      );
+      _history = List<AiChatMessage>.unmodifiable(next);
+    }
 
     final requestId = ++_requestId;
     final gatewayHistory = _gatewayHistory();
@@ -319,6 +335,9 @@ class AiChatProvider extends ChangeNotifier {
         insightCard: lastMsg.insightCard,
         suggestedActions: lastMsg.suggestedActions,
         meta: lastMsg.meta,
+        action:
+            lastMsg.action ??
+            const ChatAnswerOnlyAction(),
       );
       _error = null;
       _status = AiChatStatus.success;
@@ -373,17 +392,99 @@ class AiChatProvider extends ChangeNotifier {
   }
 
   List<AiChatMessage> _appendExchange(String prompt, AiChatSuccess success) {
-    return List<AiChatMessage>.unmodifiable(<AiChatMessage>[
-      ..._history,
-      AiChatMessage(role: 'user', text: prompt),
+    final action = success.action;
+    final isProposal =
+        action is ChatProposePlanAction || action is ChatProposeRevisionAction;
+    final next = <AiChatMessage>[];
+    for (final message in _history) {
+      if (isProposal &&
+          message.isProposal &&
+          message.actionStatus == ChatActionStatus.pending) {
+        next.add(
+          message.copyWith(actionStatus: ChatActionStatus.superseded),
+        );
+      } else {
+        next.add(message);
+      }
+    }
+    next.add(AiChatMessage(role: 'user', text: prompt));
+    next.add(
       AiChatMessage(
         role: 'model',
         text: success.reply,
         insightCard: success.insightCard,
         suggestedActions: success.suggestedActions,
         meta: success.meta,
+        action: action,
+        actionStatus: isProposal ? ChatActionStatus.pending : null,
       ),
-    ]);
+    );
+    return List<AiChatMessage>.unmodifiable(next);
+  }
+
+  /// Memperbarui aksi kartu di riwayat (mis. opsi hasil edit manual).
+  Future<void> updateProposalOption(
+    int messageIndex,
+    AiPlannerOptionDraft draft,
+  ) async {
+    if (messageIndex < 0 || messageIndex >= _history.length) return;
+    final message = _history[messageIndex];
+    final action = message.action;
+    ChatAction? updated;
+    if (action is ChatProposePlanAction) {
+      updated = action.copyWith(planOption: draft);
+    } else if (action is ChatProposeRevisionAction) {
+      updated = action.copyWith(revisedOption: draft);
+    }
+    if (updated == null) return;
+    await _replaceMessage(
+      messageIndex,
+      message.copyWith(action: updated),
+    );
+  }
+
+  /// Mencatat hasil eksekusi/rollback proposal di riwayat dan Hive.
+  Future<void> recordActionOutcome(
+    int messageIndex,
+    ChatActionStatus status, {
+    AgenticExecutionReceipt? receipt,
+  }) async {
+    if (messageIndex < 0 || messageIndex >= _history.length) return;
+    final message = _history[messageIndex];
+    if (message.role != 'model') return;
+    await _replaceMessage(
+      messageIndex,
+      message.copyWith(
+        actionStatus: status,
+        executionReceipt: receipt ?? message.executionReceipt,
+      ),
+    );
+  }
+
+  /// Mengirim jawaban kartu `ask_user` sekaligus menandai kartu terjawab.
+  Future<void> submitAskUserAnswer(int messageIndex, String replyText) {
+    return ask(replyText, answeredAskUserIndex: messageIndex);
+  }
+
+  Future<void> _replaceMessage(
+    int index,
+    AiChatMessage updated,
+  ) async {
+    final next = List<AiChatMessage>.from(_history);
+    next[index] = updated;
+    _history = List<AiChatMessage>.unmodifiable(next);
+    _notify();
+    if (_historyService == null) return;
+    final sessionId = _activeSessionId;
+    if (sessionId == null) return;
+    final existing = _findSession(sessionId);
+    if (existing == null) return;
+    final updatedSession = existing.copyWith(
+      updatedAt: _now(),
+      messages: _history,
+    );
+    _upsertMemorySession(updatedSession);
+    await _enqueueHistoryOp(() => _safeSave(updatedSession));
   }
 
   void _dropLastExchange(String prompt) {
