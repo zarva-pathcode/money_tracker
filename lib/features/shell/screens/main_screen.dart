@@ -51,6 +51,7 @@ class _MainScreenState extends State<MainScreen>
   bool _isProcessing = false;
   int _startToken = 0;
   String _liveText = '';
+  double _soundLevel = 0;
   late AnimationController _pulseController;
   double _cancelProgress = 0;
   bool _isCancelling = false;
@@ -87,6 +88,9 @@ class _MainScreenState extends State<MainScreen>
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_speechService.prewarmIfPermitted());
+      }
       if (pendingWidgetUri != null) {
         final uri = pendingWidgetUri!;
         pendingWidgetUri = null;
@@ -112,7 +116,9 @@ class _MainScreenState extends State<MainScreen>
       }
     });
 
-    onWidgetVoiceTrigger = _startRecording;
+    onWidgetVoiceTrigger = () {
+      unawaited(_startRecording());
+    };
   }
 
   @override
@@ -136,6 +142,7 @@ class _MainScreenState extends State<MainScreen>
             if (_isRecording)
               VoiceRecordingOverlay(
                 liveText: _liveText,
+                soundLevel: _soundLevel,
                 cancelProgress: _cancelProgress,
                 isCancelling: _isCancelling,
                 pulseController: _pulseController,
@@ -166,7 +173,9 @@ class _MainScreenState extends State<MainScreen>
                             }
                             _showAddTransactionBottomSheet(context);
                           },
-                          onRecordStart: _startRecording,
+                          onRecordStart: () {
+                            unawaited(_startRecording(holdToTalk: true));
+                          },
                           onRecordEnd: _handleRecordEnd,
                           onCancelStateChanged: (progress, cancelling) {
                             if (!mounted) return;
@@ -199,7 +208,7 @@ class _MainScreenState extends State<MainScreen>
     setState(() => _currentIndex = index);
   }
 
-  Future<void> _startRecording() async {
+  Future<void> _startRecording({bool holdToTalk = false}) async {
     if (_voiceExecution.isInFlight('voice-stop-save') ||
         _isProcessing ||
         _isRecording ||
@@ -230,6 +239,7 @@ class _MainScreenState extends State<MainScreen>
       _isStarting = false;
       _isRecording = true;
       _liveText = '';
+      _soundLevel = 0;
       _cancelProgress = 0;
       _isCancelling = false;
     });
@@ -247,6 +257,12 @@ class _MainScreenState extends State<MainScreen>
           }
         },
         onError: _handleSpeechError,
+        holdToTalk: holdToTalk,
+        onSoundLevel: (level) {
+          if (!mounted || !_isRecording) return;
+          if ((level - _soundLevel).abs() < 0.02) return;
+          setState(() => _soundLevel = level);
+        },
       ),
     );
   }
@@ -307,6 +323,7 @@ class _MainScreenState extends State<MainScreen>
         setState(() {
           _isRecording = false;
           _liveText = '';
+          _soundLevel = 0;
           _isProcessing = true;
           _cancelProgress = 0;
           _isCancelling = false;
@@ -314,13 +331,13 @@ class _MainScreenState extends State<MainScreen>
       }
 
       if (text.length < 5) {
-        _showSpeechMessage('Teks terlalu pendek, tidak ada transaksi disimpan');
+        _showSpeechMessage(TransactionParserService.notTransactionGuidance);
         return;
       }
 
       final results = await Future(() => TransactionParserService.parse(text));
       if (results.isEmpty) {
-        _showSpeechMessage('Tidak dapat mengenali transaksi dari suara');
+        _showSpeechMessage(TransactionParserService.notTransactionGuidance);
         return;
       }
 
@@ -371,6 +388,7 @@ class _MainScreenState extends State<MainScreen>
           _isRecording = false;
           _isStarting = false;
           _liveText = '';
+          _soundLevel = 0;
           _cancelProgress = 0;
           _isCancelling = false;
         });
@@ -422,6 +440,7 @@ class _MainScreenState extends State<MainScreen>
     setState(() {
       _isRecording = false;
       _liveText = '';
+      _soundLevel = 0;
       _cancelProgress = 0;
       _isCancelling = false;
     });

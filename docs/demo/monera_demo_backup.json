@@ -1,0 +1,212 @@
+{
+  "version": 2,
+  "appName": "MoneyTracker",
+  "exportedAt": "2026-12-17T00:00:00.000",
+  "expenses": [
+    {
+      "id": "inc-20261201-gaji",
+      "title": "Gaji Bulanan",
+      "amount": 5000000,
+      "date": "2026-12-01T08:00:00.000",
+      "category": "Gaji",
+      "type": "income"
+    },
+    {
+      "id": "inc-20261208-design",
+      "title": "Proyek Desain Freelance",
+      "amount": 1200000,
+      "date": "2026-12-08T14:30:00.000",
+      "category": "Lainnya",
+      "type": "income"
+    },
+    {
+      "id": "inc-20261212-konten",
+      "title": "Bonus Proyek Konten Freelance",
+      "amount": 600000,
+      "date": "2026-12-12T16:00:00.000",
+      "category": "Bonus",
+      "type": "income"
+    },
+    {
+      "id": "sav-20261126-darurat",
+      "title": "Setoran: Dana Darurat",
+      "amount": 1500000,
+      "date": "2026-11-26T09:00:00.000",
+      "category": "Tabungan",
+      "type": "expense",
+      "planId": "plan-dana-darurat-demo"
+    },
+    {
+      "id": "exp-20261125-warteg",
+      "title": "Makan Siang Warteg",
+      "amount": 22000,
+      "date": "2026-11-25T12:10:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261126-kopi",
+      "title": "Kopi Susu",
+      "amount": 24000,
+      "date": "2026-11-26T16:30:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261127-bensin",
+      "title": "Isi Bensin Pertalite",
+      "amount": 35000,
+      "date": "2026-11-27T08:15:00.000",
+      "category": "Transportasi",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261128-film",
+      "title": "Nonton Film",
+      "amount": 60000,
+      "date": "2026-11-28T19:30:00.000",
+      "category": "Hiburan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261129-indomaret",
+      "title": "Belanja Indomaret",
+      "amount": 78500,
+      "date": "2026-11-29T10:00:00.000",
+      "category": "Belanja",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261201-geprek",
+      "title": "Makan Malam Ayam Geprek",
+      "amount": 28000,
+      "date": "2026-12-01T19:00:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261202-kos",
+      "title": "Bayar Kos",
+      "amount": 1100000,
+      "date": "2026-12-02T09:00:00.000",
+      "category": "Tagihan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261202-internet",
+      "title": "Paket Internet",
+      "amount": 100000,
+      "date": "2026-12-02T10:15:00.000",
+      "category": "Tagihan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261203-padang",
+      "title": "Makan Siang Nasi Padang",
+      "amount": 32000,
+      "date": "2026-12-03T12:30:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261204-ojek",
+      "title": "Ojek Online ke Kantor",
+      "amount": 18000,
+      "date": "2026-12-04T08:10:00.000",
+      "category": "Transportasi",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261205-supermarket",
+      "title": "Belanja Bulanan Supermarket",
+      "amount": 500000,
+      "date": "2026-12-05T11:00:00.000",
+      "category": "Belanja",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261208-warteg",
+      "title": "Makan Siang Warteg",
+      "amount": 22000,
+      "date": "2026-12-08T12:15:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261209-servis",
+      "title": "Servis Motor",
+      "amount": 250000,
+      "date": "2026-12-09T14:00:00.000",
+      "category": "Transportasi",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261210-kopi",
+      "title": "Kopi Susu",
+      "amount": 24000,
+      "date": "2026-12-10T16:40:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261211-sepatu",
+      "title": "Beli Sepatu Kerja",
+      "amount": 300000,
+      "date": "2026-12-11T15:00:00.000",
+      "category": "Belanja",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261213-rekreasi",
+      "title": "Rekreasi Akhir Pekan",
+      "amount": 90000,
+      "date": "2026-12-13T10:00:00.000",
+      "category": "Hiburan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261215-bakso",
+      "title": "Makan Malam Bakso",
+      "amount": 35000,
+      "date": "2026-12-15T19:00:00.000",
+      "category": "Makanan",
+      "type": "expense"
+    },
+    {
+      "id": "exp-20261216-kebutuhan",
+      "title": "Belanja Kebutuhan Rumah",
+      "amount": 81500,
+      "date": "2026-12-16T10:30:00.000",
+      "category": "Belanja",
+      "type": "expense"
+    }
+  ],
+  "plans": [
+    {
+      "id": "plan-dana-darurat-demo",
+      "title": "Dana Darurat",
+      "targetAmount": 6000000,
+      "currentAmount": 1500000,
+      "colorValue": 4279286145,
+      "iconCodePoint": 62675,
+      "targetDate": "2027-06-30T00:00:00.000",
+      "isArchived": false
+    }
+  ],
+  "budgets": [
+    {
+      "id": "budget-makanan-demo",
+      "category": "Makanan",
+      "limitAmount": 1200000,
+      "threshold": 80,
+      "granularity": "monthly"
+    },
+    {
+      "id": "budget-transportasi-demo",
+      "category": "Transportasi",
+      "limitAmount": 600000,
+      "threshold": 80,
+      "granularity": "monthly"
+    }
+  ]
+}

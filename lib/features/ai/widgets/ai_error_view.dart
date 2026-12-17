@@ -9,6 +9,7 @@ import 'ai_thread_parts.dart';
 class AiErrorView extends StatelessWidget {
   final String prompt;
   final AiChatError error;
+  final List<AiChatMessage> previousMessages;
   final VoidCallback onRetry;
   final VoidCallback onOpenStatistics;
 
@@ -16,9 +17,25 @@ class AiErrorView extends StatelessWidget {
     super.key,
     required this.prompt,
     required this.error,
+    this.previousMessages = const <AiChatMessage>[],
     required this.onRetry,
     required this.onOpenStatistics,
   });
+
+  bool get _canRetry {
+    const networkOrServerCodes = <String>{
+      'NETWORK_ERROR',
+      'CLIENT_TIMEOUT',
+      'GATEWAY_TIMEOUT',
+      'SERVER_ERROR',
+      'INTERNAL_ERROR',
+      'UPSTREAM_ERROR',
+      'UPSTREAM_RATE_LIMITED',
+      'INVALID_RESPONSE',
+      'DEVICE_ID_ERROR',
+    };
+    return error.retryable || networkOrServerCodes.contains(error.code);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +50,13 @@ class AiErrorView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          for (final message in previousMessages) ...[
+            if (message.role == 'user')
+              AiUserBubble(text: message.text)
+            else
+              AiPreviousReplyCard(message: message),
+            const SizedBox(height: 16),
+          ],
           AiUserBubble(text: prompt),
           const SizedBox(height: 16),
           AiCardSurface(
@@ -117,7 +141,7 @@ class AiErrorView extends StatelessWidget {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    if (error.retryable)
+                    if (_canRetry)
                       AiActionPill(
                         key: const Key('ai_retry_button'),
                         icon: HugeIcons.strokeRoundedRefresh01,

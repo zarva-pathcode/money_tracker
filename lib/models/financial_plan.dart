@@ -1,4 +1,5 @@
 import 'ai_chat.dart';
+import '../utils/planner_text_sanitizer.dart';
 
 /// Stabilitas penghasilan utama pengguna.
 enum IncomeStability {
@@ -122,6 +123,12 @@ class FinancialPlanCoreInput {
   final int customGoalMonths;
   final String personalNotes;
 
+  /// True bila pengguna memilih target khusus dan mengisi nama + nominalnya.
+  bool get hasCustomGoal =>
+      primaryGoal == PrimaryFinancialGoal.specificTarget &&
+      customGoalName.trim().isNotEmpty &&
+      customGoalAmount > 0;
+
   FinancialPlanCoreInput copyWith({
     IncomeStability? incomeStability,
     int? monthlyIncome,
@@ -185,7 +192,14 @@ class FinancialPlanCoreInput {
     'personalNotes': personalNotes,
   };
 
-  Map<String, dynamic> toApiJson() => toStorageMap();
+  Map<String, dynamic> toApiJson() {
+    final json = toStorageMap();
+    json['customGoalName'] = PlannerTextSanitizer.customGoalName(
+      customGoalName,
+    );
+    json['personalNotes'] = PlannerTextSanitizer.personalNotes(personalNotes);
+    return json;
+  }
 
   factory FinancialPlanCoreInput.fromStorageMap(Map<dynamic, dynamic> raw) {
     final json = Map<String, dynamic>.from(raw);
@@ -219,59 +233,139 @@ class FinancialPlanCoreInput {
 }
 
 /// Pertanyaan pendalaman dinamis dari AI.
+///
+/// `type` mengikuti kontrak Worker: `single_choice`, `multiple_choice`, atau
+/// `text`. Konstruktor lama tanpa `type` tetap diinfer menjadi single choice
+/// bila memiliki >= 2 opsi agar draft/test lama tetap kompatibel.
 class PlannerFollowUpQuestion {
   const PlannerFollowUpQuestion({
     required this.id,
     required this.question,
     this.options = const <String>[],
-    this.allowFreeText = true,
-    this.hint,
-  });
+    String? type,
+    bool? allowFreeText,
+    String? hint,
+    bool? allowOther,
+    String? helperText,
+    this.maxSelect = 3,
+  }) : _type = type,
+       _allowFreeText = allowFreeText,
+       _hint = hint,
+       allowOther = allowOther ?? allowFreeText ?? true,
+       helperText = helperText ?? hint;
 
   final String id;
   final String question;
   final List<String> options;
-  final bool allowFreeText;
-  final String? hint;
+  final String? _type;
+  final bool? _allowFreeText;
+  final String? _hint;
+  final bool allowOther;
+  final String? helperText;
+  final int maxSelect;
+
+  String get type {
+    final raw = (_type ?? '').trim().toLowerCase();
+    if (raw.isEmpty) {
+      return options.length >= 2 ? 'single_choice' : 'text';
+    }
+    if (raw == 'single_choice' || raw == 'multiple_choice') {
+      return options.length >= 2 ? raw : 'text';
+    }
+    return 'text';
+  }
+
+  bool get allowFreeText => _allowFreeText ?? (type == 'text' || allowOther);
+  String? get hint => helperText ?? _hint;
+  bool get isChoice => type != 'text';
+  bool get isMultipleChoice => type == 'multiple_choice';
+  bool get isTextType => type == 'text';
 
   Map<String, dynamic> toStorageMap() => <String, dynamic>{
     'id': id,
     'question': question,
+    'type': type,
     'options': options,
-    'allowFreeText': allowFreeText,
-    if (hint != null) 'hint': hint,
+    'allowOther': allowOther,
+    if ((helperText ?? hint) != null) 'helperText': helperText ?? hint,
+    'maxSelect': maxSelect,
   };
 
-  factory PlannerFollowUpQuestion.fromJson(Map<dynamic, dynamic> raw) {
+  factory PlannerFollowUpQuestion.fromJson(
+    Map<dynamic, dynamic> raw, {
+    bool inferLegacyChoice = false,
+  }) {
     final json = Map<String, dynamic>.from(raw);
     final id = (json['id'] ?? '').toString().trim();
     final question = (json['question'] ?? '').toString().trim();
     if (id.isEmpty || question.isEmpty) {
       throw const FormatException('Pertanyaan pendalaman tidak valid.');
     }
+
     final rawOptions = json['options'];
-    final options =
+    final parsedOptions =
         rawOptions is List
             ? rawOptions
                 .map((e) => e.toString().trim())
                 .where((e) => e.isNotEmpty)
+                .take(5)
                 .toList(growable: false)
             : const <String>[];
-    final rawHelper = (json['helper'] ?? json['hint'])?.toString().trim();
-    final isTextType = json['inputType']?.toString().trim() == 'text';
-    final allowCustom =
-        isTextType ||
-        (json.containsKey('allowCustomText')
-            ? json['allowCustomText'] != false
-            : json['allowFreeText'] != false);
+
+    final rawType = (json['type'] ?? json['inputType'])?.toString().trim();
+    var type = _normalizeFollowUpType(rawType);
+    if (rawType == null && inferLegacyChoice && parsedOptions.length >= 2) {
+      type = 'single_choice';
+    }
+    var options = parsedOptions;
+    if (type != 'text' && options.length < 2) {
+      type = 'text';
+      options = const <String>[];
+    }
+
+    final rawAllow =
+        json['allowOther'] ?? json['allowCustomText'] ?? json['allowFreeText'];
+    final bool allowOther =
+        rawAllow is bool
+            ? rawAllow
+            : rawAllow?.toString().toLowerCase().trim() == 'true';
+    final rawHelper =
+        (json['helperText'] ?? json['helper'] ?? json['hint'])
+            ?.toString()
+            .trim();
     return PlannerFollowUpQuestion(
       id: id,
       question: question,
       options: options,
-      allowFreeText: allowCustom,
-      hint: (rawHelper != null && rawHelper.isNotEmpty) ? rawHelper : null,
+      type: type,
+      allowOther: allowOther,
+      helperText: (rawHelper != null && rawHelper.isNotEmpty) ? rawHelper : null,
+      maxSelect:
+          type == 'multiple_choice'
+              ? _normalizeMaxSelect(json['maxSelect'])
+              : 3,
     );
   }
+}
+
+String _normalizeFollowUpType(String? raw) {
+  return switch (raw?.trim().toLowerCase()) {
+    'single_choice' => 'single_choice',
+    'multiple_choice' => 'multiple_choice',
+    'text' => 'text',
+    _ => 'text',
+  };
+}
+
+int _normalizeMaxSelect(dynamic raw) {
+  double? parsed;
+  if (raw is num) {
+    if (raw.isFinite) parsed = raw.toDouble();
+  } else if (raw != null) {
+    parsed = double.tryParse(raw.toString().trim());
+  }
+  if (parsed == null || !parsed.isFinite) return 3;
+  return parsed.round().clamp(2, 5).toInt();
 }
 
 /// Jawaban pengguna pada sesi pendalaman dinamis.
@@ -280,29 +374,69 @@ class PlannerFollowUpAnswer {
     required this.questionId,
     required this.question,
     this.selectedOption,
+    this.selectedOptions = const <String>[],
     this.freeText = '',
   });
 
   final String questionId;
   final String question;
   final String? selectedOption;
+  final List<String> selectedOptions;
   final String freeText;
+
+  List<String> get effectiveSelectedOptions {
+    if (selectedOptions.isNotEmpty) {
+      return selectedOptions
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
+    }
+    final single = selectedOption?.trim() ?? '';
+    return single.isEmpty ? const <String>[] : <String>[single];
+  }
+
+  String get sanitizedFreeText =>
+      PlannerTextSanitizer.sanitize(freeText, maxLength: 200);
+
+  String get combinedAnswer {
+    final parts = <String>[
+      ...effectiveSelectedOptions,
+      if (sanitizedFreeText.isNotEmpty) sanitizedFreeText,
+    ];
+    return parts.join(' · ');
+  }
 
   Map<String, dynamic> toStorageMap() => <String, dynamic>{
     'questionId': questionId,
     'question': question,
     if (selectedOption != null) 'selectedOption': selectedOption,
+    if (selectedOptions.isNotEmpty) 'selectedOptions': selectedOptions,
     'freeText': freeText,
   };
 
-  Map<String, dynamic> toApiJson() => toStorageMap();
+  Map<String, dynamic> toApiJson() => <String, dynamic>{
+    'id': questionId,
+    'question': question,
+    'answer': combinedAnswer,
+    if (effectiveSelectedOptions.isNotEmpty)
+      'selectedOptions': effectiveSelectedOptions,
+  };
 
   factory PlannerFollowUpAnswer.fromStorageMap(Map<dynamic, dynamic> raw) {
     final json = Map<String, dynamic>.from(raw);
+    final rawMulti = json['selectedOptions'];
+    final multi =
+        rawMulti is List
+            ? rawMulti
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList(growable: false)
+            : const <String>[];
     return PlannerFollowUpAnswer(
       questionId: (json['questionId'] ?? '').toString(),
       question: (json['question'] ?? '').toString(),
       selectedOption: json['selectedOption']?.toString(),
+      selectedOptions: multi,
       freeText: (json['freeText'] ?? '').toString(),
     );
   }
@@ -374,6 +508,116 @@ class FinancialDiagnosis {
   }
 }
 
+/// Rujukan kerangka perencanaan yang dijelaskan Worker (explainable plan).
+class PlanFrameworkReference {
+  const PlanFrameworkReference({
+    required this.code,
+    required this.name,
+    required this.basis,
+    required this.whyItFits,
+  });
+
+  final String code;
+  final String name;
+  final String basis;
+  final String whyItFits;
+
+  bool get isEmpty =>
+      code.trim().isEmpty &&
+      name.trim().isEmpty &&
+      basis.trim().isEmpty &&
+      whyItFits.trim().isEmpty;
+
+  Map<String, dynamic> toStorageMap() => <String, dynamic>{
+    'code': code,
+    'name': name,
+    'basis': basis,
+    'whyItFits': whyItFits,
+  };
+
+  static PlanFrameworkReference? fromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final json = Map<String, dynamic>.from(raw);
+    final ref = PlanFrameworkReference(
+      code: (json['code'] ?? '').toString().trim(),
+      name: (json['name'] ?? '').toString().trim(),
+      basis: (json['basis'] ?? '').toString().trim(),
+      whyItFits: (json['whyItFits'] ?? '').toString().trim(),
+    );
+    return ref.isEmpty ? null : ref;
+  }
+}
+
+/// Normalisasi nama kategori lokal/Worker untuk lookup rationale.
+String normalizePlannerCategoryKey(String raw) {
+  final cleaned = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  const aliases = <String, String>{
+    'makanan & minuman': 'makanan',
+    'makanan/minuman': 'makanan',
+    'makanan dan minuman': 'makanan',
+    'minuman': 'makanan',
+    'food': 'makanan',
+    'transport': 'transportasi',
+    'tagihan/kos': 'tagihan',
+    'tagihan & utilitas': 'tagihan',
+    'utilitas': 'tagihan',
+    'kos': 'tagihan',
+    'internet': 'tagihan',
+    'belanja kebutuhan': 'belanja',
+    'kebutuhan': 'belanja',
+    'kebutuhan rumah': 'belanja',
+    'groceries': 'belanja',
+    'entertainment': 'hiburan',
+    'health': 'kesehatan',
+    'other': 'lainnya',
+  };
+  final aliased = aliases[cleaned];
+  if (aliased != null) return aliased;
+  return cleaned.replaceAll(RegExp(r'[^a-z0-9]'), '');
+}
+
+String? lookupPlannerCategoryRationale(
+  Map<String, String>? rationales,
+  String category,
+) {
+  if (rationales == null || rationales.isEmpty) return null;
+  final target = normalizePlannerCategoryKey(category);
+  for (final entry in rationales.entries) {
+    if (normalizePlannerCategoryKey(entry.key) == target) {
+      final value = entry.value.trim();
+      return value.isEmpty ? null : value;
+    }
+  }
+  return null;
+}
+
+Map<String, String> _parseRationaleMap(dynamic raw) {
+  if (raw is! Map) return const <String, String>{};
+  final result = <String, String>{};
+  raw.forEach((key, value) {
+    final k = key.toString().trim();
+    final v = value.toString().trim();
+    if (k.isNotEmpty && v.isNotEmpty) result[k] = v;
+  });
+  return Map<String, String>.unmodifiable(result);
+}
+
+Set<String> _parseStringSet(dynamic raw) {
+  if (raw is Set) {
+    return Set<String>.unmodifiable(
+      raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+    );
+  }
+  if (raw is List) {
+    return Set<String>.unmodifiable(
+      raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+    );
+  }
+  return const <String>{};
+}
+
+String _trimText(dynamic raw) => (raw ?? '').toString().trim();
+
 /// Draf bobot strategi dari AI sebelum dikunci oleh mesin matematika Dart.
 class AiPlannerOptionDraft {
   const AiPlannerOptionDraft({
@@ -387,6 +631,10 @@ class AiPlannerOptionDraft {
     this.categoryWeights = const <String, double>{},
     this.rationale = '',
     this.actionSteps = const <String>[],
+    this.framework,
+    this.tradeOff = '',
+    this.categoryRationales = const <String, String>{},
+    this.lockedCategories = const <String>{},
   });
 
   final String id;
@@ -399,6 +647,13 @@ class AiPlannerOptionDraft {
   final Map<String, double> categoryWeights;
   final String rationale;
   final List<String> actionSteps;
+  final PlanFrameworkReference? framework;
+  final String tradeOff;
+  final Map<String, String> categoryRationales;
+  final Set<String> lockedCategories;
+
+  String? rationaleForCategory(String category) =>
+      lookupPlannerCategoryRationale(categoryRationales, category);
 
   factory AiPlannerOptionDraft.fromJson(Map<dynamic, dynamic> raw) {
     final json = Map<String, dynamic>.from(raw);
@@ -428,6 +683,10 @@ class AiPlannerOptionDraft {
                   .where((e) => e.isNotEmpty)
                   .toList(growable: false)
               : const <String>[],
+      framework: PlanFrameworkReference.fromJson(json['framework']),
+      tradeOff: _trimText(json['tradeOff']),
+      categoryRationales: _parseRationaleMap(json['categoryRationales']),
+      lockedCategories: _parseStringSet(json['lockedCategories']),
     );
   }
 }
@@ -450,6 +709,10 @@ class FinancialPlanOption {
     this.categoryBudgets = const <String, int>{},
     this.rationale = '',
     this.actionSteps = const <String>[],
+    this.framework,
+    this.tradeOff = '',
+    this.categoryRationales = const <String, String>{},
+    this.lockedCategories = const <String>{},
   });
 
   final String id;
@@ -467,6 +730,58 @@ class FinancialPlanOption {
   final Map<String, int> categoryBudgets;
   final String rationale;
   final List<String> actionSteps;
+  final PlanFrameworkReference? framework;
+  final String tradeOff;
+  final Map<String, String> categoryRationales;
+  final Set<String> lockedCategories;
+
+  String? rationaleForCategory(String category) =>
+      lookupPlannerCategoryRationale(categoryRationales, category);
+
+  FinancialPlanOption copyWith({
+    String? id,
+    String? name,
+    String? tagline,
+    bool? isRecommended,
+    int? fixedAmount,
+    int? variableAmount,
+    int? lifestyleAmount,
+    int? savingAmount,
+    int? dailyAllowance,
+    double? savingsRate,
+    int? emergencyFundEtaMonths,
+    int? customGoalEtaMonths,
+    Map<String, int>? categoryBudgets,
+    String? rationale,
+    List<String>? actionSteps,
+    PlanFrameworkReference? framework,
+    String? tradeOff,
+    Map<String, String>? categoryRationales,
+    Set<String>? lockedCategories,
+  }) {
+    return FinancialPlanOption(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      tagline: tagline ?? this.tagline,
+      isRecommended: isRecommended ?? this.isRecommended,
+      fixedAmount: fixedAmount ?? this.fixedAmount,
+      variableAmount: variableAmount ?? this.variableAmount,
+      lifestyleAmount: lifestyleAmount ?? this.lifestyleAmount,
+      savingAmount: savingAmount ?? this.savingAmount,
+      dailyAllowance: dailyAllowance ?? this.dailyAllowance,
+      savingsRate: savingsRate ?? this.savingsRate,
+      emergencyFundEtaMonths:
+          emergencyFundEtaMonths ?? this.emergencyFundEtaMonths,
+      customGoalEtaMonths: customGoalEtaMonths ?? this.customGoalEtaMonths,
+      categoryBudgets: categoryBudgets ?? this.categoryBudgets,
+      rationale: rationale ?? this.rationale,
+      actionSteps: actionSteps ?? this.actionSteps,
+      framework: framework ?? this.framework,
+      tradeOff: tradeOff ?? this.tradeOff,
+      categoryRationales: categoryRationales ?? this.categoryRationales,
+      lockedCategories: lockedCategories ?? this.lockedCategories,
+    );
+  }
 
   Map<String, dynamic> toStorageMap() => <String, dynamic>{
     'id': id,
@@ -485,6 +800,12 @@ class FinancialPlanOption {
     'categoryBudgets': categoryBudgets,
     'rationale': rationale,
     'actionSteps': actionSteps,
+    if (framework != null) 'framework': framework!.toStorageMap(),
+    if (tradeOff.trim().isNotEmpty) 'tradeOff': tradeOff,
+    if (categoryRationales.isNotEmpty)
+      'categoryRationales': categoryRationales,
+    if (lockedCategories.isNotEmpty)
+      'lockedCategories': lockedCategories.toList(growable: false),
   };
 
   factory FinancialPlanOption.fromStorageMap(Map<dynamic, dynamic> raw) {
@@ -522,6 +843,10 @@ class FinancialPlanOption {
           rawSteps is List
               ? rawSteps.map((e) => e.toString()).toList(growable: false)
               : const <String>[],
+      framework: PlanFrameworkReference.fromJson(json['framework']),
+      tradeOff: _trimText(json['tradeOff']),
+      categoryRationales: _parseRationaleMap(json['categoryRationales']),
+      lockedCategories: _parseStringSet(json['lockedCategories']),
     );
   }
 }
@@ -539,6 +864,7 @@ class FinancialPlanProfile {
     required this.isAiPersonalized,
     this.meta,
     this.followUpAnswers = const <PlannerFollowUpAnswer>[],
+    this.lockedCategories = const <String>{},
   });
 
   final String id;
@@ -551,6 +877,7 @@ class FinancialPlanProfile {
   final bool isAiPersonalized;
   final AiResponseMeta? meta;
   final List<PlannerFollowUpAnswer> followUpAnswers;
+  final Set<String> lockedCategories;
 
   FinancialPlanOption? get selectedOption {
     if (options.isEmpty) return null;
@@ -571,6 +898,7 @@ class FinancialPlanProfile {
     bool? isAiPersonalized,
     AiResponseMeta? meta,
     List<PlannerFollowUpAnswer>? followUpAnswers,
+    Set<String>? lockedCategories,
   }) {
     return FinancialPlanProfile(
       id: id ?? this.id,
@@ -583,6 +911,7 @@ class FinancialPlanProfile {
       isAiPersonalized: isAiPersonalized ?? this.isAiPersonalized,
       meta: meta ?? this.meta,
       followUpAnswers: followUpAnswers ?? this.followUpAnswers,
+      lockedCategories: lockedCategories ?? this.lockedCategories,
     );
   }
 
@@ -617,6 +946,8 @@ class FinancialPlanProfile {
     'isAiPersonalized': isAiPersonalized,
     if (meta != null) 'meta': meta!.toJson(),
     'followUpAnswers': followUpAnswers.map((e) => e.toStorageMap()).toList(),
+    if (lockedCategories.isNotEmpty)
+      'lockedCategories': lockedCategories.toList(growable: false),
   };
 
   factory FinancialPlanProfile.fromStorageMap(Map<dynamic, dynamic> raw) {
@@ -663,6 +994,7 @@ class FinancialPlanProfile {
               ? AiResponseMeta.fromJson(Map<String, dynamic>.from(rawMeta))
               : null,
       followUpAnswers: answers,
+      lockedCategories: _parseStringSet(json['lockedCategories']),
     );
   }
 }
@@ -706,7 +1038,12 @@ class FinancialPlanDraft {
           rawQuestions is List
               ? rawQuestions
                   .whereType<Map>()
-                  .map(PlannerFollowUpQuestion.fromJson)
+                  .map(
+                    (e) => PlannerFollowUpQuestion.fromJson(
+                      e,
+                      inferLegacyChoice: true,
+                    ),
+                  )
                   .toList(growable: false)
               : const <PlannerFollowUpQuestion>[],
       answers:

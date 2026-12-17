@@ -79,7 +79,7 @@ class ExportService {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          subject: 'Backup Money Tracker (JSON)',
+          subject: 'Backup Monera (JSON)',
         ),
       );
     }
@@ -102,7 +102,7 @@ class ExportService {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          subject: 'Ekspor Transaksi Money Tracker (CSV)',
+          subject: 'Ekspor Transaksi Monera (CSV)',
         ),
       );
     }

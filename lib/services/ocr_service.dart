@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/receipt_ocr_result.dart';
 import '../utils/app_logger.dart';
+import 'receipt_ocr_service.dart';
 
 /// Status hasil pemindaian struk.
 enum ScanReceiptStatus {
@@ -171,6 +172,12 @@ class OcrService {
 
   /// Pesan aman untuk UI; tidak pernah membocorkan teks exception.
   static String mapError(Object error) {
+    if (error is ReceiptOcrException) {
+      if (error.code == ReceiptOcrException.notReceiptCode) {
+        return ReceiptOcrException.notReceiptMessage;
+      }
+      return 'Gagal memindai struk. Coba lagi dengan pencahayaan yang cukup.';
+    }
     if (error is PlatformException) {
       if (_isPermissionCode(error.code)) {
         return 'Izin kamera diperlukan untuk memindai struk. '

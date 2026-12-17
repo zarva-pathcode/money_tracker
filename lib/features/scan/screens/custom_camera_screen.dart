@@ -26,12 +26,20 @@ abstract interface class CameraSessionAdapter {
 
 class _PluginCameraSessionAdapter implements CameraSessionAdapter {
   CameraController? _controller;
+  bool _isDisposed = false;
 
   @override
-  bool get isInitialized => _controller?.value.isInitialized ?? false;
+  bool get isInitialized =>
+      !_isDisposed && (_controller?.value.isInitialized ?? false);
 
   @override
   Future<void> initialize() async {
+    if (_isDisposed) {
+      throw CameraException(
+        'DISPOSED',
+        'Adapter kamera sudah dilepas.',
+      );
+    }
     final cameras = await availableCameras();
     if (cameras.isEmpty) {
       throw CameraException('NO_CAMERA', 'Kamera tidak tersedia di perangkat.');
@@ -46,31 +54,46 @@ class _PluginCameraSessionAdapter implements CameraSessionAdapter {
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
+    if (_isDisposed) {
+      await controller.dispose();
+      throw CameraException(
+        'DISPOSED',
+        'Adapter kamera sudah dilepas.',
+      );
+    }
     _controller = controller;
-    await controller.initialize();
     try {
-      await controller.setFlashMode(FlashMode.auto);
-    } catch (_) {}
+      await controller.initialize();
+      try {
+        await controller.setFlashMode(FlashMode.auto);
+      } catch (_) {}
+    } catch (_) {
+      if (identical(_controller, controller)) {
+        _controller = null;
+      }
+      await controller.dispose();
+      rethrow;
+    }
   }
 
   @override
   Future<void> setFlashMode(FlashMode mode) async {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
+    if (_isDisposed || c == null || !c.value.isInitialized) return;
     await c.setFlashMode(mode);
   }
 
   @override
   Future<void> setFocusPoint(Offset normalizedPoint) async {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
+    if (_isDisposed || c == null || !c.value.isInitialized) return;
     await c.setFocusPoint(normalizedPoint);
   }
 
   @override
   Future<String> takePicture() async {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) {
+    if (_isDisposed || c == null || !c.value.isInitialized) {
       throw CameraException('NOT_READY', 'Kamera belum siap.');
     }
     final file = await c.takePicture();
@@ -80,18 +103,20 @@ class _PluginCameraSessionAdapter implements CameraSessionAdapter {
   @override
   Widget buildPreview() {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) {
-      return const ColoredBox(color: Color(0xFF1D2230));
+    if (_isDisposed || c == null || !c.value.isInitialized) {
+      return const ColoredBox(color: AppTheme.deepInk);
     }
     return CameraPreview(c);
   }
 
   @override
   Future<void> dispose() async {
-    final c = _controller;
+    if (_isDisposed) return;
+    _isDisposed = true;
+    final old = _controller;
     _controller = null;
-    if (c != null) {
-      await c.dispose();
+    if (old != null) {
+      await old.dispose();
     }
   }
 }
@@ -126,6 +151,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
   bool _hasFallback = false;
   String? _fallbackReason;
   bool _isCapturing = false;
+  bool _isReleasingCamera = false;
   FlashMode _flashMode = FlashMode.auto;
   Offset? _focusIndicator;
   bool _disposed = false;
@@ -161,12 +187,20 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
 
   Future<void> _releaseAdapter() async {
     final current = _adapter;
+    if (current == null) return;
     _adapter = null;
-    if (current != null) {
-      try {
-        await current.dispose();
-      } catch (error) {
-        AppLogger.debug('OCR', 'Gagal melepas kamera', error);
+    // Hentikan render CameraPreview lebih dulu sebelum controller di-dispose
+    // agar rebuild yang masih tertunda tidak memanggil buildPreview().
+    if (mounted && !_disposed) {
+      setState(() => _isReleasingCamera = true);
+    }
+    try {
+      await current.dispose();
+    } catch (error) {
+      AppLogger.debug('OCR', 'Gagal melepas kamera', error);
+    } finally {
+      if (mounted && !_disposed) {
+        setState(() => _isReleasingCamera = false);
       }
     }
   }
@@ -175,10 +209,12 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
     if (!mounted || _disposed) return;
     setState(() {
       _isInitializing = true;
+      _isReleasingCamera = false;
       _hasFallback = false;
       _fallbackReason = null;
     });
 
+    CameraSessionAdapter? adapter;
     try {
       final status =
           await (widget.requestCameraPermission ??
@@ -197,11 +233,12 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
         return;
       }
 
-      final adapter =
-          (widget.adapterFactory ?? _PluginCameraSessionAdapter.new)();
+      adapter = (widget.adapterFactory ?? _PluginCameraSessionAdapter.new)();
       _adapter = adapter;
       await adapter.initialize();
-      if (!mounted || _disposed) {
+      if (!mounted ||
+          _disposed ||
+          !identical(_adapter, adapter)) {
         await adapter.dispose();
         return;
       }
@@ -210,6 +247,8 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
         _hasFallback = false;
       });
     } on CameraException catch (error) {
+      if (!mounted || _disposed) return;
+      if (adapter != null && !identical(_adapter, adapter)) return;
       AppLogger.warn('OCR', 'CameraException: ${error.code}');
       await _releaseAdapter();
       if (!mounted || _disposed) return;
@@ -220,6 +259,8 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
             'Kamera belum siap digunakan. Coba lagi atau pilih foto struk dari galeri.';
       });
     } catch (error) {
+      if (!mounted || _disposed) return;
+      if (adapter != null && !identical(_adapter, adapter)) return;
       AppLogger.warn('OCR', 'Gagal inisialisasi kamera', error);
       await _releaseAdapter();
       if (!mounted || _disposed) return;
@@ -233,10 +274,16 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
   }
 
   Future<void> _capturePhoto() async {
-    if (_isCapturing || !(_adapter?.isInitialized ?? false)) return;
+    final adapter = _adapter;
+    if (_isCapturing ||
+        _isReleasingCamera ||
+        adapter == null ||
+        !adapter.isInitialized) {
+      return;
+    }
     setState(() => _isCapturing = true);
     try {
-      final path = await _adapter!.takePicture();
+      final path = await adapter.takePicture();
       if (!mounted || _disposed) return;
       await _navigateToPreview(path, fromCamera: true);
     } catch (error) {
@@ -256,7 +303,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
   }
 
   Future<void> _pickFromGallery() async {
-    if (_isCapturing) return;
+    if (_isCapturing || _isReleasingCamera) return;
     setState(() => _isCapturing = true);
     try {
       final path = await (widget.pickGalleryImage ?? _defaultGalleryPicker)();
@@ -291,10 +338,11 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
     String imagePath, {
     required bool fromCamera,
   }) async {
-    await _releaseAdapter();
     if (!mounted || _disposed) return;
-    await Navigator.pushReplacement(
-      context,
+    // Jangan lepas controller di sini: CameraPreview masih bisa rebuild selama
+    // transisi route. Biarkan dispose layar membersihkan adapter setelah
+    // halaman benar-benar keluar.
+    await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder:
             (_) =>
@@ -365,6 +413,13 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       (s) => s?.ocrOfflineOnly ?? false,
     );
 
+    final adapter = _adapter;
+    final canRenderPreview =
+        !_isInitializing &&
+        !_isReleasingCamera &&
+        adapter != null &&
+        adapter.isInitialized;
+
     return Scaffold(
       backgroundColor: AppTheme.deepInk,
       body: LayoutBuilder(
@@ -375,15 +430,18 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (_isInitializing || !(_adapter?.isInitialized ?? false))
-                  const ColoredBox(
-                    color: Color(0xFF1D2230),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: AppTheme.white,
-                        strokeWidth: 2.5,
-                      ),
-                    ),
+                if (!canRenderPreview)
+                  ColoredBox(
+                    color: AppTheme.deepInk,
+                    child:
+                        _isInitializing && !_isReleasingCamera
+                            ? const Center(
+                              child: CircularProgressIndicator(
+                                color: AppTheme.white,
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                            : null,
                   )
                 else
                   ClipRect(
@@ -392,7 +450,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                       child: SizedBox(
                         width: constraints.maxWidth,
                         height: constraints.maxHeight,
-                        child: _adapter!.buildPreview(),
+                        child: adapter.buildPreview(),
                       ),
                     ),
                   ),

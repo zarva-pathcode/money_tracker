@@ -500,7 +500,7 @@ class SettingsProvider with ChangeNotifier {
       _setNotificationStatus(hasPerm);
       if (!hasPerm) {
         _showSnackBar(
-          'Izin notifikasi belum diberikan. Buka Pengaturan > Notifikasi > Money Tracker untuk mengaktifkan.',
+          'Izin notifikasi belum diberikan. Buka Pengaturan > Notifikasi > Monera untuk mengaktifkan.',
         );
         return;
       }

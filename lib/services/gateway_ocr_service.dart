@@ -304,6 +304,15 @@ class GatewayOcrService implements ReceiptOcrService {
             : statusCode >= 500 || statusCode == 408;
 
     AppLogger.warn('OCR', 'HTTP $statusCode code=$code retryable=$retryable');
+    if (code == ReceiptOcrException.notReceiptCode) {
+      return const ReceiptOcrException(
+        code: ReceiptOcrException.notReceiptCode,
+        message: ReceiptOcrException.notReceiptMessage,
+        fallbackReason: '',
+        retryable: false,
+        allowFallback: false,
+      );
+    }
     if (code == 'RATE_LIMITED') {
       _onQuotaUpdated?.call(0);
     }

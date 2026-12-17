@@ -6,6 +6,7 @@ import '../models/ai_chat.dart';
 import '../models/ai_chat_session.dart';
 import '../services/ai_chat_history_service.dart';
 import '../services/ai_service.dart';
+import '../utils/ai_prompt_guard.dart';
 import '../utils/app_logger.dart';
 
 /// Empat state UI Asisten Keuangan.
@@ -49,6 +50,7 @@ class AiChatProvider extends ChangeNotifier {
   AiChatSuccess? _success;
   AiChatError? _error;
   String? _lastPrompt;
+  String? _promptValidationMessage;
   List<AiChatMessage> _history = const <AiChatMessage>[];
   AiChatMode _mode = AiChatMode.fast;
   String? _activeSessionId;
@@ -67,6 +69,7 @@ class AiChatProvider extends ChangeNotifier {
   AiChatSuccess? get success => _success;
   AiChatError? get error => _error;
   String? get lastPrompt => _lastPrompt;
+  String? get promptValidationMessage => _promptValidationMessage;
   bool get isLoading => _status == AiChatStatus.loading;
   List<AiChatMessage> get history => List<AiChatMessage>.unmodifiable(_history);
   String? get activeSessionId => _activeSessionId;
@@ -104,10 +107,17 @@ class AiChatProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// Mengirim pertanyaan baru. Prompt kosong diabaikan.
+  /// Mengirim pertanyaan baru. Input tidak bermakna ditolak sebelum request.
   Future<void> ask(String prompt) async {
     final trimmed = prompt.trim();
-    if (trimmed.isEmpty) return;
+    final validationError = AiPromptGuard.validate(prompt);
+    if (validationError != null) {
+      _promptValidationMessage = validationError;
+      AppLogger.debug('AI', 'Prompt ditolak guard klien');
+      _notify();
+      return;
+    }
+    _promptValidationMessage = null;
 
     final requestId = ++_requestId;
     final gatewayHistory = _gatewayHistory();
@@ -222,6 +232,7 @@ class AiChatProvider extends ChangeNotifier {
   /// Mengulang prompt terakhir. Jika jawaban sebelumnya sukses, percakapan
   /// terakhir diganti agar riwayat tidak menduplikasi pertanyaan yang sama.
   Future<void> retry() async {
+    if (isLoading) return;
     final prompt = _lastPrompt;
     if (prompt == null || prompt.isEmpty) return;
 
@@ -231,6 +242,13 @@ class AiChatProvider extends ChangeNotifier {
     await ask(prompt);
   }
 
+  /// Menghapus pesan guard klien saat pengguna mulai mengubah input.
+  void clearPromptValidation() {
+    if (_promptValidationMessage == null) return;
+    _promptValidationMessage = null;
+    _notify();
+  }
+
   /// Menghentikan request aktif dan kembali ke state idle.
   void cancel() {
     _requestId++;
@@ -238,6 +256,7 @@ class AiChatProvider extends ChangeNotifier {
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;
+    _promptValidationMessage = null;
     _lastThinkingDuration = null;
     _isFreshReply = false;
     AppLogger.debug('AI', 'state=idle (cancel)');
@@ -251,6 +270,7 @@ class AiChatProvider extends ChangeNotifier {
     _activeSessionId = null;
     _history = const <AiChatMessage>[];
     _lastPrompt = null;
+    _promptValidationMessage = null;
     _status = AiChatStatus.idle;
     _success = null;
     _error = null;

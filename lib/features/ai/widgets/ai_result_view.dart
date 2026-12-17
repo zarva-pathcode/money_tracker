@@ -51,7 +51,7 @@ class AiResultView extends StatelessWidget {
             if (message.role == 'user')
               AiUserBubble(text: message.text)
             else
-              _PreviousReplyCard(message: message),
+              AiPreviousReplyCard(message: message),
             const SizedBox(height: 16),
           ],
           AiUserBubble(text: prompt),
@@ -173,46 +173,6 @@ class AiResultView extends StatelessWidget {
   }
 }
 
-class _PreviousReplyCard extends StatelessWidget {
-  const _PreviousReplyCard({required this.message});
-
-  final AiChatMessage message;
-
-  @override
-  Widget build(BuildContext context) {
-    return AiCardSurface(
-      fillColor: Colors.white.withValues(alpha: 0.64),
-      borderColor: Colors.white.withValues(alpha: 0.85),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Asisten Keuangan',
-            style: TextStyle(
-              color: AppTheme.slateText,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            message.text,
-            style: const TextStyle(
-              color: AppTheme.deepInk,
-              fontSize: 14,
-              height: 21 / 14,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          if (message.insightCard != null) ...[
-            const SizedBox(height: 14),
-            AiInsightCardView(card: message.insightCard!),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 class _ThinkingDurationPill extends StatefulWidget {
   const _ThinkingDurationPill({required this.duration, required this.mode});

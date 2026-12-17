@@ -6,9 +6,9 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-16
-- **Build Status:** ✅ Bugfix Voice/STT (fallback locale `id_ID` → bahasa sistem, error ramah, stop/cancel bersih, race long-press, dan overlay responsif). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **669/669 lulus (0 failed)**. Riwayat: Bugfix Voice 669; Kalibrasi Motion 647; Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Voice/STT kembali siap dipakai (fallback bahasa perangkat, error ramah, cancel aman), motion system terkalibrasi, AI/OCR Hybrid, Langganan Rutin, dan planner first-launch aktif.
+- **Last Updated:** 2026-12-17
+- **Build Status:** ✅ Fase 1 Upgrade Financial Planner (follow-up multi-tipe, explainable framework/tradeOff/rationales, `PlanRebalancer` Lock & Rebalance + editor manual, Living Plan `Sesuaikan Rencana`, kompatibilitas Hive/JSON lama). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **732/732 lulus (0 failed)**. Riwayat: Planner Phase 1 732; Demo Backup JSON 714; Final Pre-Demo Pack 709; Fix Camera Preview 703; Hardening Guardrail 700; Optimasi Voice 682; Bugfix Voice 669; Kalibrasi Motion 647; Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Rebrand tampilan aplikasi menjadi **Monera** (label Android/iOS, `MaterialApp.title`, onboarding, Pengaturan, ekspor PDF/CSV, pesan notifikasi, web title); retry AI/planner tersedia, target khusus planner otomatis tersinkron ke Target Impian; APK release dengan env produksi siap install.
 
 ## In Progress
 
@@ -17,6 +17,166 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-17) — Fase 1 Upgrade Financial Planner (Monera Finance Core v1.0.0)
+
+- **Kontrak & model:** `PlannerFollowUpQuestion` membaca `type`/`inputType`, `options` maks 5, `allowOther`/`allowCustomText`/`allowFreeText`, `helperText`/`helper`/`hint`, `maxSelect` clamp 2..5 khusus multiple choice, degradasi ke `text` bila field/opsi tidak valid; `PlannerFollowUpAnswer` mendukung `selectedOptions` + `answer` gabungan tersanitasi `PlannerTextSanitizer`. `AiPlannerOptionDraft`/`FinancialPlanOption`/`FinancialPlanProfile` menerima `PlanFrameworkReference`, `tradeOff`, `categoryRationales`, `lockedCategories`; helper lookup rationale case-insensitive/trimmed + alias kategori lokal; semua field baru opsional sehingga profil/draft lama tanpa field tetap terbuka.
+- **Follow-up UI:** `PlannerFollowUpView` kini merender `single_choice`, `multiple_choice` (badge `x / maxSelect`, feedback `Maksimal N pilihan`, toggle aman), `allowOther` + chip `Lainnya...` + TextField tersanitasi, `helperText` tipis, validasi jawaban wajib, dan mempertahankan jawaban saat retry `generatePlan` (loop `Coba Lagi` wizard).
+- **Explainable UI:** kartu rujukan `framework` (badge nama, basis, whyItFits), kotak `tradeOff`, dan rationale per kategori tampil di detail strategi/hasil & Rencana Aktif; data lama dengan field null/kosong tidak menampilkan blok kosong; badge framework ringkas di kartu opsi.
+- **Lock & Rebalance:** service murni `PlanRebalancer` (`lib/services/plan_rebalancer.dart`) menghitung ulang alokasi kategori + Tabungan secara deterministik (total selalu sama dengan `allocatableIncome`, tanpa negatif/NaN/Infinity, pembulatan Rupiah ke pos fleksibel terakhir, lock nominal/bobot, distribusi proporsional, pesan `Buka kunci minimal satu pos lain untuk mengubah nominal ini`, ETA target & Jatah Hari Ini). Editor `PlanAllocationEditorSheet` menyediakan lock/unlock, slider, input nominal presisi, preview live, comparison Sebelum vs Sesudah, dan Reset ke Saran AI; `Ubah Porsi Manual` tersedia di layar hasil sebelum Terapkan Rencana.
+- **Living Plan:** kartu `Ringkasan Rencana Aktif` + tombol `Sesuaikan Rencana` di halaman Rencana; editor bisa mengubah pemasukan bulanan dan porsi kategori; simpan memperbarui `activePlan` (termasuk `lockedCategories`), menyinkronkan `BudgetProvider` (termasuk menghapus anggaran yang diporsi 0) sehingga kartu Jatah Hari Ini Beranda ikut berubah, tanpa menyentuh transaksi historis, saldo kas, atau `currentAmount` tabungan.
+- **Verifikasi:** `test/services/plan_rebalancer_test.dart` (7), `test/services/planner_phase1_contract_test.dart` (7), `test/widgets/planner_follow_up_multi_type_test.dart` (1), `test/widgets/planner_explainable_rebalancer_living_test.dart` (3) lulus; `dart analyze` 0 error/0 warning (11 info pre-existing); full suite **732/732 lulus**. UI diuji di `320px` + `TextScaler.linear(2.0)` dengan `disableAnimations: true` dan `pumpAndSettle()`. Tidak ada commit otomatis.
+- **Chaos Note — Fase 1 Upgrade Financial Planner**:
+  1. Skenario: semua pos lain dikunci atau berada di batas minimum 0 saat pengguna menggeser satu pos.
+     Titik gagal: `lib/services/plan_rebalancer.dart` (`rebalance`, `_fitToTotal`, `_distributeProportional`).
+     Perilaku lama: perubahan tidak dibatasi/didistribusikan konsisten; berisiko total != allocatableIncome atau negatif.
+     Perbaikan: pos terkunci kebal perubahan, klamp deterministik, distribusi proporsional + sisa pembulatan ke pos fleksibel terakhir, status `isLimited` + pesan lock saat tidak ada penyerap.
+     Bukti: `plan_rebalancer_test.dart` (lock nominal/bobot + total 100%, semua pos terkunci, batas minimum nol, pembulatan 1.000.003, rebalanceTotal) lulus; widget editor `320px + TextScaler 2.0` lulus.
+  2. Skenario: data Hive/JSON lama tanpa `framework`, `tradeOff`, `categoryRationales`, `lockedCategories`, atau draft tanpa `type`.
+     Titik gagal: `lib/models/financial_plan.dart` (`fromStorageMap`/`fromJson`) dan `PlanFrameworkReference.fromJson`.
+     Perilaku lama: field baru tidak dikenal; risiko crash/null saat membuka rencana lama.
+     Perbaikan: semua field opsional dengan default kosong/null, parser toleran, fallback field lama, `inferLegacyChoice` untuk draft lama, UI menyembunyikan blok explainable yang kosong.
+     Bukti: `planner_phase1_contract_test.dart` (profil lama, draft lama, fallback parser) + `financial_plan_storage_service_test.dart` lulus; widget data lama di `320px + TextScaler 2.0` lulus.
+  3. Skenario: retry `Coba Lagi` setelah `generatePlan` gagal dengan jawaban multiple choice + `Lainnya` + teks; serta double-tap submit editor/retry.
+     Titik gagal: `financial_planner_wizard_screen.dart` (`_submitFollowUp`), `planner_follow_up_view.dart`, `gateway_planner_service.dart`.
+     Perilaku lama: follow-up hanya single option dan payload tidak membawa `selectedOptions`; risiko jawaban hilang saat retry.
+     Perbaikan: loop retry memakai `_answers` yang sama, payload mengirim `selectedOptions` + `answer` tersanitasi, state view dipertahankan/didUpdateWidget aman.
+     Bukti: `gateway_planner_service_test.dart` + `planner_phase1_contract_test.dart` + `financial_planner_flow_test.dart` (retry follow-up/generate) + `planner_follow_up_multi_type_test.dart` lulus.
+  4. Skenario: menyimpan Living Plan setelah ubah pemasukan/porsi (`openLivingPlanAdjustment` / `FinancialPlanProvider.applyPlan`).
+     Titik gagal: `living_plan_adjustment.dart`, `financial_plan_provider.dart`, callback `onApplyCategoryBudgets` di `main.dart`.
+     Perilaku lama: hanya `activePlan` tersimpan tanpa sinkronisasi anggaran/porsi 0; risiko Jatah Hari Ini tidak berubah atau double-tap.
+     Perbaikan: applyPlan atomik menyimpan profil + lock, sinkronisasi BudgetProvider (update/add/delete pos 0), callback savings goal preserve `currentAmount`; transaksi/kas tidak disentuh.
+     Bukti: `planner_explainable_rebalancer_living_test.dart` (Living Plan) + `financial_planner_flow_test.dart` lulus.
+
+## Recently Completed (2026-12-17) — Data Dummy Demo JSON Monera
+
+- **File:** `docs/demo/monera_demo_backup.json` (envelope v2 `version: 2`, `appName: MoneyTracker`) berisi 22 transaksi (3 income Rp6.800.000, 18 pengeluaran harian Rp2.800.000, 1 setoran tabungan Rp1.500.000), 1 target `Dana Darurat` (target Rp6.000.000, terkumpul Rp1.500.000, deadline 30 Juni 2027), dan 2 anggaran (`Makanan` Rp1.200.000, `Transportasi` Rp600.000). Tidak ada target `Beli Laptop`.
+- **Konsistensi ledger:** saldo kas `Rp2.500.000`, saldo tabungan `Rp1.500.000`, Total Kekayaan `Rp4.000.000`; `currentAmount` target sama dengan mutasi expense `Tabungan` ber-`planId`. Penyesuaian pemasukan ke Rp6.800.000 diperlukan agar ledger tabungan 1,5 juta, pengeluaran harian 2,8 juta, dan target saldo kas 2,5 juta konsisten.
+- **Batasan skema impor:** impor JSON v2 hanya memuat `expenses`, `plans`, `budgets`; `subscriptions`, `activePlan`, dan pengaturan periode tidak diimpor (tidak dimasukkan ke JSON).
+- **Verifikasi:** `test/demo_backup_import_test.dart` 5/5 lulus memakai `ImportService.parseJsonContent` + `BackupRestoreService.restoreBackup`; `dart analyze` 0 error/0 warning (11 info pre-existing); full suite **714/714 lulus**. Kode produksi tidak diubah.
+
+## Recently Completed (2026-12-17) — Final Pre-Demo Pack
+
+- **Tugas 1 — Retry AI & Financial Planner:**
+  - `PlannerQuotaWarningAction` ditambah `retry`; sheet error kini memiliki tombol primer **Coba Lagi** (`planner_warn_retry`) dengan guard anti double-tap (`_isHandling`) dan tetap mempertahankan opsi BYOK, **Simpan Draf & Lanjut Nanti**, serta **Tetap Lanjut Mode Standar**.
+  - Wizard `FinancialPlannerWizardScreen` menjalankan loop retry untuk `/v1/planner/follow-up` dan `/v1/planner/generate` dengan payload input/jawaban yang sama (tidak menghapus form) serta provider `isLoading` mengunci aksi selama request berjalan.
+  - Asisten AI menampilkan riwayat percakapan sebelumnya di `AiErrorView`, menampilkan **Coba Lagi** untuk semua error jaringan/server/timeout (termasuk kode server non-retryable), dan `AiChatProvider.retry()` diberi guard `isLoading` agar double-tap tidak mengirim request ganda.
+- **Tugas 2 — Planner → Target Impian:**
+  - `FinancialPlanCoreInput.hasCustomGoal` (getter) dan `PlanProvider.syncFinancialPlannerGoal()` ditambahkan; callback `onApplySavingsGoal` diwiring di `main.dart`, dengan fallback `PlanProvider` di `FinancialPlanResultScreen` untuk test/konteks lain.
+  - Target baru dibuat dengan nama trimmed, `targetAmount` sesuai input, `currentAmount: 0` (tanpa expense ledger), deadline dari `customGoalMonths` (dijepit aman), serta dicocokkan case-insensitive; target yang sudah ada hanya diperbarui target/deadline tanpa duplikat dan tanpa mengubah saldo terkumpul. PlanProvider langsung notify UI Target Impian dan Hive tersimpan.
+- **Tugas 3 — Rebrand Monera:**
+  - `AndroidManifest.xml` label `Monera`, `ios/Runner/Info.plist` `CFBundleDisplayName` `Monera`, `MaterialApp.title` `Monera`; teks UI onboarding, Pengaturan, pesan izin notifikasi, subjek ekspor CSV/JSON, header/footer PDF, serta title/manifest web diselaraskan. `applicationId`/`namespace` `com.moneytracker.app`, deep link `expenseTracker://`, Hive box, dan kontrak Worker tidak diubah.
+- **Tugas 4 — Verifikasi, Env & APK:**
+  - `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **709/709 lulus**.
+  - Env build: hanya `env/dev.json` yang valid (tidak ada `prod.json`); `AI_GATEWAY_BASE_URL=https://money-tracker-ai-proxy.zarva.workers.dev`; `AI_GATEWAY_APP_TOKEN=terisi` (nilai tidak dicatat). Key ini sesuai `AiGatewayConfig` (`String.fromEnvironment`).
+  - `flutter build apk --release --dart-define-from-file=env/dev.json` berhasil: `build/app/outputs/flutter-apk/app-release.apk`, **108.236.395 bytes (104M)**, SHA-256 `6aba024b755491ac1b09a250f586f9ec87cc837e9fbdcbbf56abbeaca138d087`; `aapt` mengonfirmasi label `Monera` dan package `com.moneytracker.app`.
+- **Chaos Note — Final Pre-Demo Pack**:
+  1. Skenario: pengguna menekan **Coba Lagi** dua kali cepat saat error planner/AI, atau retry saat request sebelumnya masih loading.
+     Titik gagal: `planner_quota_warning_sheet.dart` (`_choose`), `ai_chat_provider.dart` (`retry`).
+     Perilaku lama: tidak ada retry planner; retry AI tanpa guard `isLoading` berisiko mengirim request ganda dan memotong kuota dua kali.
+     Perbaikan: `_isHandling` mengunci sheet + tombol menampilkan progress; `retry()` mengabaikan panggilan saat loading; loading state wizard/chat menggantikan aksi.
+     Bukti: `error follow-up ... 320px + TextScaler 2.0`, `error generate ...`, `error setelah riwayat percakapan ... 320px + TextScaler 2.0` (double tap) lulus.
+  2. Skenario: menerapkan rencana dengan target khusus berulang kali dengan nama beda huruf/spasi, serta menerapkan rencana tanpa target khusus.
+     Titik gagal: `financial_plan_provider.dart` (`applyPlan`), `plan_provider.dart` (`syncFinancialPlannerGoal`), `financial_plan_result_screen.dart` (`_applyPlan`).
+     Perilaku lama: hanya anggaran dan `activePlan` yang diperbarui; target khusus tidak muncul di Target Impian.
+     Perbaikan: sinkronisasi idempotent case-insensitive/trim, target baru `currentAmount: 0` (tanpa ledger kas), update target eksisting mempertahankan `currentAmount`, deadline dijepit akhir bulan; PlanProvider notify UI.
+     Bukti: `Terapkan Rencana dengan target khusus membuat Target Impian, tanpa duplikat, dan kas tetap` + `syncFinancialPlannerGoal menjepit deadline akhir bulan dan mempertahankan saldo` lulus; `aapt`/build APK release lulus.
+  3. Skenario: build release memakai env yang salah atau token kosong sehingga fitur AI/OCR tidak terhubung ke Worker produksi.
+     Titik gagal: `env/dev.json`, `lib/services/ai_gateway_config.dart`.
+     Perilaku lama: tidak ada audit otomatis env build di sesi ini.
+     Perbaikan: audit nama file, URL, dan status token tanpa mencetak nilai; build memakai `env/dev.json` yang URL-nya cocok dengan Worker produksi live.
+     Bukti: audit JSON (status `AI_GATEWAY_APP_TOKEN=terisi`) dan `flutter build apk --release --dart-define-from-file=env/dev.json` berhasil (`app-release.apk`).
+
+## Recently Completed (2026-12-17) — Pitch Deck Kompetisi `Monera_Pitch_Deck.pptx` (Final 12 Slide)
+
+- **Struktur Final 12 Slide (`Monera_Pitch_Deck.pptx`):** Dibangun dengan `python-pptx` (16:9 widescreen, `DESIGN.md`, native `<p:bg>` gradient/solid fill anti-bug z-order, font `Plus Jakarta Sans` eksplisit di 213/213 text run, 0 istilah `"Model Bisnis"` / `"Tier Pro"` / `"Revenue"` / `"Money Tracker"` / `"Hybrid"` / `"6 Provider"`).
+- **Pemecahan 4 Fitur Utama (1 Slide per Fitur + Mockup FigCraft Besar Bergantian):**
+  - Slide 1 Cover (`01 · Beranda (Home)`), Slide 2 Masalah Nyata, Slide 3 Solusi 3 Tahap (3 pratinjau mini FigCraft), Slide 4 Fitur 1/4 Financial Planner & Jatah Hari Ini (`04 · Rencana — Anggaran` di kanan), Slide 5 Fitur 2/4 Catat Transaksi Lewat Suara (`08 · Voice Recording Overlay` di kiri), Slide 6 Fitur 3/4 Scan Struk Otomatis AI & Offline (`06 · OCR — Optical Processing` di kanan), Slide 7 Fitur 4/4 Asisten Keuangan AI Kontekstual (`03 · Result State` di kiri), Slide 8 Target Pengguna, Slide 9 Arsitektur & Keamanan (`766 automated tests: 703 Flutter + 63 Worker`), Slide 10 Keunggulan Kompetitif, Slide 11 Live Demo gelap fokus tipografi tengah, dan Slide 12 Roadmap & Penutup (`Fase 2 · Q2`: Cloud Backup terenkripsi lintas perangkat & Laporan Keuangan Tahunan PDF).
+- **Verifikasi Visual & Speaker Notes:** Seluruh 12 slide dilengkapi Speaker Notes pas 9 menit (`0:00–9:00`, slide fitur 20–25 dtk), penomoran `02 / 12` s.d. `12 / 12`, dikonversi ke PDF (`deckcraft-cli convert`) + dirender menjadi 12 PNG (`2000×1125` via PyMuPDF), dan seluruh 12/12 slide lolos inspeksi visual & audit otomatis (0 isu).
+
+## Recently Completed (2026-12-17) — Fix Lifecycle Kamera Scan Struk
+
+- **Akar masalah:** `_capturePhoto()` memanggil `_navigateToPreview()` yang menjalankan `_releaseAdapter()` sebelum `Navigator.pushReplacement()`. Di perangkat nyata, `takePicture()` memberi tahu listener `CameraPreview` (`ValueListenableBuilder`) untuk rebuild; controller sudah di-dispose sebelum rebuild selesai sehingga `buildPreview()` melempar `CameraException('Disposed CameraController', ...)` di `custom_camera_screen.dart:86`. Pola serupa terjadi saat lifecycle `inactive/paused` karena adapter dilepas tanpa `setState` untuk melepas widget preview.
+- **Perbaikan (`custom_camera_screen.dart`):**
+  - `_navigateToPreview()` tidak lagi melepas adapter sebelum navigasi; tombol shutter tetap terkunci `_isCapturing` dan `dispose()` layar membersihkan adapter setelah halaman keluar.
+  - `_releaseAdapter()` melepas referensi `_adapter = null`, menandai `_isReleasingCamera`, dan memanggil `setState` terlebih dahulu sehingga `CameraPreview` berhenti dirender sebelum `dispose()`; UI menampilkan kontainer gelap `AppTheme.deepInk` (`#141824`).
+  - `_PluginCameraSessionAdapter` memiliki flag `_isDisposed`; `isInitialized`, `takePicture`, `buildPreview`, `setFlashMode`, `setFocusPoint`, dan `dispose` aman terhadap controller yang sudah dilepas; `initialize()` menangani dispose saat masih in-flight.
+  - Guard `mounted`/`_disposed` ditambahkan setelah `await takePicture()` dan sebelum navigasi; `_initCamera()` menolak hasil init basi dengan cek identitas adapter.
+- **Test baru (`test/features/scan/custom_camera_screen_test.dart`):**
+  - capture → navigasi tidak memicu `buildPreview()` pada controller terdispose dan preview lama hilang;
+  - lifecycle `inactive` dengan rebuild preview tertunda melepas kamera tanpa exception dan tanpa preview hidup;
+  - `dispose` layar dengan rebuild tertunda membersihkan kamera;
+  - test lama lifecycle `paused`/`resumed`/shutter single-flight tetap lulus.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **703/703 lulus**.
+- **Chaos Note — Fix Lifecycle Kamera Scan Struk**:
+  1. Skenario: `_releaseAdapter()` dipanggil sebelum `Navigator.pushReplacement`, sementara `takePicture()` baru memicu rebuild `CameraPreview`; controller di-dispose saat widget preview masih di tree.
+     Titik gagal: `lib/features/scan/screens/custom_camera_screen.dart` (`_navigateToPreview`, `_releaseAdapter`, `_PluginCameraSessionAdapter.buildPreview`).
+     Perilaku lama: `CameraException('Disposed CameraController', 'buildPreview() was called on a disposed CameraController.')`.
+     Perbaikan: navigasi dulu, jangan release manual; dispose layar yang membersihkan adapter setelah route keluar; guard `mounted` dan `_isDisposed`.
+     Bukti: `lifecycle inactive dengan rebuild preview tertunda melepas kamera tanpa buildPreview terdispose` gagal merah sebelum perbaikan (melempar `StateError: buildPreview() on disposed CameraController` + preview lama masih hidup) dan lulus sesudah perbaikan; `capture lalu navigasi tidak memicu buildPreview pada controller terdispose` lulus sebagai regression test alur shutter → navigasi.
+  2. Skenario: lifecycle `inactive/paused` saat preview punya rebuild tertunda.
+     Titik gagal: `didChangeAppLifecycleState` → `_releaseAdapter`.
+     Perilaku lama: `_adapter = null` tanpa `setState`; `ValueListenableBuilder` preview tetap rebuild dan memanggil `buildPreview()` pada controller terdispose.
+     Perbaikan: `setState` untuk menandai `_isReleasingCamera` dan menghentikan render preview sebelum `dispose()`; kontainer gelap `#141824` menggantikan preview; adapter punya guard `_isDisposed`.
+     Bukti: `lifecycle inactive dengan rebuild preview tertunda melepas kamera tanpa buildPreview terdispose` + `dispose layar saat rebuild preview tertunda membersihkan kamera tanpa buildPreview terdispose` lulus.
+
+## Recently Completed (2026-12-17) — Hardening Input Guardrail (Persiapan Demo H-1)
+
+- **OCR (`receipt_ocr_service.dart`, `gateway_ocr_service.dart`, `hybrid_ocr_service.dart`, `local_ocr_service.dart`, `receipt_parser.dart`, `scan_receipt_screen.dart`):** `NOT_A_RECEIPT` kini membawa `allowFallback: false` dan tidak pernah memicu fallback MLKit lokal; `HybridOcrService` me-rethrow kegagalan final. `LocalOcrService` memvalidasi `ReceiptParser.isLikelyReceiptText` (total > 0 + sinyal struk: kata kunci receipt, prefix `rp`/`idr`/`rupiah`, atau format harga terstruktur) sehingga teks seperti buku/tahun `2026`, jam `14:30`, nomor pendek `12`, dan teks kosong ditolak ramah sebagai bukan struk. `ScanReceiptScreen` menampilkan pesan bukan struk tanpa tombol lanjut; `OcrService.mapError` ikut memetakan.
+- **Voice/STT (`transaction_parser_service.dart`, `main_screen.dart`):** Guard konteks transaksi (`beli`, `bayar`, `makan`, `kopi`, `parkir`, `gaji`, `transfer`, `topup`, `nabung`, dsb.) serta sinyal uang eksplisit (`suffix` nominal, `rp`/`idr`/`rupiah`, slang) ditambahkan. Angka polos/berformat tanpa konteks (`nomor 2000`, `halo 25.000`, `nomor 25.000`) ditolak; nominal di luar batas aman juga ditolak. Penolakan menampilkan panduan ramah: *"Ucapan tidak dikenali sebagai transaksi. Coba ucapkan seperti: 'beli makan siang 25 ribu' atau 'gaji 5 juta'."*
+- **Asisten AI (`ai_prompt_guard.dart`, `ai_chat_provider.dart`, `ai_assistant_screen.dart`, `ai_input_bar.dart`):** Validasi client-side sebelum `AiService.send`: tolak kosong/spasi, terlalu pendek/simbol, teks acak/berulang, dan > 1.000 karakter; penolakan tidak memanggil Worker, tidak membuat sesi, dan tidak memotong kuota. Counter `x/1000` tampil di input; pesan bantuan ditampilkan sebagai SnackBar ramah (aman di 320px + TextScaler 2.0).
+- **Nominal & Planner (`money_amount_validator.dart`, `planner_text_sanitizer.dart`, form transaksi/tabungan/anggaran/dana/withdraw/langganan/scan/planner):** Semua nominal divalidasi `> 0`, finite, dan ≤ `Rp 999.999.999.999`; prefill/edit non-finite/NaN/Infinity tidak lagi crash; `PlanAmountValidator` ikut menolak target/saldo di atas batas. `FinancialPlanCoreInput.toApiJson` dan wizard mengsanitasi `customGoalName` (maks 80) serta `personalNotes` (maks 500): whitespace berlebih dirapikan dan panjang dibatasi sebelum dikirim ke Worker.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **700/700 lulus**. Test baru: `ocr_guardrail_test.dart`, `money_amount_validator_test.dart`, perluasan `gateway_ocr_service_test`, `hybrid_ocr_service_test`, `scan_navigation_stack_test`, `scan_result_view_test`, `transaction_parser_service_test`, `voice_recording_flow_test`, `ai_chat_provider_test`, `ai_assistant_screen_test`, `financial_planner_flow_test`, `gateway_planner_service_test`, `transaction_screen_test`, `batch7_hardening_test`.
+- **Chaos Note — Hardening Input Guardrail**:
+  1. Skenario: Gateway OCR membalas `NOT_A_RECEIPT` untuk gambar bukan struk.
+     Titik gagal: `lib/services/hybrid_ocr_service.dart` (catch `ReceiptOcrException`), `lib/services/gateway_ocr_service.dart` (`_parseError`).
+     Perilaku lama: semua `ReceiptOcrException` dianggap fallback, sehingga MLKit lokal dipanggil dan berisiko membuat nominal palsu.
+     Perbaikan: `allowFallback: false` + cek kode `NOT_A_RECEIPT`; Hybrid me-rethrow; scan screen menampilkan pesan bukan struk tanpa aksi lanjut.
+     Bukti: `ocr_guardrail_test.dart` (NOT_A_RECEIPT tidak fallback), `gateway_ocr_service_test.dart` (pesan ramah), `scan_navigation_stack_test.dart` (UI pesan + tidak ada tombol lanjut) lulus.
+  2. Skenario: MLKit lokal membaca teks non-struk `Bab 2 halaman 14 tahun 2026`, `14:30`, `12`, atau teks kosong.
+     Titik gagal: `lib/services/local_ocr_service.dart`, `lib/utils/receipt_parser.dart` (`isLikelyReceiptText`).
+     Perilaku lama: tahun `2026` bisa diparse sebagai total; teks tanpa total tetap menghasilkan result.
+     Perbaikan: wajib total > 0 dan minimal satu sinyal struk; selain itu lempar `NOT_A_RECEIPT`.
+     Bukti: `ocr_guardrail_test.dart` (semua sampel ditolak, teks `INDOMARET ... TOTAL 25.000` tetap berhasil), `ocr_quick_pass_test.dart` lulus.
+  3. Skenario: Ucapan ngawur/angka tanpa konteks: `"halo tes satu dua tiga"`, `"besok hujan gak ya"`, `"ketemuan jam 8 malam"`, `"cek sound"`, `"nomor 2000"`, `"nomor 25.000"`.
+     Titik gagal: `lib/services/transaction_parser_service.dart` (`parse`), `lib/features/shell/screens/main_screen.dart`.
+     Perilaku lama: angka ≥ 1.000 atau angka berformat dapat diterima walau tanpa konteks transaksi; pesan penolakan kurang memberi contoh.
+     Perbaikan: cek konteks transaksi + sinyal uang eksplisit + batas maksimal; snackbar menampilkan contoh format yang diminta.
+     Bukti: `transaction_parser_service_test.dart` (semua sampel kosong; `beli makan siang 25 ribu`, `gaji 5 juta`, `parkir 2000`, `kopi 18rb` lulus), `voice_recording_flow_test.dart` (pesan panduan di 320px + TextScaler 2.0) lulus.
+  4. Skenario: Prompt AI `"???"`, `"   "`, `"asdfghjkl"`, `"aaaaaaa"`, atau > 1.000 karakter dikirim ke Gateway.
+     Titik gagal: `lib/utils/ai_prompt_guard.dart`, `lib/providers/ai_chat_provider.dart`, `lib/features/ai/screens/ai_assistant_screen.dart`.
+     Perilaku lama: request terkirim dan kuota dapat terpakai; input sangat panjang berisiko 413.
+     Perbaikan: validasi sebelum request (tanpa `_onQuotaUpdated`/sesi), counter `x/1000`, SnackBar bantuan; `ask()` tetap menjadi lapis kedua untuk pemanggil langsung.
+     Bukti: `ai_chat_provider_test.dart` (tidak ada request/kuota), `ai_assistant_screen_test.dart` (tidak ada request + pesan aman di 320px + TextScaler 2.0) lulus.
+  5. Skenario: Nominal `1.000.000.000.000`, NaN/Infinity, atau teks planner sangat panjang/ber-spasi dikirim ke Worker.
+     Titik gagal: `money_amount_validator.dart`, `financial_planner_wizard_screen.dart`, `financial_plan.dart`, form transaksi/tabungan/anggaran/fund/withdraw/langganan/scan.
+     Perilaku lama: nominal besar lolos validasi UI dan teks mentah dikirim ke Worker.
+     Perbaikan: validasi batas terpusat, guard prefill non-finite, `PlanAmountValidator`, sanitasi `customGoalName`/`personalNotes` (collapse whitespace + batas 80/500).
+     Bukti: `money_amount_validator_test.dart`, `batch7_hardening_test.dart`, `financial_planner_flow_test.dart` (error inline di 320px + TextScaler 2.0), `gateway_planner_service_test.dart` (body JSON bersih), `transaction_screen_test.dart` (nominal besar ditolak) lulus.
+
+## Recently Completed (2026-12-16) — Optimasi Voice/STT (Persiapan Lomba)
+
+- **Fast-finish & partial (`speech_service.dart`, `main_screen.dart`):** `listen()` memakai `partialResults: true`, `ListenMode.confirmation`, dan `pauseFor: 2s` untuk mode non-tahan/deep-link (`holdToTalk` false); mode tahan tombol memakai `pauseFor: null`. Hasil parsial disimpan sebagai `latestPartialTranscript` per session token. `stopListening()` langsung mengembalikan `finalResult` jika sudah ada; jika belum, menunggu maksimal 500ms lalu jatuh ke partial terakhir dan menginvalidasi sesi agar callback telat diabaikan. Timer grace selalu dibersihkan di cancel/dispose; `stopInvoker` tidak lagi memblokir tanpa batas.
+- **Prewarm aman:** `prewarmIfPermitted()` hanya memanggil inisialisasi bila izin mikrofon sudah granted; MainScreen memanggilnya setelah frame pertama tanpa memunculkan popup izin. Inisialisasi single-flight mencegah cold-init ganda saat tombol `+` ditekan.
+- **Live UI (`voice_recording_overlay.dart`, `main_screen.dart`):** Partial transcript tampil live maksimal 2 baris + ellipsis; indikator level suara 3 bar memakai `onSoundLevelChange` yang dinormalisasi 0..1, di-throttle 50ms, dan statis saat `disableAnimations == true`.
+- **Noise filter (`transaction_parser_service.dart`):** Filler percakapan di tepi kalimat (`eh`, `anu`, `coba`, `tolong`, `catat`, `ya`, `dong`, `mas`, `kak`, dll.) dibersihkan per kata utuh; frasa `makan siang`/`makan malam`/`makan pagi` dilindungi dari stopwords. Contoh `"eh tolong catat beli makan siang 25 ribu ya"` → `Makan siang`, Rp25.000, kategori `Makanan`; nama merchant dan satuan tidak terpotong.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **682/682 lulus**.
+- **Chaos Note — Optimasi Voice/STT**:
+  1. Skenario: `stopInvoker` lambat/tidak selesai dan `finalResult` tidak kunjung datang setelah tombol dilepas.
+     Titik gagal: `lib/services/speech_service.dart` (`stopListening`).
+     Perilaku lama: menunggu `stopInvoker()` tanpa batas dan tidak punya fallback partial; transaksi bisa terasa menggantung.
+     Perbaikan: grace window 500ms, fallback `latestPartialTranscript`, invalidasi session token, timer dibersihkan di cancel/dispose, dan `_safeCancel` setelah timeout.
+     Bukti: `stop memakai partial lebih cepat saat stopInvoker lambat`, `tanpa finalResult, stop mengembalikan partial di batas grace`, `grace timer dibersihkan saat dispose tanpa pending timer` (lulus).
+  2. Skenario: `finalResult` datang sangat cepat atau justru telat setelah grace window.
+     Titik gagal: `speech_service.dart` (`_completePendingFinish`, callback `onResult`).
+     Perilaku lama: tidak ada pembedaan final vs partial; callback telat bisa menimpa teks setelah sesi berakhir.
+     Perbaikan: callback membawa flag `isFinal`; final cepat menyelesaikan waiter dan membatalkan timer; sesi diinvalidasi saat timeout sehingga callback telat diabaikan.
+     Bukti: `finalResult cepat langsung dikembalikan tanpa menunggu grace`, `stop mengembalikan transkrip dan mengabaikan hasil telat` (lulus).
+  3. Skenario: Audio ramai di 320px + `TextScaler.linear(2.0)` saat reduce motion aktif.
+     Titik gagal: `voice_recording_overlay.dart`, `transaction_parser_service.dart`.
+     Perilaku lama: transcript live tidak dibatasi baris, indikator suara belum ada, filler mengganggu judul transaksi.
+     Perbaikan: max 2 baris + ellipsis, indikator statis saat reduce motion, filter filler di tepi kalimat dengan perlindungan frasa bermakna.
+     Bukti: `VoiceRecordingOverlay partial live maks 2 baris di 320px + scale 2.0`, `overlay rekaman aman di 320px + TextScaler 2.0`, `partial live dan indikator suara tampil lalu final menyimpan`, `filler percakapan awal/akhir dibersihkan...` (lulus).
 
 ## Recently Completed (2026-12-16) — Bugfix Voice/STT (Persiapan Demo)
 

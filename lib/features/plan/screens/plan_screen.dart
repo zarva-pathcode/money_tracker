@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:money_tracker/models/financial_plan.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
+import 'package:money_tracker/providers/financial_plan_provider.dart';
 import 'package:money_tracker/providers/plan_provider.dart';
+import 'package:money_tracker/features/planner/widgets/living_plan_adjustment.dart';
 import 'package:money_tracker/shared/widgets/data_viz_widgets.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
@@ -195,6 +198,12 @@ class PlanScreenState extends State<PlanScreen>
 
   @override
   Widget build(BuildContext context) {
+    FinancialPlanProfile? activePlan;
+    try {
+      activePlan = Provider.of<FinancialPlanProvider>(context).activePlan;
+    } on ProviderNotFoundException {
+      activePlan = null;
+    }
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -311,6 +320,10 @@ class PlanScreenState extends State<PlanScreen>
                   ),
                 ),
               ),
+              if (activePlan != null)
+                SliverToBoxAdapter(
+                  child: ActivePlanSummaryCard(activePlan: activePlan),
+                ),
             ];
           },
           body: TabBarView(

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+
+import 'ai_insight_card.dart';
 
 /// Bubble pertanyaan pengguna, rata kanan dengan sudut khas chat.
 class AiUserBubble extends StatelessWidget {
@@ -37,6 +40,48 @@ class AiUserBubble extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu ringkas jawaban asisten sebelumnya di dalam thread percakapan.
+class AiPreviousReplyCard extends StatelessWidget {
+  const AiPreviousReplyCard({super.key, required this.message});
+
+  final AiChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    return AiCardSurface(
+      fillColor: Colors.white.withValues(alpha: 0.64),
+      borderColor: Colors.white.withValues(alpha: 0.85),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Asisten Keuangan',
+            style: TextStyle(
+              color: AppTheme.slateText,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message.text,
+            style: const TextStyle(
+              color: AppTheme.deepInk,
+              fontSize: 14,
+              height: 21 / 14,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          if (message.insightCard != null) ...[
+            const SizedBox(height: 14),
+            AiInsightCardView(card: message.insightCard!),
+          ],
+        ],
       ),
     );
   }

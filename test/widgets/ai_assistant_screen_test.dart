@@ -349,6 +349,81 @@ void main() {
       expect(ai.requests.last.message, ai.requests.first.message);
     });
 
+    testWidgets(
+      'error setelah riwayat percakapan tetap menampilkan Coba Lagi dan mengulang prompt terakhir aman di 320px + TextScaler 2.0',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final ai = FakeAiService();
+        await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('ai_prompt_0')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('ai_prompt_0')));
+        await tester.pump();
+        ai.completeLast(_success);
+        await tester.pumpAndSettle();
+        expect(find.text(_success.reply), findsOneWidget);
+
+        final input = find.byKey(const Key('ai_input_field'));
+        await tester.ensureVisible(input);
+        await tester.enterText(input, 'Kenapa minggu ini boros?');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+        expect(ai.requests, hasLength(2));
+        ai.completeLast(_timeout);
+        await tester.pumpAndSettle();
+
+        expect(find.text(_success.reply), findsOneWidget);
+        expect(find.byKey(const Key('ai_retry_button')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.ensureVisible(find.byKey(const Key('ai_retry_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('ai_retry_button')));
+        await tester.tap(
+          find.byKey(const Key('ai_retry_button')),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+
+        expect(ai.requests, hasLength(3));
+        expect(ai.requests.last.message, 'Kenapa minggu ini boros?');
+        expect(ai.requests.last.history, hasLength(2));
+        ai.completeLast(_success);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kenapa minggu ini boros?'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('error server non-retryable tetap menampilkan Coba Lagi', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(320, 640));
+      final ai = FakeAiService();
+      await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('ai_prompt_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ai_prompt_0')));
+      await tester.pump();
+      ai.completeLast(
+        const AiChatError(
+          code: 'SERVER_ERROR',
+          message: 'Server asisten bermasalah. Coba lagi sebentar.',
+          retryable: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('ai_retry_button')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Buka Statistik menutup layar dan memanggil callback', (
       tester,
     ) async {
@@ -653,6 +728,51 @@ void main() {
           find.text('Mengevaluasi tren & peluang hemat terbaik'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'guardrail klien menolak input tidak bermakna tanpa request dan aman di 320px + TextScaler 2.0',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final ai = FakeAiService();
+        await tester.pumpWidget(_buildApp(ai: ai, largeText: true));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('ai_input_field')),
+          '???',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+
+        expect(ai.requests, isEmpty);
+        expect(find.byKey(const Key('ai_prompt_validation')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.enterText(
+          find.byKey(const Key('ai_input_field')),
+          '   ',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+        expect(ai.requests, isEmpty);
+        expect(find.byKey(const Key('ai_prompt_validation')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.enterText(
+          find.byKey(const Key('ai_input_field')),
+          List<String>.filled(1001, 'x').join(),
+        );
+        await tester.pump();
+
+        expect(find.byKey(const Key('ai_input_counter')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+        expect(ai.requests, isEmpty);
+        expect(tester.takeException(), isNull);
       },
     );
 

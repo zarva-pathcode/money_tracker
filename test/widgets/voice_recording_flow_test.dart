@@ -99,16 +99,20 @@ class _FakeSpeech {
     },
     localesLoader: () async => const ['en_US', 'id_ID'],
     listenStarter: ({
-      required void Function(String text) onResult,
+      required void Function(String text, bool isFinal) onResult,
       required String? localeId,
       required bool cancelOnError,
+      required bool holdToTalk,
+      void Function(double level)? onSoundLevel,
     }) async {
       listenCalls++;
       latestLocale = localeId;
+      latestHoldToTalk = holdToTalk;
       emit = onResult;
+      emitSoundLevel = onSoundLevel;
       final transcript = autoTranscript;
       if (transcript != null) {
-        onResult(transcript);
+        onResult(transcript, true);
       }
     },
     stopInvoker: () async {
@@ -120,11 +124,19 @@ class _FakeSpeech {
   );
 
   void Function(stt.SpeechRecognitionError)? pluginError;
-  void Function(String)? emit;
+  void Function(String text, bool isFinal)? emit;
+  void Function(double level)? emitSoundLevel;
   int listenCalls = 0;
   int stopCalls = 0;
   int cancelCalls = 0;
   String? latestLocale;
+  bool? latestHoldToTalk;
+
+  void emitPartial(String text) => emit?.call(text, false);
+
+  void emitFinal(String text) => emit?.call(text, true);
+
+  void emitLevel(double level) => emitSoundLevel?.call(level);
 
   void triggerPluginError(String code) {
     pluginError?.call(stt.SpeechRecognitionError(code, true));
@@ -268,6 +280,7 @@ void main() {
     final gesture = await _holdVoiceFab(tester);
     expect(find.text('Mendengarkan...'), findsOneWidget);
     expect(speech.latestLocale, 'id_ID');
+    expect(speech.latestHoldToTalk, isTrue);
     // Overlay tidak boleh menggantung pumpAndSettle saat disableAnimations.
     await tester.pumpAndSettle();
     expect(find.text('Mendengarkan...'), findsOneWidget);
@@ -426,7 +439,6 @@ void main() {
     final harness = _VoiceHarness();
     await harness.init();
     final speech = _FakeSpeech();
-    speech.emit = null;
 
     await tester.pumpWidget(
       harness.app(
@@ -437,7 +449,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final gesture = await _holdVoiceFab(tester);
-    speech.emit?.call('beli makan siang dua puluh lima ribu');
+    speech.emitPartial('beli makan siang dua puluh lima ribu');
     await tester.pumpAndSettle();
 
     expect(find.text('Mendengarkan...'), findsOneWidget);
@@ -449,4 +461,127 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('partial live dan indikator suara tampil lalu final menyimpan', (
+    tester,
+  ) async {
+    final harness = _VoiceHarness();
+    await harness.init();
+    final speech = _FakeSpeech();
+
+    await tester.pumpWidget(
+      harness.app(MainScreen(speechService: speech.service)),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await _holdVoiceFab(tester);
+    speech.emitPartial('beli makan');
+    speech.emitLevel(8.0);
+    await tester.pump();
+
+    expect(find.text('"beli makan"'), findsOneWidget);
+    expect(find.byKey(const Key('voice_sound_level')), findsOneWidget);
+    expect(speech.latestHoldToTalk, isTrue);
+
+    speech.emitFinal('beli makan siang 25 ribu');
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final saved =
+        harness.expense.expenses
+            .where((e) => e.type == 'expense' && e.amount == 25000)
+            .toList();
+    expect(saved, hasLength(1));
+    expect(saved.single.category, 'Makanan');
+  });
+
+  testWidgets('fast-finish memakai partial saat final tidak kunjung datang', (
+    tester,
+  ) async {
+    final harness = _VoiceHarness();
+    await harness.init();
+    final speech = _FakeSpeech();
+
+    await tester.pumpWidget(
+      harness.app(MainScreen(speechService: speech.service)),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await _holdVoiceFab(tester);
+    speech.emitPartial('beli kopi 25 ribu');
+    await tester.pump();
+    await gesture.up();
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    final saved =
+        harness.expense.expenses
+            .where((e) => e.type == 'expense' && e.amount == 25000)
+            .toList();
+    expect(saved, hasLength(1));
+    expect(saved.single.category, 'Makanan');
+    expect(find.text('Mendengarkan...'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('deep link memakai mode non-tahan', (tester) async {
+    final harness = _VoiceHarness();
+    await harness.init();
+    final speech = _FakeSpeech(autoTranscript: 'gaji 5 juta');
+    app.pendingWidgetUri = Uri.parse('expenseTracker://add?voice=true');
+
+    await tester.pumpWidget(
+      harness.app(MainScreen(speechService: speech.service)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mendengarkan...'), findsOneWidget);
+    expect(speech.latestHoldToTalk, isFalse);
+
+    await tester.tap(find.text('Selesai & Simpan'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'ucapan non-transaksi ditolak dengan pesan contoh format di 320px + TextScaler 2.0',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final harness = _VoiceHarness();
+      await harness.init();
+      final speech = _FakeSpeech(autoTranscript: 'halo tes satu dua tiga');
+      final initialCount = harness.expense.expenses.length;
+
+      await tester.pumpWidget(
+        harness.app(
+          MainScreen(speechService: speech.service),
+          textScaler: const TextScaler.linear(2.0),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await _holdVoiceFab(tester);
+      expect(find.text('Mendengarkan...'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.text(
+          'Ucapan tidak dikenali sebagai transaksi. Coba ucapkan seperti: '
+          "'beli makan siang 25 ribu' atau 'gaji 5 juta'.",
+        ),
+        findsOneWidget,
+      );
+      expect(harness.expense.expenses.length, initialCount);
+      expect(find.text('Mendengarkan...'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -12,6 +12,7 @@ import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/utils/plan_amount_validator.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
 import 'package:money_tracker/features/transaction/widgets/modern_input_field.dart';
@@ -73,9 +74,11 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
     final editingPlan = widget.planToEdit;
     if (editingPlan != null) {
       _titleController.text = editingPlan.title;
-      _targetAmountController.text = Formatters.formatNumberInput(
-        editingPlan.targetAmount.toInt().toString(),
-      );
+      final targetAmount = editingPlan.targetAmount;
+      _targetAmountController.text =
+          targetAmount.isFinite && targetAmount > 0
+              ? Formatters.formatNumberInput(targetAmount.toInt().toString())
+              : '';
       _selectedColor = Color(editingPlan.colorValue);
       _selectedIcon = Constants.getPlanIcon(editingPlan.iconCodePoint);
     }
@@ -225,12 +228,15 @@ class _AddPlanScreenState extends State<AddPlanScreen> {
             ? Formatters.parseFormattedNumber(initialAmountText)
             : 0.0;
 
-    if (title.isEmpty || targetAmount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Judul dan Target (lebih dari 0) harus diisi'),
-        ),
-      );
+    final targetError = MoneyAmountValidator.validatePositive(targetAmount);
+    if (title.isEmpty || targetError != null) {
+      final message =
+          title.isEmpty
+              ? 'Judul dan Target (lebih dari 0) harus diisi'
+              : targetError!;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       return false;
     }
 

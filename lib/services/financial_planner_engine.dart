@@ -204,6 +204,10 @@ class FinancialPlannerEngine {
       categoryBudgets: categoryBudgets,
       rationale: draft.rationale,
       actionSteps: draft.actionSteps,
+      framework: draft.framework,
+      tradeOff: draft.tradeOff,
+      categoryRationales: draft.categoryRationales,
+      lockedCategories: draft.lockedCategories,
     );
   }
 

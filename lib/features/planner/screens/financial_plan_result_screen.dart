@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/features/ai/screens/ai_assistant_screen.dart';
 import 'package:money_tracker/models/financial_plan.dart';
 import 'package:money_tracker/providers/financial_plan_provider.dart';
+import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
@@ -15,6 +16,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/plan_allocation_editor_sheet.dart';
 import '../widgets/planner_ui_parts.dart';
 import 'planner_onboarding_navigator.dart';
 
@@ -44,32 +46,67 @@ class FinancialPlanResultScreen extends StatefulWidget {
 
 class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
   late String _selectedOptionId;
+  late FinancialPlanProfile _profile;
 
   @override
   void initState() {
     super.initState();
+    _profile = widget.profile;
     _selectedOptionId =
-        widget.profile.selectedOption?.id ??
-        (widget.profile.options.isNotEmpty
-            ? widget.profile.options.first.id
-            : '');
+        _profile.selectedOption?.id ??
+        (_profile.options.isNotEmpty ? _profile.options.first.id : '');
   }
 
   FinancialPlanOption? get _selectedOption {
-    for (final opt in widget.profile.options) {
+    for (final opt in _profile.options) {
       if (opt.id == _selectedOptionId) return opt;
     }
-    return widget.profile.options.isNotEmpty
-        ? widget.profile.options.first
-        : null;
+    return _profile.options.isNotEmpty ? _profile.options.first : null;
+  }
+
+  Future<void> _openManualEditor() async {
+    final selected = _selectedOption;
+    if (selected == null) return;
+    final optionForEdit =
+        selected.lockedCategories.isEmpty &&
+                _profile.lockedCategories.isNotEmpty
+            ? selected.copyWith(lockedCategories: _profile.lockedCategories)
+            : selected;
+    final edited = await showPlanAllocationEditorSheet(
+      context,
+      option: optionForEdit,
+      input: _profile.input,
+      diagnosis: _profile.diagnosis,
+    );
+    if (!mounted || edited == null) return;
+    setState(() {
+      final updatedOptions = _profile.options
+          .map((opt) => opt.id == edited.option.id ? edited.option : opt)
+          .toList(growable: false);
+      _profile = _profile.copyWith(
+        options: updatedOptions,
+        lockedCategories: edited.option.lockedCategories,
+      );
+    });
   }
 
   Future<void> _applyPlan() async {
     final provider = context.read<FinancialPlanProvider>();
+    PlanProvider? fallbackPlanProvider;
+    if (!provider.handlesSavingsGoalSync) {
+      try {
+        fallbackPlanProvider = context.read<PlanProvider>();
+      } on ProviderNotFoundException {
+        fallbackPlanProvider = null;
+      }
+    }
     await provider.applyPlan(
-      widget.profile,
+      _profile,
       selectedOptionId: _selectedOptionId,
     );
+    if (!provider.handlesSavingsGoalSync && fallbackPlanProvider != null) {
+      await fallbackPlanProvider.syncFinancialPlannerGoal(_profile.input);
+    }
     if (!mounted) return;
     if (widget.isOnboardingFlow) {
       await PlannerOnboardingNavigator.completeAndGoHome(
@@ -92,7 +129,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
   }
 
   Future<void> _openAiDeepDive(NumberFormat currency) async {
-    final diag = widget.profile.diagnosis;
+    final diag = _profile.diagnosis;
     final opt = _selectedOption;
     final prompt =
         diag.isDeficit
@@ -142,7 +179,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
     final isApplying = context.select<FinancialPlanProvider, bool>(
       (p) => p.isApplying,
     );
-    final diag = widget.profile.diagnosis;
+    final diag = _profile.diagnosis;
     final selectedOpt = _selectedOption;
 
     return Scaffold(
@@ -182,8 +219,8 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
                     _SourceBadgeBanner(
-                      isAiPersonalized: widget.profile.isAiPersonalized,
-                      meta: widget.profile.meta,
+                      isAiPersonalized: _profile.isAiPersonalized,
+                      meta: _profile.meta,
                       onRepersonalize: widget.onRepersonalize,
                     ),
                     const SizedBox(height: 14),
@@ -192,7 +229,7 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                       child: _DiagnosisHeroCard(
                         diagnosis: diag,
                         currentEmergencyFund:
-                            widget.profile.input.currentEmergencyFund,
+                            _profile.input.currentEmergencyFund,
                         currency: currency,
                       ),
                     ),
@@ -218,23 +255,22 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                       const SizedBox(height: 10),
                       for (
                         var i = 0;
-                        i < widget.profile.options.length;
+                        i < _profile.options.length;
                         i++
                       ) ...[
                         if (i > 0) const SizedBox(height: 10),
                         StaggeredEntrance(
                           index: i + 1,
                           child: _OptionCard(
-                            option: widget.profile.options[i],
+                            option: _profile.options[i],
                             selected:
-                                widget.profile.options[i].id ==
-                                _selectedOptionId,
+                                _profile.options[i].id == _selectedOptionId,
                             currency: currency,
                             onTap:
                                 () => setState(
                                   () =>
                                       _selectedOptionId =
-                                          widget.profile.options[i].id,
+                                          _profile.options[i].id,
                                 ),
                           ),
                         ),
@@ -242,10 +278,11 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                       if (selectedOpt != null) ...[
                         const SizedBox(height: 16),
                         StaggeredEntrance(
-                          index: widget.profile.options.length + 1,
+                          index: _profile.options.length + 1,
                           child: _SelectedStrategyDetailCard(
                             option: selectedOpt,
                             currency: currency,
+                            onEditManual: _openManualEditor,
                           ),
                         ),
                       ],
@@ -1059,6 +1096,32 @@ class _OptionCard extends StatelessWidget {
                 style: const TextStyle(color: AppTheme.slateText, fontSize: 12),
               ),
             ],
+            if (option.framework != null &&
+                !option.framework!.isEmpty &&
+                option.framework!.name.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: Key('planner_option_framework_${option.id}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.emeraldTint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Kerangka: ${option.framework!.name}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.emeraldPositive,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             PlannerAllocationBar(
               fixedAmount: option.fixedAmount,
@@ -1087,10 +1150,12 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
   const _SelectedStrategyDetailCard({
     required this.option,
     required this.currency,
+    required this.onEditManual,
   });
 
   final FinancialPlanOption option;
   final NumberFormat currency;
+  final VoidCallback onEditManual;
 
   @override
   Widget build(BuildContext context) {
@@ -1124,6 +1189,118 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
                 color: AppTheme.slateText,
                 fontSize: 12.5,
                 height: 18 / 12.5,
+              ),
+            ),
+          ],
+          if (option.framework != null && !option.framework!.isEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('planner_framework_card'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.white.withValues(alpha: 0.76),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.trackNeutral),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        'Kenapa seperti ini?',
+                        style: TextStyle(
+                          color: AppTheme.deepInk,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (option.framework!.name.trim().isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.emeraldTint,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            option.framework!.name,
+                            style: const TextStyle(
+                              color: AppTheme.emeraldPositive,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (option.framework!.basis.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      option.framework!.basis,
+                      key: const Key('planner_framework_basis'),
+                      style: const TextStyle(
+                        color: AppTheme.slateText,
+                        fontSize: 12,
+                        height: 17 / 12,
+                      ),
+                    ),
+                  ],
+                  if (option.framework!.whyItFits.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Cocok untukmu: ${option.framework!.whyItFits}',
+                      key: const Key('planner_framework_why'),
+                      style: const TextStyle(
+                        color: AppTheme.deepInk,
+                        fontSize: 12,
+                        height: 17 / 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          if (option.tradeOff.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('planner_tradeoff_box'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.amberTint.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppTheme.amberWarning.withValues(alpha: 0.28),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Trade-off',
+                    style: TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    option.tradeOff,
+                    style: const TextStyle(
+                      color: AppTheme.deepInk,
+                      fontSize: 12,
+                      height: 17 / 12,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1167,6 +1344,22 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
                 ),
               ),
           ],
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const Key('planner_manual_edit_button'),
+            onPressed: onEditManual,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.deepInk,
+              minimumSize: const Size.fromHeight(44),
+              side: const BorderSide(color: AppTheme.trackNeutral),
+              shape: const StadiumBorder(),
+            ),
+            child: const Text(
+              'Ubah Porsi Manual',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
           Divider(
             height: 24,
             color: AppTheme.trackNeutral.withValues(alpha: 0.7),
@@ -1186,6 +1379,7 @@ class _SelectedStrategyDetailCard extends StatelessWidget {
               amount: entry.value,
               totalSpending: totalSpending,
               currency: currency,
+              rationale: option.rationaleForCategory(entry.key),
             ),
             const SizedBox(height: 8),
           ],
@@ -1201,12 +1395,14 @@ class _CategoryBudgetRow extends StatelessWidget {
     required this.amount,
     required this.totalSpending,
     required this.currency,
+    this.rationale,
   });
 
   final String category;
   final int amount;
   final int totalSpending;
   final NumberFormat currency;
+  final String? rationale;
 
   @override
   Widget build(BuildContext context) {
@@ -1232,12 +1428,12 @@ class _CategoryBudgetRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
+                    flex: 3,
                     child: Text(
                       category,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppTheme.deepInk,
@@ -1246,13 +1442,25 @@ class _CategoryBudgetRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    currency.format(amount),
-                    style: const TextStyle(
-                      color: AppTheme.deepInk,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: AppTheme.tabularFigures,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          currency.format(amount),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: AppTheme.deepInk,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1271,6 +1479,18 @@ class _CategoryBudgetRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (rationale != null && rationale!.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  rationale!,
+                  key: Key('planner_category_rationale_$category'),
+                  style: const TextStyle(
+                    color: AppTheme.slateText,
+                    fontSize: 11.5,
+                    height: 16 / 11.5,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

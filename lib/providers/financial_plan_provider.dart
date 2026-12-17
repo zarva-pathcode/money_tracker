@@ -9,16 +9,21 @@ import '../services/gateway_planner_service.dart';
 typedef ApplyCategoryBudgetsCallback =
     Future<void> Function(Map<String, int> categoryBudgets);
 
+typedef ApplySavingsGoalCallback =
+    Future<void> Function(FinancialPlanCoreInput input);
+
 /// Mengelola state Hybrid Smart Financial Planner (aktif, draf, AI, & sinkronisasi).
 class FinancialPlanProvider extends ChangeNotifier {
   FinancialPlanProvider({
     required FinancialPlanStorageService storage,
     required PlannerAiService aiService,
     ApplyCategoryBudgetsCallback? onApplyCategoryBudgets,
+    ApplySavingsGoalCallback? onApplySavingsGoal,
     DateTime Function()? now,
   }) : _storage = storage,
        _aiService = aiService,
        _onApplyCategoryBudgets = onApplyCategoryBudgets,
+       _onApplySavingsGoal = onApplySavingsGoal,
        _now = now ?? DateTime.now {
     _ready = load();
   }
@@ -26,6 +31,7 @@ class FinancialPlanProvider extends ChangeNotifier {
   final FinancialPlanStorageService _storage;
   final PlannerAiService _aiService;
   final ApplyCategoryBudgetsCallback? _onApplyCategoryBudgets;
+  final ApplySavingsGoalCallback? _onApplySavingsGoal;
   final DateTime Function() _now;
 
   FinancialPlanProfile? _activePlan;
@@ -40,6 +46,8 @@ class FinancialPlanProvider extends ChangeNotifier {
   Future<void> get ready => _ready;
   bool get isLoading => _isLoading;
   bool get isApplying => _isApplying;
+  bool get handlesSavingsGoalSync => _onApplySavingsGoal != null;
+  bool get handlesCategoryBudgetSync => _onApplyCategoryBudgets != null;
 
   Future<void> load() async {
     final loadedPlan = await _storage.loadActivePlan();
@@ -157,17 +165,25 @@ class FinancialPlanProvider extends ChangeNotifier {
     _notify();
     try {
       final now = _now();
-      final updated = profile.copyWith(
-        selectedOptionId: selectedOptionId,
+      final selected = profile.copyWith(selectedOptionId: selectedOptionId);
+      final chosen = selected.selectedOption;
+      final nextLocked =
+          chosen != null && chosen.lockedCategories.isNotEmpty
+              ? chosen.lockedCategories
+              : profile.lockedCategories;
+      final updated = selected.copyWith(
         updatedAt: now,
+        lockedCategories: nextLocked,
       );
       await _storage.saveActivePlan(updated);
       await _storage.clearDraft();
       _activePlan = updated;
       _draft = null;
-      final chosen = updated.selectedOption;
       if (chosen != null && _onApplyCategoryBudgets != null) {
         await _onApplyCategoryBudgets(chosen.categoryBudgets);
+      }
+      if (_onApplySavingsGoal != null) {
+        await _onApplySavingsGoal(updated.input);
       }
     } finally {
       if (!_disposed) {

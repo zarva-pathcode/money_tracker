@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:money_tracker/themes/app_motion.dart';
 
-/// Tema utama aplikasi Money Tracker v2:
+/// Tema utama aplikasi Monera v2:
 /// Sistem warna 60-30-10 (Ivory Fog · Deep Ink · Electric Cobalt)
 /// dengan tipografi Plus Jakarta Sans dan tabular numerals untuk angka rupiah.
 class AppTheme {

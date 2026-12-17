@@ -4,7 +4,12 @@ import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
 /// Aksi eksplisit yang dipilih user saat kuota AI habis atau koneksi gagal.
-enum PlannerQuotaWarningAction { saveDraft, openByok, continueStandard }
+enum PlannerQuotaWarningAction {
+  retry,
+  saveDraft,
+  openByok,
+  continueStandard,
+}
 
 /// Menampilkan peringatan eksplisit saat AI tidak tersedia (kuota habis/offline).
 Future<PlannerQuotaWarningAction?> showPlannerQuotaWarningSheet(
@@ -25,7 +30,7 @@ Future<PlannerQuotaWarningAction?> showPlannerQuotaWarningSheet(
   );
 }
 
-class _PlannerQuotaWarningSheet extends StatelessWidget {
+class _PlannerQuotaWarningSheet extends StatefulWidget {
   const _PlannerQuotaWarningSheet({
     required this.isQuotaExhausted,
     this.detailMessage,
@@ -35,7 +40,23 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
   final String? detailMessage;
 
   @override
+  State<_PlannerQuotaWarningSheet> createState() =>
+      _PlannerQuotaWarningSheetState();
+}
+
+class _PlannerQuotaWarningSheetState
+    extends State<_PlannerQuotaWarningSheet> {
+  bool _isHandling = false;
+
+  void _choose(PlannerQuotaWarningAction action) {
+    if (_isHandling) return;
+    setState(() => _isHandling = true);
+    Navigator.of(context).pop(action);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isQuotaExhausted = widget.isQuotaExhausted;
     final title =
         isQuotaExhausted
             ? 'Kuota Harian AI Habis'
@@ -45,7 +66,7 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
             ? 'Kuota harian AI aplikasi sudah habis. Pertanyaan pendalaman AI '
                 'tidak tersedia saat ini, dan hasil tanpa AI akan bersifat '
                 'generik/standar berdasarkan rumus arus kas.'
-            : (detailMessage ??
+            : (widget.detailMessage ??
                 'Koneksi ke layanan AI gagal. Pertanyaan pendalaman AI tidak '
                     'tersedia, dan hasil tanpa AI akan bersifat generik/standar.');
 
@@ -131,16 +152,48 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('planner_warn_open_byok'),
-              onPressed:
-                  () => Navigator.of(
-                    context,
-                  ).pop(PlannerQuotaWarningAction.openByok),
+            FilledButton.icon(
+              key: const Key('planner_warn_retry'),
+              onPressed: _isHandling
+                  ? null
+                  : () => _choose(PlannerQuotaWarningAction.retry),
+              icon:
+                  _isHandling
+                      ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.white,
+                        ),
+                      )
+                      : const HugeIcon(
+                        icon: HugeIcons.strokeRoundedRefresh01,
+                        size: 16,
+                        color: AppTheme.white,
+                      ),
+              label: const Text(
+                'Coba Lagi',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.electricCobalt,
                 foregroundColor: AppTheme.white,
                 minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const Key('planner_warn_open_byok'),
+              onPressed:
+                  _isHandling
+                      ? null
+                      : () => _choose(PlannerQuotaWarningAction.openByok),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.deepInk,
+                minimumSize: const Size.fromHeight(46),
                 shape: const StadiumBorder(),
               ),
               child: const Text(
@@ -153,9 +206,9 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
             OutlinedButton(
               key: const Key('planner_warn_save_draft'),
               onPressed:
-                  () => Navigator.of(
-                    context,
-                  ).pop(PlannerQuotaWarningAction.saveDraft),
+                  _isHandling
+                      ? null
+                      : () => _choose(PlannerQuotaWarningAction.saveDraft),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.deepInk,
                 minimumSize: const Size.fromHeight(46),
@@ -171,9 +224,9 @@ class _PlannerQuotaWarningSheet extends StatelessWidget {
             TextButton(
               key: const Key('planner_warn_standard_mode'),
               onPressed:
-                  () => Navigator.of(
-                    context,
-                  ).pop(PlannerQuotaWarningAction.continueStandard),
+                  _isHandling
+                      ? null
+                      : () => _choose(PlannerQuotaWarningAction.continueStandard),
               style: TextButton.styleFrom(
                 foregroundColor: AppTheme.slateText,
                 minimumSize: const Size.fromHeight(44),

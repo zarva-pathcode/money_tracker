@@ -5,6 +5,7 @@ import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 
 class SubscriptionFormSheet extends StatefulWidget {
   final Subscription? initial;
@@ -81,8 +82,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       setState(() => _error = 'Nama langganan wajib diisi');
       return;
     }
-    if (amount <= 0) {
-      setState(() => _error = 'Nominal harus lebih dari 0');
+    final amountError = MoneyAmountValidator.validatePositive(
+      amount,
+      emptyMessage: 'Nominal harus lebih dari 0',
+    );
+    if (amountError != null) {
+      setState(() => _error = amountError);
       return;
     }
 

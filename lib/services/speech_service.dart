@@ -47,10 +47,14 @@ typedef SpeechLocalesLoader = Future<List<String>> Function();
 
 typedef SpeechListenStarter =
     Future<void> Function({
-      required void Function(String text) onResult,
+      required void Function(String text, bool isFinal) onResult,
       required String? localeId,
       required bool cancelOnError,
+      required bool holdToTalk,
+      void Function(double level)? onSoundLevel,
     });
+
+typedef SpeechSoundLevelListener = void Function(double level);
 
 typedef SpeechStopper = Future<void> Function();
 typedef SpeechCanceller = Future<void> Function();
@@ -108,13 +112,23 @@ class SpeechService {
   late final SpeechStopper _stopInvoker;
   late final SpeechCanceller _cancelInvoker;
 
+  static const Duration finishGraceWindow = Duration(milliseconds: 500);
+  static const Duration _soundLevelThrottle = Duration(milliseconds: 50);
+
   bool _isInitialized = false;
   bool _isListening = false;
   int _sessionId = 0;
   int? _activeSessionId;
   String _latestText = '';
+  String _latestPartialTranscript = '';
+  bool _latestResultIsFinal = false;
+  Completer<String>? _finalWaiter;
+  Timer? _finishGraceTimer;
+  Future<SpeechInitResult>? _initFuture;
   void Function(String? error)? _activeOnError;
   void Function(String status)? _activeOnStatus;
+  void Function(double level)? _activeOnSoundLevel;
+  DateTime? _lastSoundLevelAt;
 
   static const List<String> _preferredLocales = [
     'id_ID',
@@ -126,11 +140,43 @@ class SpeechService {
   bool get isListening => _isListening;
   bool get isAvailable => _isInitialized;
   String get latestTranscript => _latestText;
+  String get latestPartialTranscript => _latestPartialTranscript;
+
+  /// Pre-warm aman: hanya inisialisasi bila izin mikrofon sudah granted.
+  ///
+  /// Tidak memanggil permintaan izin popup; jika izin belum ada, pemanggilan
+  /// dilewati dan akan ditangani saat pengguna menekan tombol rekam.
+  Future<bool> prewarmIfPermitted() async {
+    if (_isInitialized) return true;
+
+    bool granted;
+    try {
+      granted = await _permissionCheck();
+    } catch (error, stackTrace) {
+      AppLogger.warn('SPEECH', 'Pre-warm cek izin mikrofon gagal', error);
+      AppLogger.debug('SPEECH', stackTrace.toString());
+      return false;
+    }
+    if (!granted) return false;
+
+    final result = await initializeWithStatus();
+    return result.isReady;
+  }
 
   /// Inisialisasi dengan status bertipe agar UI bisa membedakan izin vs layanan.
-  Future<SpeechInitResult> initializeWithStatus() async {
-    if (_isInitialized) return SpeechInitResult.ready;
+  Future<SpeechInitResult> initializeWithStatus() {
+    if (_isInitialized) return Future.value(SpeechInitResult.ready);
+    final pending = _initFuture;
+    if (pending != null) return pending;
 
+    final future = _initializeWithStatusInternal().whenComplete(() {
+      _initFuture = null;
+    });
+    _initFuture = future;
+    return future;
+  }
+
+  Future<SpeechInitResult> _initializeWithStatusInternal() async {
     bool permissionGranted;
     try {
       permissionGranted = await _permissionCheck();
@@ -171,6 +217,7 @@ class SpeechService {
       _isListening = false;
       return;
     }
+    _completePendingFinish();
     _isListening = false;
     _activeSessionId = null;
     _clearCallbacks();
@@ -181,7 +228,44 @@ class SpeechService {
     if (status == 'done' || status == 'notListening') {
       _isListening = false;
     }
+    if (status == 'done') {
+      _latestResultIsFinal = true;
+      _completePendingFinish();
+    }
     _activeOnStatus?.call(status);
+  }
+
+  void _handleSoundLevel(double rawLevel) {
+    final callback = _activeOnSoundLevel;
+    if (callback == null || !_isListening || _activeSessionId == null) return;
+
+    final normalized =
+        rawLevel.isFinite ? (rawLevel / 10).clamp(0.0, 1.0).toDouble() : 0.0;
+    final now = DateTime.now();
+    final last = _lastSoundLevelAt;
+    if (last != null && now.difference(last) < _soundLevelThrottle) return;
+    _lastSoundLevelAt = now;
+    callback(normalized);
+  }
+
+  void _completePendingFinish() {
+    _finishGraceTimer?.cancel();
+    _finishGraceTimer = null;
+    final waiter = _finalWaiter;
+    _finalWaiter = null;
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete(_latestText);
+    }
+  }
+
+  void _cancelPendingFinish({String completeWith = ''}) {
+    _finishGraceTimer?.cancel();
+    _finishGraceTimer = null;
+    final waiter = _finalWaiter;
+    _finalWaiter = null;
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete(completeWith);
+    }
   }
 
   Future<String?> _resolveLocaleId() async {
@@ -213,20 +297,24 @@ class SpeechService {
   }
 
   Future<void> _startNativeListen({
-    required void Function(String text) onResult,
+    required void Function(String text, bool isFinal) onResult,
     required String? localeId,
     required bool cancelOnError,
+    required bool holdToTalk,
+    void Function(double level)? onSoundLevel,
   }) async {
     await _speech.listen(
       onResult: (result) {
-        if (result.recognizedWords.isNotEmpty) {
-          onResult(result.recognizedWords);
-        }
+        onResult(result.recognizedWords, result.finalResult);
       },
+      onSoundLevelChange:
+          onSoundLevel == null ? null : (level) => onSoundLevel(level),
       listenOptions: stt.SpeechListenOptions(
         localeId: localeId,
         cancelOnError: cancelOnError,
         listenMode: stt.ListenMode.confirmation,
+        partialResults: true,
+        pauseFor: holdToTalk ? null : const Duration(seconds: 2),
       ),
     );
   }
@@ -235,6 +323,8 @@ class SpeechService {
     required void Function(String text) onResult,
     void Function(String? error)? onError,
     void Function(String status)? onStatus,
+    void Function(double level)? onSoundLevel,
+    bool holdToTalk = false,
   }) async {
     if (_isListening) return;
 
@@ -243,25 +333,43 @@ class SpeechService {
       return;
     }
 
+    _cancelPendingFinish();
     final session = ++_sessionId;
     _activeSessionId = session;
     _isListening = true;
     _latestText = '';
+    _latestPartialTranscript = '';
+    _latestResultIsFinal = false;
+    _lastSoundLevelAt = null;
     _activeOnError = onError;
     _activeOnStatus = onStatus;
+    _activeOnSoundLevel = onSoundLevel;
 
     try {
       final localeId = await _resolveLocaleId();
       if (_activeSessionId != session || !_isListening) return;
 
       await _listenStarter(
-        onResult: (text) {
+        onResult: (text, isFinal) {
           if (_activeSessionId != session) return;
-          _latestText = text;
-          onResult(text);
+          if (_latestResultIsFinal && !isFinal) return;
+
+          final trimmed = text.trim();
+          if (trimmed.isNotEmpty) {
+            _latestText = text;
+            _latestPartialTranscript = text;
+            onResult(text);
+          }
+          if (isFinal) {
+            _latestResultIsFinal = true;
+            _completePendingFinish();
+          }
         },
         localeId: localeId,
         cancelOnError: true,
+        holdToTalk: holdToTalk,
+        onSoundLevel:
+            onSoundLevel == null ? null : (level) => _handleSoundLevel(level),
       );
     } catch (error, stackTrace) {
       if (_activeSessionId != session) return;
@@ -274,39 +382,86 @@ class SpeechService {
     }
   }
 
-  /// Menghentikan sesi dengar dan mengembalikan transkrip terakhir.
+  /// Menghentikan sesi dengar dengan grace window untuk finalResult.
   Future<String> stopListening() async {
     final previous = _latestText;
     final session = _activeSessionId;
     _isListening = false;
     if (!_isInitialized || session == null) {
+      _cancelPendingFinish();
       _clearCallbacks();
       _activeSessionId = null;
-      return previous;
+      return previous.trim();
     }
 
+    if (_latestResultIsFinal) {
+      unawaited(_invokeStopSafely());
+      if (_activeSessionId == session) {
+        _activeSessionId = null;
+        _clearCallbacks();
+      }
+      final latest = _latestText.trim();
+      return latest.isEmpty ? previous.trim() : latest;
+    }
+
+    final waiter = Completer<String>();
+    _finalWaiter = waiter;
+    var timedOut = false;
+    _finishGraceTimer?.cancel();
+    final timer = Timer(finishGraceWindow, () {
+      timedOut = true;
+      final partial = _latestText.trim();
+      if (_activeSessionId == session) {
+        _activeSessionId = null;
+        _clearCallbacks();
+      }
+      if (!waiter.isCompleted) waiter.complete(partial);
+    });
+    _finishGraceTimer = timer;
+
+    unawaited(_invokeStopSafely());
+
+    String result;
     try {
-      await _stopInvoker();
-    } catch (error, stackTrace) {
-      AppLogger.warn('SPEECH', 'Gagal menghentikan rekaman', error);
-      AppLogger.debug('SPEECH', stackTrace.toString());
+      result = await waiter.future;
+    } finally {
+      timer.cancel();
+      if (identical(_finishGraceTimer, timer)) _finishGraceTimer = null;
+      if (identical(_finalWaiter, waiter)) _finalWaiter = null;
     }
 
     if (_activeSessionId == session) {
       _activeSessionId = null;
       _clearCallbacks();
     }
-    final latest = _latestText.trim();
-    return latest.isEmpty ? previous : latest;
+    if (timedOut) {
+      unawaited(_safeCancel());
+    }
+
+    final latest = result.trim();
+    return latest.isEmpty ? previous.trim() : latest;
+  }
+
+  Future<void> _invokeStopSafely() async {
+    try {
+      await _stopInvoker();
+    } catch (error, stackTrace) {
+      AppLogger.warn('SPEECH', 'Gagal menghentikan rekaman', error);
+      AppLogger.debug('SPEECH', stackTrace.toString());
+    }
   }
 
   /// Membatalkan sesi tanpa menyimpan transkrip dan mengabaikan callback telat.
   Future<void> cancelListening() async {
     _sessionId++;
+    _cancelPendingFinish();
     final shouldCancel = _isInitialized;
     _isListening = false;
     _activeSessionId = null;
     _latestText = '';
+    _latestPartialTranscript = '';
+    _latestResultIsFinal = false;
+    _lastSoundLevelAt = null;
     _clearCallbacks();
     if (!shouldCancel) return;
     try {
@@ -329,6 +484,7 @@ class SpeechService {
   void _clearCallbacks() {
     _activeOnError = null;
     _activeOnStatus = null;
+    _activeOnSoundLevel = null;
   }
 
   /// Memetakan kode error STT plugin ke pesan Bahasa Indonesia yang ramah.
@@ -370,9 +526,13 @@ class SpeechService {
 
   void dispose() {
     _sessionId++;
+    _cancelPendingFinish();
     _isListening = false;
     _activeSessionId = null;
     _latestText = '';
+    _latestPartialTranscript = '';
+    _latestResultIsFinal = false;
+    _lastSoundLevelAt = null;
     _clearCallbacks();
     _isInitialized = false;
     // Pastikan plugin tetap dibersihkan walau inisialisasi belum selesai.

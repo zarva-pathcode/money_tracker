@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
@@ -67,10 +68,12 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.expense.title);
+    final initialAmount = widget.expense.amount;
     _amountController = TextEditingController(
-      text: Formatters.formatNumberInput(
-        widget.expense.amount.round().toString(),
-      ),
+      text:
+          initialAmount.isFinite && initialAmount > 0
+              ? Formatters.formatNumberInput(initialAmount.round().toString())
+              : '',
     );
     _numericInput = NumericInputController(controller: _amountController);
     _selectedCategory = widget.expense.category;
@@ -426,10 +429,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
 
   Future<bool> _performSave() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Jumlah harus lebih dari 0")),
-      );
+    final amountError = MoneyAmountValidator.validatePositive(amount);
+    if (amountError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(amountError)));
       return false;
     }
 

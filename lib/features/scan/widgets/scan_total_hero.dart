@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/utils/rupiah_input_formatter.dart';
 import 'package:money_tracker/utils/rupiah_input_parser.dart';
 import '../widgets/scan_confidence_badge.dart';
@@ -52,10 +53,18 @@ class _ScanTotalHeroState extends State<ScanTotalHero> {
 
   void _confirmEditing() {
     final val = RupiahInputParser.parse(_amountController.text);
-    if (val != null && val > 0) {
-      widget.onAmountEdited(val);
+    final error =
+        val == null
+            ? MoneyAmountValidator.invalidMessage
+            : MoneyAmountValidator.validatePositive(val);
+    if (error == null) {
+      widget.onAmountEdited(val!);
       setState(() => _editingAmount = false);
+      return;
     }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(error)));
   }
 
   @override

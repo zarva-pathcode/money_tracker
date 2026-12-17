@@ -49,6 +49,10 @@ class HybridOcrService implements ReceiptOcrService {
     } on ReceiptOcrCancelled {
       rethrow;
     } on ReceiptOcrException catch (error) {
+      if (!error.allowFallback ||
+          error.code == ReceiptOcrException.notReceiptCode) {
+        rethrow;
+      }
       final reason =
           error.fallbackReason.trim().isEmpty
               ? 'Mode offline/lokal'

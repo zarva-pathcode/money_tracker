@@ -28,10 +28,19 @@ class LocalOcrService implements ReceiptOcrService {
       }
     }
     final rawText = await _textReader(imagePath, precomputedPass0Text: pass0);
+    final total = ReceiptParser.parseFromRawText(rawText);
+    if (!ReceiptParser.isLikelyReceiptText(rawText, total: total)) {
+      throw const ReceiptOcrException(
+        code: ReceiptOcrException.notReceiptCode,
+        message: ReceiptOcrException.notReceiptMessage,
+        fallbackReason: '',
+        allowFallback: false,
+      );
+    }
     return ReceiptOcrResult(
       source: ReceiptOcrSource.local,
       merchant: _firstMeaningfulLine(rawText),
-      total: ReceiptParser.parseFromRawText(rawText),
+      total: total,
       rawOcrText: rawText,
     );
   }

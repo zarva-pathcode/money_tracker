@@ -8,6 +8,7 @@ import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/features/transaction/widgets/numeric_keyboard.dart';
@@ -106,10 +107,11 @@ class _WithdrawFundBottomSheetState extends State<WithdrawFundBottomSheet> {
 
   Future<bool> _performSubmit() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Jumlah harus lebih dari 0')),
-      );
+    final amountError = MoneyAmountValidator.validatePositive(amount);
+    if (amountError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(amountError)));
       return false;
     }
 

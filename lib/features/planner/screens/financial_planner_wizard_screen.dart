@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/features/settings/widgets/byok_settings_sheet.dart';
@@ -15,6 +16,8 @@ import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/app_logger.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
+import 'package:money_tracker/utils/planner_text_sanitizer.dart';
 import 'package:provider/provider.dart';
 
 import '../widgets/planner_follow_up_view.dart';
@@ -181,10 +184,12 @@ class _FinancialPlannerWizardScreenState
       monthlyDebtPayment: _parseInt(_debtPaymentCtrl),
       debtRemainingMonths: _parseInt(_debtMonthsCtrl),
       currentEmergencyFund: _parseInt(_emergencyCtrl),
-      customGoalName: _customGoalNameCtrl.text.trim(),
+      customGoalName: PlannerTextSanitizer.customGoalName(
+        _customGoalNameCtrl.text,
+      ),
       customGoalAmount: _parseInt(_customGoalAmountCtrl),
       customGoalMonths: _parseInt(_customGoalMonthsCtrl),
-      personalNotes: _notesCtrl.text.trim(),
+      personalNotes: PlannerTextSanitizer.personalNotes(_notesCtrl.text),
     );
   }
 
@@ -209,6 +214,25 @@ class _FinancialPlannerWizardScreenState
     );
   }
 
+  String? _validatePlannerAmounts() {
+    final controllers = <TextEditingController>[
+      _monthlyIncomeCtrl,
+      _minIncomeCtrl,
+      _sideIncomeCtrl,
+      _housingCtrl,
+      _familySupportCtrl,
+      _otherFixedCtrl,
+      _debtPaymentCtrl,
+      _emergencyCtrl,
+      _customGoalAmountCtrl,
+    ];
+    for (final controller in controllers) {
+      final error = MoneyAmountValidator.validateDigitsText(controller.text);
+      if (error != null) return error;
+    }
+    return null;
+  }
+
   Future<void> _nextFromStep() async {
     final collected = _collectInput();
     _input = collected;
@@ -217,6 +241,12 @@ class _FinancialPlannerWizardScreenState
       setState(
         () => _stepError = 'Isi pemasukan utama bulanan terlebih dahulu.',
       );
+      return;
+    }
+
+    final amountError = _validatePlannerAmounts();
+    if (amountError != null) {
+      setState(() => _stepError = amountError);
       return;
     }
 
@@ -238,36 +268,44 @@ class _FinancialPlannerWizardScreenState
   }
 
   Future<void> _proceedToFollowUpOrWarning() async {
+    if (!mounted) return;
     final settings = context.read<SettingsProvider>();
     final byok = context.read<ByokProvider>();
     final planner = context.read<FinancialPlanProvider>();
-
-    if (!byok.isActive && settings.lastKnownChatQuota == 0) {
-      await _handleQuotaOrOfflineWarning(isQuotaExhausted: true);
-      return;
-    }
-
-    final result = await planner.fetchFollowUp(_input);
-    if (!mounted) return;
-    switch (result) {
-      case PlannerFollowUpSuccess(:final questions):
-        setState(() {
-          _questions = questions;
-          _stepDirection = 1;
-          _step = 3;
-        });
-        await _saveCurrentDraft(3);
-      case PlannerFollowUpFailure(:final isQuotaExhausted, :final message):
-        await _handleQuotaOrOfflineWarning(
-          isQuotaExhausted: isQuotaExhausted,
-          detailMessage: message,
+    while (mounted) {
+      if (!byok.isActive && settings.lastKnownChatQuota == 0) {
+        final shouldRetry = await _handleQuotaOrOfflineWarning(
+          isQuotaExhausted: true,
         );
-      case PlannerFollowUpCancelled():
-        return;
+        if (!mounted || !shouldRetry) return;
+        continue;
+      }
+
+      final result = await planner.fetchFollowUp(_input);
+      if (!mounted) return;
+      switch (result) {
+        case PlannerFollowUpSuccess(:final questions):
+          setState(() {
+            _questions = questions;
+            _stepDirection = 1;
+            _step = 3;
+          });
+          await _saveCurrentDraft(3);
+          return;
+        case PlannerFollowUpFailure(:final isQuotaExhausted, :final message):
+          final shouldRetry = await _handleQuotaOrOfflineWarning(
+            isQuotaExhausted: isQuotaExhausted,
+            detailMessage: message,
+          );
+          if (!mounted || !shouldRetry) return;
+          continue;
+        case PlannerFollowUpCancelled():
+          return;
+      }
     }
   }
 
-  Future<void> _handleQuotaOrOfflineWarning({
+  Future<bool> _handleQuotaOrOfflineWarning({
     required bool isQuotaExhausted,
     String? detailMessage,
   }) async {
@@ -276,9 +314,11 @@ class _FinancialPlannerWizardScreenState
       isQuotaExhausted: isQuotaExhausted,
       detailMessage: detailMessage,
     );
-    if (!mounted || action == null) return;
+    if (!mounted || action == null) return false;
 
     switch (action) {
+      case PlannerQuotaWarningAction.retry:
+        return true;
       case PlannerQuotaWarningAction.saveDraft:
         try {
           await _saveCurrentDraft(_step);
@@ -290,21 +330,23 @@ class _FinancialPlannerWizardScreenState
           );
           AppLogger.debug('PLANNER', stackTrace.toString());
         }
-        if (!mounted) return;
+        if (!mounted) return false;
         if (widget.isOnboardingFlow) {
           await _skipOnboarding();
         } else {
           Navigator.of(context).pop();
         }
+        return false;
       case PlannerQuotaWarningAction.openByok:
         final changed = await showByokSettingsSheet(context);
-        if (!mounted || changed != true) return;
-        await _proceedToFollowUpOrWarning();
+        if (!mounted) return false;
+        return changed == true;
       case PlannerQuotaWarningAction.continueStandard:
         final profile = context
             .read<FinancialPlanProvider>()
             .generateStandardProfile(_input, answers: _answers);
         await _openResultScreen(profile);
+        return false;
     }
   }
 
@@ -314,20 +356,25 @@ class _FinancialPlannerWizardScreenState
     if (!mounted) return;
 
     final planner = context.read<FinancialPlanProvider>();
-    final (profile, failure) = await planner.generateAiProfile(
-      input: _input,
-      answers: answers,
-    );
-    if (!mounted) return;
-    if (profile != null) {
-      await _openResultScreen(profile);
-      return;
-    }
-    if (failure != null) {
-      await _handleQuotaOrOfflineWarning(
-        isQuotaExhausted: failure.isQuotaExhausted,
-        detailMessage: failure.message,
+    while (mounted) {
+      final (profile, failure) = await planner.generateAiProfile(
+        input: _input,
+        answers: _answers,
       );
+      if (!mounted) return;
+      if (profile != null) {
+        await _openResultScreen(profile);
+        return;
+      }
+      if (failure != null) {
+        final shouldRetry = await _handleQuotaOrOfflineWarning(
+          isQuotaExhausted: failure.isQuotaExhausted,
+          detailMessage: failure.message,
+        );
+        if (!mounted || !shouldRetry) return;
+        continue;
+      }
+      return;
     }
   }
 
@@ -941,6 +988,12 @@ class _FinancialPlannerWizardScreenState
                 TextField(
                   key: const Key('planner_custom_goal_name_field'),
                   controller: _customGoalNameCtrl,
+                  onChanged: (_) => _onFieldChanged(),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(
+                      PlannerTextSanitizer.customGoalNameMaxLength,
+                    ),
+                  ],
                   decoration: const InputDecoration(labelText: 'Nama Target'),
                 ),
                 const SizedBox(height: 10),
@@ -964,6 +1017,12 @@ class _FinancialPlannerWizardScreenState
           TextField(
             controller: _notesCtrl,
             maxLines: 2,
+            onChanged: (_) => _onFieldChanged(),
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(
+                PlannerTextSanitizer.personalNotesMaxLength,
+              ),
+            ],
             decoration: const InputDecoration(
               labelText: 'Catatan Pribadi (opsional)',
               hintText: 'Mis. ingin lebih hemat jajan kopi',

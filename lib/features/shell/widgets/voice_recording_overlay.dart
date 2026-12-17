@@ -6,6 +6,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 /// Overlay fullscreen bergaya Deep Ink Frosted Glass saat merekam suara (STT).
 class VoiceRecordingOverlay extends StatelessWidget {
   final String liveText;
+  final double soundLevel;
   final double cancelProgress;
   final bool isCancelling;
   final AnimationController pulseController;
@@ -14,6 +15,7 @@ class VoiceRecordingOverlay extends StatelessWidget {
   const VoiceRecordingOverlay({
     super.key,
     required this.liveText,
+    this.soundLevel = 0,
     required this.cancelProgress,
     required this.isCancelling,
     required this.pulseController,
@@ -92,6 +94,12 @@ class VoiceRecordingOverlay extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      _VoiceSoundLevelIndicator(
+                        key: const Key('voice_sound_level'),
+                        level: soundLevel,
+                        reduceMotion: AppMotion.shouldReduceMotion(context),
+                      ),
                     ],
                   ),
                 ),
@@ -122,26 +130,20 @@ class VoiceRecordingOverlay extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: 72,
-                          maxHeight: 140,
-                        ),
-                        child: SingleChildScrollView(
-                          child: Text(
-                            liveText.isEmpty
-                                ? 'Contoh: "Kopi susu 25rb dan parkir 5rb"'
-                                : '"$liveText"',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              height: 1.38,
-                              color:
-                                  liveText.isEmpty
-                                      ? Colors.white.withValues(alpha: 0.45)
-                                      : AppTheme.white,
-                            ),
-                          ),
+                      Text(
+                        liveText.isEmpty
+                            ? 'Contoh: "Kopi susu 25rb dan parkir 5rb"'
+                            : '"$liveText"',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          height: 1.38,
+                          color:
+                              liveText.isEmpty
+                                  ? Colors.white.withValues(alpha: 0.45)
+                                  : AppTheme.white,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -245,6 +247,57 @@ class VoiceRecordingOverlay extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Indikator visual level suara; statis saat reduce motion aktif.
+class _VoiceSoundLevelIndicator extends StatelessWidget {
+  const _VoiceSoundLevelIndicator({
+    super.key,
+    required this.level,
+    required this.reduceMotion,
+  });
+
+  final double level;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeLevel =
+        reduceMotion || !level.isFinite
+            ? 0.0
+            : level.clamp(0.0, 1.0).toDouble();
+    final duration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 90);
+
+    return Semantics(
+      label: 'Level suara mikrofon',
+      child: SizedBox(
+        width: 22,
+        height: 18,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: List.generate(3, (index) {
+            final base = 4.0 + (index * 2);
+            final height =
+                reduceMotion ? base + 2 : base + (safeLevel * (8 - index));
+            final color = AppTheme.white.withValues(
+              alpha: reduceMotion ? 0.65 : 0.45 + (safeLevel * 0.55),
+            );
+            return AnimatedContainer(
+              duration: duration,
+              width: 4,
+              height: height,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            );
+          }),
         ),
       ),
     );

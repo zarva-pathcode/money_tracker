@@ -129,5 +129,75 @@ void main() {
         expect(TransactionParserService.parse('beli kopi -5000'), isEmpty);
       },
     );
+
+    test(
+      'filler percakapan awal/akhir dibersihkan, frasa makan siang utuh',
+      () {
+        final result = TransactionParserService.parse(
+          'eh tolong catat beli makan siang 25 ribu ya',
+        );
+
+        expect(result.length, 1);
+        expect(result.single.amount, 25000);
+        expect(result.single.category, 'Makanan');
+        expect(result.single.description, 'Makan siang');
+      },
+    );
+
+    test(
+      'filler tidak memotong nama merchant atau satuan di tengah kalimat',
+      () {
+        final merchant = TransactionParserService.parse(
+          'coba beli kopi mas joko 25rb dong',
+        );
+        final trailing = TransactionParserService.parse(
+          'beli baju kak 50 ribu',
+        );
+
+        expect(merchant.single.amount, 25000);
+        expect(merchant.single.description, 'Kopi mas joko');
+        expect(trailing.single.amount, 50000);
+        expect(trailing.single.description, 'Baju');
+      },
+    );
+
+    test(
+      'menolak ucapan non-transaksi dan angka tanpa konteks uang',
+      () {
+        const samples = <String>[
+          'halo tes satu dua tiga',
+          'besok hujan gak ya',
+          'ketemuan jam 8 malam',
+          'cek sound',
+          'nomor 2000',
+          'halo tes 2000',
+          'nomor 25.000',
+          'halo 25.000',
+        ];
+
+        for (final sample in samples) {
+          expect(
+            TransactionParserService.parse(sample),
+            isEmpty,
+            reason: 'Sample harus ditolak: "$sample"',
+          );
+        }
+      },
+    );
+
+    test('input transaksi valid yang ringkas tetap lulus', () {
+      final makan = TransactionParserService.parse('beli makan siang 25 ribu');
+      final gaji = TransactionParserService.parse('gaji 5 juta');
+      final parkir = TransactionParserService.parse('parkir 2000');
+      final kopi = TransactionParserService.parse('kopi 18rb');
+
+      expect(makan.single.amount, 25000);
+      expect(makan.single.category, 'Makanan');
+      expect(gaji.single.amount, 5000000);
+      expect(gaji.single.type, 'income');
+      expect(parkir.single.amount, 2000);
+      expect(kopi.single.amount, 18000);
+      expect(kopi.single.category, 'Makanan');
+    });
   });
 }

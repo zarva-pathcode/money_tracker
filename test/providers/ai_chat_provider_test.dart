@@ -236,6 +236,57 @@ void main() {
         expect(provider.status, AiChatStatus.success);
       },
     );
+
+    test(
+      'guard client menolak input tidak bermakna/terlalu panjang tanpa request atau potong kuota',
+      () async {
+        final fake = FakeAiService();
+        final quotaUpdates = <int>[];
+        final quotaSnapshots = <String>[];
+        final provider = AiChatProvider(
+          aiService: fake,
+          onQuotaUpdated: quotaUpdates.add,
+          onQuotaSnapshot:
+              (remaining, limit) =>
+                  quotaSnapshots.add('$remaining:$limit'),
+        );
+        addTearDown(provider.dispose);
+
+        final badPrompts = <String>[
+          '   ',
+          '?',
+          '...',
+          '!!!',
+          '???',
+          'asdfghjkl',
+          'aaaaaaa',
+          List<String>.filled(1001, 'a').join(),
+        ];
+
+        for (final prompt in badPrompts) {
+          final future = provider.ask(prompt);
+          await Future<void>.delayed(Duration.zero);
+          if (fake.requests.isNotEmpty) {
+            fake.completeLast(_success);
+            await future;
+          }
+          expect(fake.requests, isEmpty, reason: 'Harus ditolak: "$prompt"');
+          expect(
+            provider.status,
+            AiChatStatus.idle,
+            reason: 'Status tidak boleh berubah untuk: "$prompt"',
+          );
+          expect(quotaUpdates, isEmpty);
+          expect(quotaSnapshots, isEmpty);
+        }
+
+        final valid = provider.ask('Kenapa pengeluaran naik?');
+        expect(fake.requests, hasLength(1));
+        fake.completeLast(_success);
+        await valid;
+        expect(provider.status, AiChatStatus.success);
+      },
+    );
   });
 
   group('AiChatProvider — Riwayat Sesi', () {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:money_tracker/models/ai_chat.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/ai_prompt_guard.dart';
 
 import 'ai_mode_segmented_switch.dart';
 import 'ai_quota_ring_badge.dart';
@@ -17,6 +19,7 @@ class AiInputBar extends StatefulWidget {
   final int? remainingQuota;
   final int? quotaLimit;
   final int? quotaReferenceMax;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String> onSubmit;
   final VoidCallback onStop;
 
@@ -30,6 +33,7 @@ class AiInputBar extends StatefulWidget {
     this.remainingQuota,
     this.quotaLimit,
     this.quotaReferenceMax,
+    this.onChanged,
     required this.onSubmit,
     required this.onStop,
   });
@@ -110,6 +114,10 @@ class _AiInputBarState extends State<AiInputBar> {
                 focusNode: _focusNode,
                 textInputAction: TextInputAction.send,
                 onSubmitted: widget.onSubmit,
+                onChanged: widget.onChanged,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(AiPromptGuard.maxLength),
+                ],
                 minLines: 1,
                 maxLines: 4,
                 style: const TextStyle(
@@ -139,11 +147,37 @@ class _AiInputBarState extends State<AiInputBar> {
                   focusedErrorBorder: InputBorder.none,
                 ),
               ),
+            if (!widget.isLoading) _buildInputMeta(context),
             const SizedBox(height: 10),
             _buildActionRow(context),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildInputMeta(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.controller,
+      builder: (context, value, _) {
+        if (value.text.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${value.text.length}/${AiPromptGuard.maxLength}',
+              key: const Key('ai_input_counter'),
+              style: const TextStyle(
+                color: AppTheme.mutedText,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -166,7 +200,7 @@ class _AiInputBarState extends State<AiInputBar> {
             : ValueListenableBuilder<TextEditingValue>(
               valueListenable: widget.controller,
               builder: (context, value, _) {
-                final enabled = value.text.trim().isNotEmpty;
+                final enabled = value.text.isNotEmpty;
                 return _SendButton(
                   enabled: enabled,
                   onTap: enabled ? () => widget.onSubmit(widget.controller.text) : null,

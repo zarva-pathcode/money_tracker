@@ -270,6 +270,23 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
     } on ReceiptOcrCancelled {
       _stopElapsedTimer();
       return;
+    } on ReceiptOcrException catch (error, stackTrace) {
+      _stopElapsedTimer();
+      if (error.code == ReceiptOcrException.notReceiptCode) {
+        AppLogger.warn('OCR', 'Scan ditolak: bukan struk');
+      } else {
+        AppLogger.error('OCR', 'Scan Sequence gagal', error, stackTrace);
+      }
+      if (!mounted || requestId != _activeRequestId) return;
+      setState(() {
+        _isProcessing = false;
+        _result = null;
+        _detectedTotal = null;
+        _errorMessage =
+            error.code == ReceiptOcrException.notReceiptCode
+                ? ReceiptOcrException.notReceiptMessage
+                : OcrService.mapError(error);
+      });
     } catch (error, stackTrace) {
       AppLogger.error('OCR', 'Scan Sequence gagal', error, stackTrace);
       _stopElapsedTimer();

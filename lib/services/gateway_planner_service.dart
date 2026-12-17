@@ -191,13 +191,8 @@ class GatewayPlannerService implements PlannerAiService {
     for (final item in answers) {
       final id = item.questionId.trim();
       final question = item.question.trim();
-      final parts = <String>[
-        if (item.selectedOption != null &&
-            item.selectedOption!.trim().isNotEmpty)
-          item.selectedOption!.trim(),
-        if (item.freeText.trim().isNotEmpty) item.freeText.trim(),
-      ];
-      final combined = parts.join(' · ');
+      final selected = item.effectiveSelectedOptions;
+      final combined = item.combinedAnswer;
       if (id.isEmpty || question.isEmpty || combined.isEmpty) {
         continue;
       }
@@ -205,6 +200,7 @@ class GatewayPlannerService implements PlannerAiService {
         'id': id,
         'question': question,
         'answer': combined,
+        if (selected.isNotEmpty) 'selectedOptions': selected,
       });
     }
 

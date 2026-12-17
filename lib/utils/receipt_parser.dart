@@ -37,6 +37,35 @@ class ReceiptParser {
     'SUBTOTAL': ['SUBTOTAL', 'SUBT0TAL', 'SUB T0TAL'],
   };
 
+  static final _receiptKeywordSignal = RegExp(
+    r'\b(?:total|subtotal|sub\s+total|bayar|tunai|kembali|kembalian|cash|'
+    r'qris|qty|tax|ppn|diskon|struk|nota|invoice|merchant|toko|harga|'
+    r'jumlah|tagihan|kasir|receipt|pembayaran|belanja)\b',
+    caseSensitive: false,
+  );
+  static final _currencySignal = RegExp(
+    r'(?:^|[^a-z])(?:rp|idr)(?:[^a-z]|$)',
+    caseSensitive: false,
+  );
+  static final _structuredPriceSignal = RegExp(
+    r'\b\d{1,3}(?:[.,]\d{3})+\b',
+  );
+
+  /// Apakah teks OCR lokal punya sinyal wajar sebagai struk.
+  ///
+  /// Teks kosong, angka tahun halaman, jam, atau nomor pendek tanpa konteks
+  /// transaksi ditolak agar MLKit tidak menghasilkan nominal palsu.
+  static bool isLikelyReceiptText(String text, {double? total}) {
+    if (text.trim().isEmpty || total == null || !total.isFinite || total <= 0) {
+      return false;
+    }
+    final raw = text.trim();
+    final lower = raw.toLowerCase();
+    return _receiptKeywordSignal.hasMatch(lower) ||
+        _currencySignal.hasMatch(lower) ||
+        _structuredPriceSignal.hasMatch(raw);
+  }
+
   /// Ekstrak total belanja dari teks OCR mentah
   static double? parseFromRawText(String text) {
     if (text.isEmpty) return null;

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:money_tracker/models/budget_item.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
 import 'package:money_tracker/services/budget_exceptions.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/budget_error_mapper.dart';
@@ -200,6 +201,13 @@ class _AddBudgetBottomSheetState extends State<AddBudgetBottomSheet> {
           content: Text('Pilih kategori dan atur jumlah nominal lebih dari 0'),
         ),
       );
+      return false;
+    }
+    final amountError = MoneyAmountValidator.validatePositive(rawInput);
+    if (amountError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(amountError)));
       return false;
     }
 

@@ -322,7 +322,7 @@ class _OnboardingTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              'Money Tracker',
+              'Monera',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

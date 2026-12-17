@@ -407,7 +407,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const Text(
-                      "Money Tracker v1.0.0",
+                      "Monera v1.0.0",
                       style: TextStyle(
                         color: AppTheme.mutedText,
                         fontSize: 12,

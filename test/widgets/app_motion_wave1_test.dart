@@ -531,6 +531,53 @@ void main() {
     });
 
     testWidgets(
+      'VoiceRecordingOverlay partial live maks 2 baris di 320px + scale 2.0',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final controller = AnimationController(
+          vsync: tester,
+          duration: const Duration(milliseconds: 1000),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+
+        const longPartial =
+            'eh tolong catat beli makan siang dua puluh lima ribu ya';
+
+        await tester.pumpWidget(
+          _wrap(
+            Stack(
+              children: [
+                VoiceRecordingOverlay(
+                  liveText: longPartial,
+                  cancelProgress: 0,
+                  isCancelling: false,
+                  pulseController: controller,
+                  onDone: () {},
+                ),
+              ],
+            ),
+            disableAnimations: true,
+            textScale: 2.0,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final transcript = tester.widget<Text>(
+          find.text('"$longPartial"'),
+        );
+        expect(transcript.maxLines, 2);
+        expect(transcript.overflow, TextOverflow.ellipsis);
+        expect(find.byKey(const Key('voice_sound_level')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'VoiceRecordingOverlay tidak menggantung pumpAndSettle saat disableAnimations',
       (tester) async {
         final controller = AnimationController(

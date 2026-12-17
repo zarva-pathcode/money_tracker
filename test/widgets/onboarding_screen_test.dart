@@ -130,6 +130,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Slide 1: Catat & Scan Instan
+        expect(find.text('Monera'), findsOneWidget);
         expect(
           find.text('Catat pengeluaran dalam hitungan detik'),
           findsOneWidget,

@@ -7,6 +7,7 @@ import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
+import 'package:money_tracker/utils/ai_prompt_guard.dart';
 import 'package:money_tracker/utils/period_helper.dart';
 
 import '../widgets/ai_chat_history_sheet.dart';
@@ -61,14 +62,37 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _submit(String prompt) {
     final trimmed = prompt.trim();
-    if (trimmed.isEmpty) return;
-
     final provider = context.read<AiChatProvider>();
     if (provider.isLoading) return;
+
+    final validationError = AiPromptGuard.validate(trimmed);
+    if (validationError != null) {
+      provider.ask(trimmed);
+      _showValidationMessage(validationError);
+      return;
+    }
 
     _controller.clear();
     FocusScope.of(context).unfocus();
     provider.ask(trimmed);
+  }
+
+  void _showValidationMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            key: const Key('ai_prompt_validation'),
+            style: const TextStyle(color: AppTheme.white),
+          ),
+          backgroundColor: AppTheme.deepInk,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
   }
 
   void _newChat() {
@@ -166,6 +190,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 remainingQuota: remainingQuota,
                 quotaLimit: quotaLimit,
                 quotaReferenceMax: quotaReferenceMax,
+                onChanged: (_) => provider.clearPromptValidation(),
                 onSubmit: _submit,
                 onStop: provider.cancel,
               ),
@@ -210,6 +235,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           return AiErrorView(
             prompt: provider.lastPrompt ?? '',
             error: error,
+            previousMessages: provider.history,
             onRetry: provider.retry,
             onOpenStatistics: _openStatistics,
           );

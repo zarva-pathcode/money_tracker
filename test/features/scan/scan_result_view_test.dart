@@ -25,7 +25,11 @@ ReceiptOcrResult _localResult() => const ReceiptOcrResult(
   fallbackReason: 'Mode offline/lokal',
 );
 
-Widget _buildResult(ReceiptOcrResult result, {double textScale = 1.0}) {
+Widget _buildResult(
+  ReceiptOcrResult result, {
+  double textScale = 1.0,
+  String? errorMessage,
+}) {
   return MaterialApp(
     theme: AppTheme.lightTheme,
     home: MediaQuery(
@@ -36,7 +40,7 @@ Widget _buildResult(ReceiptOcrResult result, {double textScale = 1.0}) {
           child: ScanResultView(
             image: null,
             result: result,
-            errorMessage: null,
+            errorMessage: errorMessage,
             detectedTotal: result.total,
             onAmountEdited: (_) {},
             onProceed: (_) {},
@@ -110,4 +114,29 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'pesan bukan struk aman di 320px + TextScaler 2.0',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const message =
+          'Gambar ini tidak terlihat seperti struk belanja atau bukti '
+          'pembayaran. Coba foto ulang struk dengan pencahayaan yang jelas.';
+
+      await tester.pumpWidget(
+        _buildResult(
+          const ReceiptOcrResult(source: ReceiptOcrSource.local),
+          textScale: 2.0,
+          errorMessage: message,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

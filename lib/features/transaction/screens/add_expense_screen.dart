@@ -18,6 +18,7 @@ import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/app_logger.dart';
 import 'package:money_tracker/utils/formatters.dart';
+import 'package:money_tracker/utils/money_amount_validator.dart';
 import 'package:money_tracker/utils/numeric_input_controller.dart';
 import 'package:money_tracker/utils/transaction_error_mapper.dart';
 import 'package:money_tracker/models/subscription.dart';
@@ -119,9 +120,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _selectedDate = DateTime(safeDate.year, safeDate.month, safeDate.day);
     }
 
-    if (widget.preFilledAmount != null && widget.preFilledAmount! > 0) {
+    final preFilledAmount = widget.preFilledAmount;
+    if (preFilledAmount != null &&
+        preFilledAmount.isFinite &&
+        preFilledAmount > 0) {
       _amountController.text = Formatters.formatNumberInput(
-        widget.preFilledAmount!.round().toString(),
+        preFilledAmount.round().toString(),
       );
     }
 
@@ -547,8 +551,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   Future<bool> _performSave() async {
     final amount = Formatters.parseFormattedNumber(_amountController.text);
-    if (amount <= 0) {
-      _showMessage('Jumlah harus lebih dari 0');
+    final amountError = MoneyAmountValidator.validatePositive(amount);
+    if (amountError != null) {
+      _showMessage(amountError);
       return false;
     }
 

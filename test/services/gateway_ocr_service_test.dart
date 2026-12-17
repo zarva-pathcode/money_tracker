@@ -296,5 +296,30 @@ void main() {
       );
       expect(captured, [4, 0]);
     });
+
+    test('NOT_A_RECEIPT memakai pesan ramah dan bukan fallback lokal', () async {
+      final client = _FakeClient(
+        (_) async => _jsonResponse(
+          422,
+          '{"error":"NOT_A_RECEIPT","code":"NOT_A_RECEIPT",'
+          '"message":"Gambar tidak mengandung struk","retryable":false}',
+        ),
+      );
+
+      await expectLater(
+        _service(client).extractReceipt('bukan-struk.jpg'),
+        throwsA(
+          isA<ReceiptOcrException>()
+              .having((e) => e.code, 'code', 'NOT_A_RECEIPT')
+              .having(
+                (e) => e.message,
+                'message',
+                'Gambar ini tidak terlihat seperti struk belanja atau '
+                    'bukti pembayaran. Coba foto ulang struk dengan '
+                    'pencahayaan yang jelas.',
+              ),
+        ),
+      );
+    });
   });
 }

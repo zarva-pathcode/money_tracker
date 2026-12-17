@@ -169,5 +169,43 @@ void main() {
         expect(lastQuota, 0);
       },
     );
+
+    test('menyantiasi customGoalName dan personalNotes sebelum dikirim', () async {
+      Map<String, dynamic>? sentBody;
+      final client = MockClient((request) async {
+        sentBody = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
+        return http.Response(
+          jsonEncode({
+            'questions': [
+              {'id': 'q1', 'question': 'Pertanyaan?'},
+            ],
+          }),
+          200,
+        );
+      });
+      final service = GatewayPlannerService(
+        baseUrl: 'https://example.workers.dev',
+        appToken: 'app-tok',
+        deviceIdProvider: () async => 'dev-1',
+        client: client,
+      );
+      final dirty = FinancialPlanCoreInput(
+        monthlyIncome: 6000000,
+        customGoalName: '  Dana   Darurat  ',
+        personalNotes: '  catatan   penting\n\n${List<String>.filled(700, 'x').join()}',
+      );
+
+      await service.fetchFollowUp(
+        input: dirty,
+        diagnosis: FinancialPlannerEngine.calculateDiagnosis(dirty),
+      );
+
+      final profile = sentBody!['profile'] as Map<String, dynamic>;
+      expect(profile['customGoalName'], 'Dana Darurat');
+      final notes = profile['personalNotes'] as String;
+      expect(notes, startsWith('catatan penting x'));
+      expect(notes, isNot(contains('  ')));
+      expect(notes.length, lessThanOrEqualTo(500));
+    });
   });
 }

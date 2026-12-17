@@ -586,5 +586,31 @@ void main() {
 
       expect(result, isTrue);
     });
+
+    testWidgets(
+      'nominal di atas batas aman ditolak dengan pesan ramah tanpa menyimpan',
+      (tester) async {
+        _setViewport(tester, const Size(320, 640));
+        final hive = FakeHiveService();
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            hive: hive,
+            home: const AddExpenseScreen(
+              preFilledAmount: 1000000000000,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Simpan Pengeluaran'));
+        await tester.tap(find.text('Simpan Pengeluaran'));
+        await tester.pump();
+
+        expect(find.textContaining('terlalu besar'), findsOneWidget);
+        expect(hive.getAllExpenses(), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

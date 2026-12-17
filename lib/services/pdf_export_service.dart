@@ -426,7 +426,7 @@ class PdfExportService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'Money Tracker',
+            'Monera',
             style: pw.TextStyle(
               font: pw.Font.helveticaBold(),
               fontSize: 9,
@@ -464,7 +464,7 @@ class PdfExportService {
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
           pw.Text(
-            'Dihasilkan oleh Money Tracker App',
+            'Dihasilkan oleh Monera App',
             style: pw.TextStyle(
               font: pw.Font.helvetica(),
               fontSize: 8,

@@ -319,10 +319,13 @@ class _MyAppState extends State<MyApp> {
                         ),
                       ),
                 ),
+                onApplySavingsGoal:
+                    (input) => ctx
+                        .read<PlanProvider>()
+                        .syncFinancialPlannerGoal(input),
                 onApplyCategoryBudgets: (categoryBudgets) async {
                   final bp = ctx.read<BudgetProvider>();
                   for (final entry in categoryBudgets.entries) {
-                    if (entry.value <= 0) continue;
                     final existing =
                         bp.budgets
                             .where(
@@ -333,6 +336,12 @@ class _MyAppState extends State<MyApp> {
                                   BudgetProvider.normalizeCategory(entry.key),
                             )
                             .firstOrNull;
+                    if (entry.value <= 0) {
+                      if (existing != null) {
+                        await bp.deleteBudget(existing.id);
+                      }
+                      continue;
+                    }
                     if (existing != null) {
                       await bp.updateBudget(
                         BudgetItem(
@@ -422,7 +431,7 @@ class _MyAppState extends State<MyApp> {
       ],
       child: MaterialApp(
         navigatorKey: navigatorKey,
-        title: 'Expense Tracker',
+        title: 'Monera',
         theme: AppTheme.lightTheme,
         themeMode: ThemeMode.light,
         debugShowCheckedModeBanner: false,

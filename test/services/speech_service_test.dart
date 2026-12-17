@@ -74,6 +74,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           listenCalls++;
           usedLocale = localeId;
@@ -101,6 +103,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           usedLocale = localeId;
         },
@@ -126,6 +130,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           listenCalls++;
           usedLocale = localeId;
@@ -156,6 +162,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           listenCalls++;
         },
@@ -175,7 +183,7 @@ void main() {
     });
 
     test('stop mengembalikan transkrip dan mengabaikan hasil telat', () async {
-      void Function(String)? emit;
+      void Function(String text, bool isFinal)? emit;
       var stopCalls = 0;
       final service = SpeechService.forTesting(
         permissionCheck: () async => true,
@@ -185,6 +193,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           emit = onResult;
         },
@@ -197,14 +207,14 @@ void main() {
       await service.initializeWithStatus();
       final received = <String>[];
       await service.startListening(onResult: received.add);
-      emit!('beli makan siang 25 ribu');
+      emit!('beli makan siang 25 ribu', true);
 
       final transcript = await service.stopListening();
       expect(transcript, 'beli makan siang 25 ribu');
       expect(stopCalls, 1);
       expect(service.isListening, isFalse);
 
-      emit!('hasil telat yang harus diabaikan');
+      emit!('hasil telat yang harus diabaikan', true);
       expect(received, ['beli makan siang 25 ribu']);
       expect(service.latestTranscript, 'beli makan siang 25 ribu');
     });
@@ -224,6 +234,8 @@ void main() {
               required onResult,
               required localeId,
               required cancelOnError,
+              required holdToTalk,
+              onSoundLevel,
             }) async {},
         stopInvoker: () async {},
         cancelInvoker: () async {},
@@ -278,6 +290,8 @@ void main() {
           required onResult,
           required localeId,
           required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
         }) async {
           throw StateError('gagal memulai');
         },
@@ -299,7 +313,7 @@ void main() {
     test(
       'cancel menghentikan sesi dan mengabaikan error/hasil telat',
       () async {
-        void Function(String)? emit;
+        void Function(String text, bool isFinal)? emit;
         void Function(stt.SpeechRecognitionError)? pluginError;
         final errors = <String?>[];
         var cancelCalls = 0;
@@ -314,6 +328,8 @@ void main() {
             required onResult,
             required localeId,
             required cancelOnError,
+            required holdToTalk,
+            onSoundLevel,
           }) async {
             emit = onResult;
           },
@@ -329,7 +345,7 @@ void main() {
 
         expect(cancelCalls, 1);
         expect(service.isListening, isFalse);
-        emit!('telat');
+        emit!('telat', true);
         pluginError?.call(stt.SpeechRecognitionError('error_no_match', true));
         expect(errors, isEmpty);
       },
@@ -348,6 +364,8 @@ void main() {
                 required onResult,
                 required localeId,
                 required cancelOnError,
+                required holdToTalk,
+                onSoundLevel,
               }) async {},
           stopInvoker: () async {},
           cancelInvoker: () async {
@@ -365,5 +383,241 @@ void main() {
         expect(service.latestTranscript, isEmpty);
       },
     );
+
+    test('stop memakai partial lebih cepat saat stopInvoker lambat', () async {
+      void Function(String text, bool isFinal)? emit;
+      final service = SpeechService.forTesting(
+        permissionCheck: () async => true,
+        initializer: ({onError, onStatus}) async => true,
+        localesLoader: () async => ['id_ID'],
+        listenStarter: ({
+          required onResult,
+          required localeId,
+          required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
+        }) async {
+          emit = onResult;
+        },
+        stopInvoker: () async {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        },
+        cancelInvoker: () async {},
+      );
+
+      await service.initializeWithStatus();
+      await service.startListening(onResult: (_) {});
+      emit!('beli makan siang 25 ribu', false);
+      expect(service.latestPartialTranscript, 'beli makan siang 25 ribu');
+
+      final stopwatch = Stopwatch()..start();
+      final transcript = await service.stopListening();
+      stopwatch.stop();
+      // Bersihkan future stopInvoker lama agar tidak meninggalkan timer.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(transcript, 'beli makan siang 25 ribu');
+      expect(stopwatch.elapsedMilliseconds, lessThan(900));
+      expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(400));
+      expect(service.isListening, isFalse);
+
+      emit?.call('final telat setelah grace', true);
+      expect(service.latestTranscript, 'beli makan siang 25 ribu');
+    });
+
+    test(
+      'finalResult cepat langsung dikembalikan tanpa menunggu grace',
+      () async {
+        late void Function(String text, bool isFinal) emit;
+        final service = SpeechService.forTesting(
+          permissionCheck: () async => true,
+          initializer: ({onError, onStatus}) async => true,
+          localesLoader: () async => ['id_ID'],
+          listenStarter: ({
+            required onResult,
+            required localeId,
+            required cancelOnError,
+            required holdToTalk,
+            onSoundLevel,
+          }) async {
+            emit = onResult;
+          },
+          stopInvoker: () async {},
+          cancelInvoker: () async {},
+        );
+
+        await service.initializeWithStatus();
+        await service.startListening(onResult: (_) {});
+        emit('beli kopi', false);
+
+        final stopwatch = Stopwatch()..start();
+        final stopFuture = service.stopListening();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        emit('beli kopi final', true);
+        final transcript = await stopFuture;
+        stopwatch.stop();
+
+        expect(transcript, 'beli kopi final');
+        expect(stopwatch.elapsedMilliseconds, lessThan(450));
+      },
+    );
+
+    test(
+      'tanpa finalResult, stop mengembalikan partial di batas grace',
+      () async {
+        late void Function(String text, bool isFinal) emit;
+        final service = SpeechService.forTesting(
+          permissionCheck: () async => true,
+          initializer: ({onError, onStatus}) async => true,
+          localesLoader: () async => ['id_ID'],
+          listenStarter: ({
+            required onResult,
+            required localeId,
+            required cancelOnError,
+            required holdToTalk,
+            onSoundLevel,
+          }) async {
+            emit = onResult;
+          },
+          stopInvoker: () async {},
+          cancelInvoker: () async {},
+        );
+
+        await service.initializeWithStatus();
+        await service.startListening(onResult: (_) {});
+        emit('beli makan siang 25 ribu', false);
+
+        final stopwatch = Stopwatch()..start();
+        final transcript = await service.stopListening();
+        stopwatch.stop();
+
+        expect(transcript, 'beli makan siang 25 ribu');
+        expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(450));
+        expect(stopwatch.elapsedMilliseconds, lessThan(750));
+        expect(service.isListening, isFalse);
+        expect(service.latestPartialTranscript, 'beli makan siang 25 ribu');
+      },
+    );
+
+    test(
+      'prewarm tidak meminta izin atau init saat izin belum granted',
+      () async {
+        var initCalls = 0;
+        var permissionCalls = 0;
+        final service = SpeechService.forTesting(
+          permissionCheck: () async {
+            permissionCalls++;
+            return false;
+          },
+          initializer: ({onError, onStatus}) async {
+            initCalls++;
+            return true;
+          },
+        );
+
+        expect(await service.prewarmIfPermitted(), isFalse);
+        expect(permissionCalls, 1);
+        expect(initCalls, 0);
+        expect(service.isAvailable, isFalse);
+      },
+    );
+
+    test('prewarm menyiapkan layanan sekali saat izin sudah granted', () async {
+      var initCalls = 0;
+      final service = SpeechService.forTesting(
+        permissionCheck: () async => true,
+        initializer: ({onError, onStatus}) async {
+          initCalls++;
+          return true;
+        },
+      );
+
+      expect(await service.prewarmIfPermitted(), isTrue);
+      expect(initCalls, 1);
+      expect((await service.initializeWithStatus()).isReady, isTrue);
+      expect(initCalls, 1);
+    });
+
+    test(
+      'holdToTalk diteruskan dan sound level dinormalisasi serta di-throttle',
+      () async {
+        void Function(double level)? nativeLevel;
+        bool? seenHoldToTalk;
+        final levels = <double>[];
+        final service = SpeechService.forTesting(
+          permissionCheck: () async => true,
+          initializer: ({onError, onStatus}) async => true,
+          localesLoader: () async => ['id_ID'],
+          listenStarter: ({
+            required onResult,
+            required localeId,
+            required cancelOnError,
+            required holdToTalk,
+            onSoundLevel,
+          }) async {
+            seenHoldToTalk = holdToTalk;
+            nativeLevel = onSoundLevel;
+          },
+          stopInvoker: () async {},
+          cancelInvoker: () async {},
+        );
+
+        await service.initializeWithStatus();
+        await service.startListening(
+          onResult: (_) {},
+          onSoundLevel: levels.add,
+          holdToTalk: true,
+        );
+
+        expect(seenHoldToTalk, isTrue);
+        nativeLevel!(8.0);
+        expect(levels, [0.8]);
+        nativeLevel!(3.0); // masih dalam throttle 50ms
+        expect(levels, [0.8]);
+
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        nativeLevel!(double.nan);
+        expect(levels, [0.8, 0.0]);
+
+        await service.cancelListening();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        nativeLevel!(5.0);
+        expect(levels, [0.8, 0.0]);
+      },
+    );
+
+    testWidgets('grace timer dibersihkan saat dispose tanpa pending timer', (
+      tester,
+    ) async {
+      late void Function(String text, bool isFinal) emit;
+      final service = SpeechService.forTesting(
+        permissionCheck: () async => true,
+        initializer: ({onError, onStatus}) async => true,
+        localesLoader: () async => ['id_ID'],
+        listenStarter: ({
+          required onResult,
+          required localeId,
+          required cancelOnError,
+          required holdToTalk,
+          onSoundLevel,
+        }) async {
+          emit = onResult;
+        },
+        stopInvoker: () async {},
+        cancelInvoker: () async {},
+      );
+
+      await service.initializeWithStatus();
+      await service.startListening(onResult: (_) {});
+      emit('beli kopi 25 ribu', false);
+
+      final stopFuture = service.stopListening();
+      await tester.pump(const Duration(milliseconds: 100));
+      service.dispose();
+      await tester.pump();
+
+      expect(await stopFuture, 'beli kopi 25 ribu');
+      expect(service.isListening, isFalse);
+    });
   });
 }

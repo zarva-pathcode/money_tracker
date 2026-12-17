@@ -70,5 +70,19 @@ void main() {
         isNull,
       );
     });
+
+    test('menolak nominal di atas batas aman', () {
+      final targetError = PlanAmountValidator.validateInitialAmount(
+        initialAmount: 0,
+        targetAmount: 1000000000000,
+      );
+      final balanceError = PlanAmountValidator.validateInitialAmount(
+        initialAmount: 1000000000000,
+        targetAmount: 1000000000000,
+      );
+
+      expect(targetError, contains('terlalu besar'));
+      expect(balanceError, contains('terlalu besar'));
+    });
   });
 }

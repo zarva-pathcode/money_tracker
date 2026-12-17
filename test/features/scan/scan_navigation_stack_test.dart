@@ -46,9 +46,10 @@ class _NavCameraAdapter implements CameraSessionAdapter {
 }
 
 class _FakeOcrService implements ReceiptOcrService {
-  _FakeOcrService({this.pendingCompleter});
+  _FakeOcrService({this.pendingCompleter, this.error});
 
   final Completer<ReceiptOcrResult>? pendingCompleter;
+  final Object? error;
   int cancelCount = 0;
 
   @override
@@ -57,6 +58,7 @@ class _FakeOcrService implements ReceiptOcrService {
     void Function(OcrProcessingUpdate update)? onProgress,
     Future<String?>? precomputedLocalText,
   }) async {
+    if (error != null) throw error!;
     if (pendingCompleter != null) return pendingCompleter!.future;
     return const ReceiptOcrResult(
       source: ReceiptOcrSource.gateway,
@@ -244,6 +246,66 @@ void main() {
       expect(find.text('Root MainScreen'), findsOneWidget);
       expect(cropFile.existsSync(), isFalse);
     });
+
+    testWidgets(
+      'NOT_A_RECEIPT menampilkan pesan bukan struk tanpa fallback lokal',
+      (tester) async {
+        final dir = Directory.systemTemp.createTempSync('nav_not_receipt_');
+        addTearDown(() {
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        });
+        final validJpg = img.encodeJpg(img.Image(width: 4, height: 4));
+        final cropFile = File('${dir.path}${Platform.pathSeparator}crop.jpg');
+        cropFile.writeAsBytesSync(validJpg);
+
+        final settings = SettingsProvider(
+          hiveService: FakeHiveService(),
+          notificationPermissionCheck: () async => true,
+        );
+        final ocr = _FakeOcrService(
+          error: const ReceiptOcrException(
+            code: 'NOT_A_RECEIPT',
+            message:
+                'Gambar ini tidak terlihat seperti struk belanja atau '
+                'bukti pembayaran. Coba foto ulang struk dengan pencahayaan '
+                'yang jelas.',
+            fallbackReason: '',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildRootApp(
+            settings: settings,
+            ocrService: ocr,
+            cameraBuilder:
+                (_) => ScanReceiptScreen(
+                  initialImagePath: cropFile.path,
+                  isTemporaryImage: true,
+                  previewExtractor: (_) async => null,
+                ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('root_scan_btn')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Gambar ini tidak terlihat seperti struk belanja atau bukti '
+            'pembayaran. Coba foto ulang struk dengan pencahayaan yang jelas.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Gunakan & Lanjut'), findsNothing);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Root MainScreen'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'Foto Ulang dan Catat manual saja menjaga MainScreen tetap hidup di stack bawah',

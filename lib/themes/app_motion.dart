@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Sistem gerak (motion) terpusat Money Tracker yang selaras dengan `DESIGN.md`:
+/// Sistem gerak (motion) terpusat Monera yang selaras dengan `DESIGN.md`:
 /// tenang, presisi, tanpa pantulan berlebih (`easeOutBack`), serta selalu
 /// menghormati preferensi `MediaQuery.disableAnimationsOf(context)`.
 class AppMotion {

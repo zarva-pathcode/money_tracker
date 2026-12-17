@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/features/planner/screens/financial_plan_result_screen.dart';
 import 'package:money_tracker/features/planner/screens/financial_planner_wizard_screen.dart';
 import 'package:money_tracker/features/settings/screens/settings_screen.dart';
+import 'package:money_tracker/models/expense.dart';
 import 'package:money_tracker/models/financial_plan.dart';
 import 'package:money_tracker/providers/analysis_provider.dart';
 import 'package:money_tracker/providers/budget_provider.dart';
@@ -13,6 +14,7 @@ import 'package:money_tracker/providers/plan_provider.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
 import 'package:money_tracker/providers/subscription_provider.dart';
 import 'package:money_tracker/services/byok_storage_service.dart';
+import 'package:money_tracker/services/cash_balance_service.dart';
 import 'package:money_tracker/services/financial_plan_storage_service.dart';
 import 'package:money_tracker/services/financial_planner_engine.dart';
 import 'package:money_tracker/services/gateway_planner_service.dart';
@@ -51,9 +53,19 @@ class _MemoryByokStore implements SecureKeyValueStore {
 }
 
 class _FakePlannerAiService implements PlannerAiService {
-  _FakePlannerAiService({this.quotaExhausted = false});
+  _FakePlannerAiService({
+    this.quotaExhausted = false,
+    this.followUpFailures = 0,
+    this.generateFailures = 0,
+  });
 
   final bool quotaExhausted;
+  int followUpFailures;
+  int generateFailures;
+  int followUpCalls = 0;
+  int generateCalls = 0;
+  FinancialPlanCoreInput? lastFollowUpInput;
+  List<PlannerFollowUpAnswer>? lastGenerateAnswers;
 
   @override
   void cancel() {}
@@ -63,11 +75,20 @@ class _FakePlannerAiService implements PlannerAiService {
     required FinancialPlanCoreInput input,
     required FinancialDiagnosis diagnosis,
   }) async {
+    followUpCalls++;
+    lastFollowUpInput = input;
     if (quotaExhausted) {
       return const PlannerFollowUpFailure(
         code: 'RATE_LIMITED',
         message: 'Kuota habis',
         isQuotaExhausted: true,
+      );
+    }
+    if (followUpFailures > 0) {
+      followUpFailures--;
+      return const PlannerFollowUpFailure(
+        code: 'UPSTREAM_ERROR',
+        message: 'Server AI sedang bermasalah. Coba lagi.',
       );
     }
     return const PlannerFollowUpSuccess(
@@ -87,6 +108,15 @@ class _FakePlannerAiService implements PlannerAiService {
     required FinancialDiagnosis diagnosis,
     required List<PlannerFollowUpAnswer> answers,
   }) async {
+    generateCalls++;
+    lastGenerateAnswers = answers;
+    if (generateFailures > 0) {
+      generateFailures--;
+      return const PlannerGenerateFailure(
+        code: 'UPSTREAM_ERROR',
+        message: 'Server AI sedang bermasalah. Coba lagi.',
+      );
+    }
     return const PlannerGenerateSuccess(
       options: [
         AiPlannerOptionDraft(
@@ -107,6 +137,7 @@ Widget _wrap({
   required Widget child,
   required FinancialPlanProvider planner,
   required SettingsProvider settings,
+  PlanProvider? planProvider,
   bool largeText = false,
 }) {
   final byok = ByokProvider(
@@ -116,9 +147,12 @@ Widget _wrap({
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ChangeNotifierProvider<ByokProvider>.value(value: byok),
+      if (planProvider != null)
+        ChangeNotifierProvider<PlanProvider>.value(value: planProvider),
       ChangeNotifierProvider<FinancialPlanProvider>.value(value: planner),
     ],
     child: MaterialApp(
+      key: UniqueKey(),
       theme: AppTheme.lightTheme,
       home: child,
       builder:
@@ -552,6 +586,362 @@ void main() {
           find.byKey(const Key('planner_monthly_income_field')),
         );
         expect(incomeField.controller?.text, '7.000.000');
+      },
+    );
+
+    testWidgets(
+      'menolak nominal di atas batas aman dengan pesan inline yang jelas',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: _FakePlannerAiService(),
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            child: const FinancialPlannerWizardScreen(),
+            planner: planner,
+            settings: settings,
+            largeText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('planner_monthly_income_field')),
+          '1000000000000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('planner_step_error')), findsOneWidget);
+        expect(find.textContaining('terlalu besar'), findsOneWidget);
+        expect(find.text('Profil Penghasilan'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'error follow-up menampilkan Coba Lagi dan mengulang request tanpa kehilangan input di 320px + TextScaler 2.0',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final ai = _FakePlannerAiService(followUpFailures: 1);
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: ai,
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            child: const FinancialPlannerWizardScreen(),
+            planner: planner,
+            settings: settings,
+            largeText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('planner_monthly_income_field')),
+          '6000000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+
+        expect(ai.followUpCalls, 1);
+        expect(ai.lastFollowUpInput?.monthlyIncome, 6000000);
+        expect(find.byKey(const Key('planner_warn_retry')), findsOneWidget);
+        expect(find.byKey(const Key('planner_warn_save_draft')), findsOneWidget);
+        expect(find.byKey(const Key('planner_warn_standard_mode')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.ensureVisible(find.byKey(const Key('planner_warn_retry')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_warn_retry')));
+        await tester.tap(
+          find.byKey(const Key('planner_warn_retry')),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+
+        expect(ai.followUpCalls, 2);
+        expect(find.text('Pendalaman Singkat AI'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'error generate menampilkan Coba Lagi dan mengulang dengan jawaban yang sama',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final hive = FakeHiveService();
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final ai = _FakePlannerAiService(generateFailures: 1);
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: ai,
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            child: const FinancialPlannerWizardScreen(),
+            planner: planner,
+            settings: settings,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('planner_monthly_income_field')),
+          '8000000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Makanan'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('planner_generate_personal_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('planner_generate_personal_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(ai.generateCalls, 1);
+        expect(find.byKey(const Key('planner_warn_retry')), findsOneWidget);
+        expect(ai.lastGenerateAnswers?.single.selectedOption, 'Makanan');
+
+        await tester.ensureVisible(find.byKey(const Key('planner_warn_retry')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_warn_retry')));
+        await tester.pumpAndSettle();
+
+        expect(ai.generateCalls, 2);
+        expect(ai.lastGenerateAnswers?.single.selectedOption, 'Makanan');
+        expect(find.byKey(const Key('planner_ai_badge')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Terapkan Rencana dengan target khusus membuat Target Impian, tanpa duplikat, dan kas tetap',
+      (tester) async {
+        final hive = FakeHiveService();
+        await hive.addExpense(
+          Expense(
+            id: 'income-1',
+            title: 'Gaji',
+            amount: 10000000,
+            date: DateTime(2026, 12, 1),
+            category: 'Gaji',
+            type: 'income',
+          ),
+        );
+        final settings = SettingsProvider(
+          hiveService: hive,
+          notificationPermissionCheck: () async => true,
+        );
+        final savings = SavingsService(hiveService: hive);
+        final planProvider = PlanProvider(
+          hiveService: hive,
+          savingsService: savings,
+        );
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: _FakePlannerAiService(),
+        );
+        var planNotifications = 0;
+        planProvider.addListener(() => planNotifications++);
+        final cashBefore = CashBalanceService.calculateAvailableCash(
+          hive.getAllExpenses(),
+        );
+        final expenseCountBefore = hive.getAllExpenses().length;
+
+        const input = FinancialPlanCoreInput(
+          monthlyIncome: 8000000,
+          primaryGoal: PrimaryFinancialGoal.specificTarget,
+          customGoalName: 'Beli Laptop',
+          customGoalAmount: 10000000,
+          customGoalMonths: 12,
+        );
+        final profile = planner.generateStandardProfile(input);
+        await tester.pumpWidget(
+          _wrap(
+            child: FinancialPlanResultScreen(
+              profile: profile,
+              isOnboardingFlow: true,
+              onboardingHomeBuilder:
+                  (_) => const Scaffold(body: Text('Home Setelah Apply')),
+            ),
+            planner: planner,
+            settings: settings,
+            planProvider: planProvider,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('planner_apply_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Home Setelah Apply'), findsOneWidget);
+        expect(planner.activePlan, isNotNull);
+        expect(planProvider.plans, hasLength(1));
+        final created = planProvider.plans.single;
+        expect(created.title, 'Beli Laptop');
+        expect(created.targetAmount, 10000000);
+        expect(created.currentAmount, 0);
+        expect(created.targetDate, isNotNull);
+        expect(hive.getAllPlans(), hasLength(1));
+        expect(hive.getAllExpenses().length, expenseCountBefore);
+        expect(
+          CashBalanceService.calculateAvailableCash(hive.getAllExpenses()),
+          cashBefore,
+        );
+        expect(planNotifications, greaterThan(0));
+
+        await planProvider.updatePlan(
+          created.copyWith(currentAmount: 2500000),
+        );
+        final cashAfterManual = CashBalanceService.calculateAvailableCash(
+          hive.getAllExpenses(),
+        );
+
+        const updatedInput = FinancialPlanCoreInput(
+          monthlyIncome: 8000000,
+          primaryGoal: PrimaryFinancialGoal.specificTarget,
+          customGoalName: '  beli laptop  ',
+          customGoalAmount: 12000000,
+          customGoalMonths: 18,
+        );
+        final updatedProfile = planner.generateStandardProfile(updatedInput);
+        await tester.pumpWidget(
+          _wrap(
+            child: FinancialPlanResultScreen(
+              profile: updatedProfile,
+              isOnboardingFlow: true,
+              onboardingHomeBuilder:
+                  (_) => const Scaffold(body: Text('Home Setelah Update')),
+            ),
+            planner: planner,
+            settings: settings,
+            planProvider: planProvider,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_apply_button')));
+        await tester.pumpAndSettle();
+
+        expect(planProvider.plans, hasLength(1));
+        final updated = planProvider.plans.single;
+        expect(updated.title, 'Beli Laptop');
+        expect(updated.targetAmount, 12000000);
+        expect(updated.currentAmount, 2500000);
+        expect(updated.targetDate, isNotNull);
+        expect(hive.getAllPlans(), hasLength(1));
+        expect(hive.getAllExpenses().length, expenseCountBefore);
+        expect(
+          CashBalanceService.calculateAvailableCash(hive.getAllExpenses()),
+          cashAfterManual,
+        );
+
+        const noCustomGoalInput = FinancialPlanCoreInput(monthlyIncome: 8000000);
+        final noGoalProfile = planner.generateStandardProfile(
+          noCustomGoalInput,
+        );
+        await tester.pumpWidget(
+          _wrap(
+            child: FinancialPlanResultScreen(
+              profile: noGoalProfile,
+              isOnboardingFlow: true,
+              onboardingHomeBuilder:
+                  (_) => const Scaffold(body: Text('Home Tanpa Target')),
+            ),
+            planner: planner,
+            settings: settings,
+            planProvider: planProvider,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_apply_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Home Tanpa Target'), findsOneWidget);
+        expect(planProvider.plans, hasLength(1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    test(
+      'syncFinancialPlannerGoal menjepit deadline akhir bulan dan mempertahankan saldo',
+      () async {
+        final hive = FakeHiveService();
+        final savings = SavingsService(hiveService: hive);
+        final planProvider = PlanProvider(
+          hiveService: hive,
+          savingsService: savings,
+        );
+        await planProvider.syncFinancialPlannerGoal(
+          const FinancialPlanCoreInput(
+            primaryGoal: PrimaryFinancialGoal.specificTarget,
+            customGoalName: 'Laptop',
+            customGoalAmount: 10000000,
+            customGoalMonths: 1,
+          ),
+          now: DateTime(2026, 1, 31),
+        );
+        final first = planProvider.plans.single;
+        expect(first.targetDate, DateTime(2026, 2, 28));
+        expect(first.currentAmount, 0);
+
+        await planProvider.syncFinancialPlannerGoal(
+          const FinancialPlanCoreInput(
+            primaryGoal: PrimaryFinancialGoal.specificTarget,
+            customGoalName: 'laptop',
+            customGoalAmount: 12000000,
+            customGoalMonths: 0,
+          ),
+        );
+        final second = planProvider.plans.single;
+        expect(second.id, first.id);
+        expect(second.targetAmount, 12000000);
+        expect(second.targetDate, DateTime(2026, 2, 28));
       },
     );
   });
