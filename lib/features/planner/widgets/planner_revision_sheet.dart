@@ -53,12 +53,14 @@ Future<PlannerRevisionSheetResult?> showPlannerRevisionSheet(
   return AppGlassSheet.show<PlannerRevisionSheetResult>(
     context,
     builder:
-        (_) => PlannerRevisionSheet(
-          option: option,
-          input: input,
-          diagnosis: diagnosis,
-          planner: planner,
-          mode: resolvedMode,
+        (_) => AppGlassSheet(
+          child: PlannerRevisionSheet(
+            option: option,
+            input: input,
+            diagnosis: diagnosis,
+            planner: planner,
+            mode: resolvedMode,
+          ),
         ),
   );
 }

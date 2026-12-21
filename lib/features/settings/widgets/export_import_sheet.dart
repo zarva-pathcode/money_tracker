@@ -12,9 +12,12 @@ Future<void> showExportOptionsSheet({
 }) {
   return showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
     isScrollControlled: true,
+    useSafeArea: true,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (ctx) => AppGlassSheet(
           child: SingleChildScrollView(
@@ -90,9 +93,12 @@ Future<void> showImportOptionsSheet({
 }) {
   return showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
     isScrollControlled: true,
+    useSafeArea: true,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (ctx) => AppGlassSheet(
           child: SingleChildScrollView(

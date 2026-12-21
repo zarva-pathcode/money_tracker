@@ -20,8 +20,11 @@ Future<PlannerQuotaWarningAction?> showPlannerQuotaWarningSheet(
   return showModalBottomSheet<PlannerQuotaWarningAction>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    useSafeArea: true,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (sheetContext) => _PlannerQuotaWarningSheet(
           isQuotaExhausted: isQuotaExhausted,

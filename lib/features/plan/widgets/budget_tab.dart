@@ -83,7 +83,11 @@ class BudgetTab extends StatelessWidget {
                         showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
+                          useSafeArea: true,
+                          backgroundColor: AppTheme.sheetSurface,
+                          barrierColor: AppTheme.sheetBarrier,
+                          shape: AppTheme.sheetShape,
+                          clipBehavior: Clip.antiAlias,
                           builder: (context) => const AddBudgetBottomSheet(),
                         );
                       },
@@ -387,13 +391,19 @@ class BudgetTab extends StatelessWidget {
   void _showBudgetActionsSheet(BuildContext context, BudgetItem budget) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder:
           (ctx) => Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             decoration: const BoxDecoration(
-              color: AppTheme.scaffoldBg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              color: AppTheme.sheetSurface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: AppTheme.sheetBorder)),
             ),
             child: SafeArea(
               top: false,
@@ -432,18 +442,14 @@ class BudgetTab extends StatelessWidget {
                             showModalBottomSheet(
                               context: context,
                               isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
+                              useSafeArea: true,
+                              backgroundColor: AppTheme.sheetSurface,
+                              barrierColor: AppTheme.sheetBarrier,
+                              shape: AppTheme.sheetShape,
+                              clipBehavior: Clip.antiAlias,
                               builder:
-                                  (sheetCtx) => Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom:
-                                          MediaQuery.of(
-                                            sheetCtx,
-                                          ).viewInsets.bottom,
-                                    ),
-                                    child: AddBudgetBottomSheet(
-                                      budgetToEdit: budget,
-                                    ),
+                                  (sheetCtx) => AddBudgetBottomSheet(
+                                    budgetToEdit: budget,
                                   ),
                             );
                           },

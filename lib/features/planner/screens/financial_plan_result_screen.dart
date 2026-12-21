@@ -13,11 +13,9 @@ import 'package:money_tracker/shared/widgets/rolling_number_text.dart';
 import 'package:money_tracker/shared/widgets/staggered_entrance.dart';
 import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
-import 'package:money_tracker/utils/constants.dart';
 import 'package:provider/provider.dart';
 
-import '../widgets/plan_allocation_editor_sheet.dart';
-import '../widgets/planner_revision_sheet.dart';
+import '../widgets/plan_result_detail_card.dart';
 import '../widgets/planner_ui_parts.dart';
 import 'planner_onboarding_navigator.dart';
 
@@ -48,14 +46,32 @@ class FinancialPlanResultScreen extends StatefulWidget {
 class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
   late String _selectedOptionId;
   late FinancialPlanProfile _profile;
+  late final Map<String, FinancialPlanOption> _aiSuggestions;
 
   @override
   void initState() {
     super.initState();
     _profile = widget.profile;
+    if (_profile.lockedCategories.isNotEmpty) {
+      final locks = Set<String>.unmodifiable(_profile.lockedCategories);
+      _profile = _profile.copyWith(
+        options:
+            _profile.options
+                .map(
+                  (opt) =>
+                      opt.lockedCategories.isEmpty
+                          ? opt.copyWith(lockedCategories: locks)
+                          : opt,
+                )
+                .toList(growable: false),
+      );
+    }
     _selectedOptionId =
         _profile.selectedOption?.id ??
         (_profile.options.isNotEmpty ? _profile.options.first.id : '');
+    _aiSuggestions = <String, FinancialPlanOption>{
+      for (final opt in _profile.options) opt.id: opt,
+    };
   }
 
   FinancialPlanOption? get _selectedOption {
@@ -65,64 +81,33 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
     return _profile.options.isNotEmpty ? _profile.options.first : null;
   }
 
-  Future<void> _openManualEditor() async {
-    final selected = _selectedOption;
-    if (selected == null) return;
-    final optionForEdit =
-        selected.lockedCategories.isEmpty &&
-                _profile.lockedCategories.isNotEmpty
-            ? selected.copyWith(lockedCategories: _profile.lockedCategories)
-            : selected;
-    final edited = await showPlanAllocationEditorSheet(
-      context,
-      option: optionForEdit,
-      input: _profile.input,
-      diagnosis: _profile.diagnosis,
-    );
-    if (!mounted || edited == null) return;
+  void _handleOptionChanged(
+    String previousId,
+    FinancialPlanOption option,
+    FinancialPlanOption suggested,
+  ) {
+    if (!mounted) return;
     setState(() {
-      final updatedOptions = _profile.options
-          .map((opt) => opt.id == edited.option.id ? edited.option : opt)
-          .toList(growable: false);
+      final hasMatch = _profile.options.any((item) => item.id == previousId);
+      final updatedOptions =
+          hasMatch
+              ? _profile.options
+                  .map((item) => item.id == previousId ? option : item)
+                  .toList(growable: false)
+              : <FinancialPlanOption>[
+                ..._profile.options.where((item) => item.id != option.id),
+                option,
+              ];
+      if (previousId != option.id) {
+        _aiSuggestions.remove(previousId);
+      }
+      _aiSuggestions[option.id] = suggested;
       _profile = _profile.copyWith(
         options: updatedOptions,
-        lockedCategories: edited.option.lockedCategories,
+        selectedOptionId: option.id,
+        lockedCategories: option.lockedCategories,
       );
-    });
-  }
-
-  Future<void> _openRevision() async {
-    final selected = _selectedOption;
-    if (selected == null) return;
-    final optionForRevise =
-        selected.lockedCategories.isEmpty &&
-                _profile.lockedCategories.isNotEmpty
-            ? selected.copyWith(lockedCategories: _profile.lockedCategories)
-            : selected;
-    final planner = context.read<FinancialPlanProvider>();
-    final result = await showPlannerRevisionSheet(
-      context,
-      option: optionForRevise,
-      input: _profile.input,
-      diagnosis: _profile.diagnosis,
-      planner: planner,
-    );
-    if (!mounted || result == null) return;
-    setState(() {
-      final updatedOptions = _profile.options
-          .map(
-            (option) =>
-                option.id == result.sourceOptionId
-                    ? result.revisedOption
-                    : option,
-          )
-          .toList(growable: false);
-      _profile = _profile.copyWith(
-        options: updatedOptions,
-        selectedOptionId: result.revisedOption.id,
-        lockedCategories: result.revisedOption.lockedCategories,
-      );
-      _selectedOptionId = result.revisedOption.id;
+      _selectedOptionId = option.id;
     });
   }
 
@@ -217,6 +202,17 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
     );
     final diag = _profile.diagnosis;
     final selectedOpt = _selectedOption;
+    final effectiveSelected = selectedOpt;
+    final suggestedOption =
+        effectiveSelected == null
+            ? null
+            : (_aiSuggestions[effectiveSelected.id] ?? effectiveSelected);
+    FinancialPlanProvider? planner;
+    try {
+      planner = context.read<FinancialPlanProvider>();
+    } on ProviderNotFoundException {
+      planner = null;
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -311,15 +307,17 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                           ),
                         ),
                       ],
-                      if (selectedOpt != null) ...[
+                      if (effectiveSelected != null) ...[
                         const SizedBox(height: 16),
                         StaggeredEntrance(
                           index: _profile.options.length + 1,
-                          child: _SelectedStrategyDetailCard(
-                            option: selectedOpt,
-                            currency: currency,
-                            onEditManual: _openManualEditor,
-                            onReviseAi: _openRevision,
+                          child: PlanResultDetailCard(
+                            option: effectiveSelected,
+                            suggestedOption: suggestedOption!,
+                            input: _profile.input,
+                            diagnosis: _profile.diagnosis,
+                            planner: planner,
+                            onOptionChanged: _handleOptionChanged,
                           ),
                         ),
                       ],
@@ -327,165 +325,67 @@ class _FinancialPlanResultScreenState extends State<FinancialPlanResultScreen> {
                   ],
                 ),
               ),
-              if (diag.isDeficit || selectedOpt != null)
-                Builder(
-                  builder: (context) {
-                    final isCompactText =
-                        MediaQuery.textScalerOf(context).scale(14) <= 18;
-                    return Container(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white.withValues(alpha: 0.88),
-                        border: Border(
-                          top: BorderSide(
-                            color: AppTheme.white.withValues(alpha: 0.95),
-                          ),
-                        ),
-                      ),
-                      child:
-                          diag.isDeficit
-                              ? FilledButton.icon(
-                                key: const Key('planner_ask_ai_button'),
-                                onPressed: () => _openAiDeepDive(currency),
-                                icon: const HugeIcon(
-                                  icon: HugeIcons.strokeRoundedBubbleChat,
-                                  size: 16,
-                                  color: AppTheme.white,
-                                ),
-                                label: const Text(
-                                  'Bedah Solusi dengan AI',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.electricCobalt,
-                                  foregroundColor: AppTheme.white,
-                                  minimumSize: const Size.fromHeight(48),
-                                  shape: const StadiumBorder(),
-                                ),
-                              )
-                              : isCompactText
-                              ? Row(
-                                children: [
-                                  OutlinedButton.icon(
-                                    key: const Key('planner_ask_ai_button'),
-                                    onPressed: () => _openAiDeepDive(currency),
-                                    icon: const HugeIcon(
-                                      icon: HugeIcons.strokeRoundedBubbleChat,
-                                      size: 16,
-                                      color: AppTheme.deepInk,
-                                    ),
-                                    label: const Text(
-                                      'Bedah AI',
-                                      maxLines: 1,
-                                      softWrap: false,
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppTheme.deepInk,
-                                      backgroundColor: AppTheme.white
-                                          .withValues(alpha: 0.8),
-                                      side: const BorderSide(
-                                        color: AppTheme.trackNeutral,
+              if (diag.isDeficit || effectiveSelected != null)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                  decoration: const BoxDecoration(
+                    color: AppTheme.white,
+                    border: Border(
+                      top: BorderSide(color: AppTheme.sheetBorder),
+                    ),
+                  ),
+                  child:
+                      diag.isDeficit
+                          ? FilledButton.icon(
+                            key: const Key('planner_ask_ai_button'),
+                            onPressed: () => _openAiDeepDive(currency),
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedBubbleChat,
+                              size: 16,
+                              color: AppTheme.white,
+                            ),
+                            label: const Text(
+                              'Bedah Solusi dengan AI',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.electricCobalt,
+                              foregroundColor: AppTheme.white,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: const StadiumBorder(),
+                            ),
+                          )
+                          : FilledButton(
+                            key: const Key('planner_apply_button'),
+                            onPressed: isApplying ? null : _applyPlan,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.electricCobalt,
+                              foregroundColor: AppTheme.white,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: const StadiumBorder(),
+                            ),
+                            child:
+                                isApplying
+                                    ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppTheme.white,
                                       ),
-                                      minimumSize: const Size(0, 48),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                      ),
-                                      shape: const StadiumBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: FilledButton(
-                                      key: const Key('planner_apply_button'),
-                                      onPressed: isApplying ? null : _applyPlan,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            AppTheme.electricCobalt,
-                                        foregroundColor: AppTheme.white,
-                                        minimumSize: const Size.fromHeight(48),
-                                        shape: const StadiumBorder(),
-                                      ),
-                                      child:
-                                          isApplying
-                                              ? const SizedBox(
-                                                width: 20,
-                                                height: 20,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: AppTheme.white,
-                                                    ),
-                                              )
-                                              : const Text(
-                                                'Terapkan Rencana Ini',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                              : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  FilledButton(
-                                    key: const Key('planner_apply_button'),
-                                    onPressed: isApplying ? null : _applyPlan,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: AppTheme.electricCobalt,
-                                      foregroundColor: AppTheme.white,
-                                      minimumSize: const Size.fromHeight(48),
-                                      shape: const StadiumBorder(),
-                                    ),
-                                    child:
-                                        isApplying
-                                            ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: AppTheme.white,
-                                              ),
-                                            )
-                                            : const Text(
-                                              'Terapkan Rencana Ini',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  OutlinedButton.icon(
-                                    key: const Key('planner_ask_ai_button'),
-                                    onPressed: () => _openAiDeepDive(currency),
-                                    icon: const HugeIcon(
-                                      icon: HugeIcons.strokeRoundedBubbleChat,
-                                      size: 16,
-                                      color: AppTheme.deepInk,
-                                    ),
-                                    label: const Text(
-                                      'Bedah Rencana dengan AI',
+                                    )
+                                    : const Text(
+                                      'Terapkan Rencana Ini',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppTheme.deepInk,
-                                      minimumSize: const Size.fromHeight(46),
-                                      shape: const StadiumBorder(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                    );
-                  },
+                          ),
                 ),
             ],
           ),
@@ -1183,377 +1083,3 @@ class _OptionCard extends StatelessWidget {
   }
 }
 
-class _SelectedStrategyDetailCard extends StatelessWidget {
-  const _SelectedStrategyDetailCard({
-    required this.option,
-    required this.currency,
-    required this.onEditManual,
-    required this.onReviseAi,
-  });
-
-  final FinancialPlanOption option;
-  final NumberFormat currency;
-  final VoidCallback onEditManual;
-  final VoidCallback onReviseAi;
-
-  @override
-  Widget build(BuildContext context) {
-    final totalSpending = option.variableAmount + option.lifestyleAmount;
-    return GlassCard(
-      borderRadius: 24,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Detail ${option.name}',
-            style: const TextStyle(
-              color: AppTheme.deepInk,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          PlannerAllocationBar(
-            fixedAmount: option.fixedAmount,
-            spendingAmount: totalSpending,
-            savingAmount: option.savingAmount,
-            showLegend: true,
-          ),
-          if (option.rationale.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              option.rationale,
-              style: const TextStyle(
-                color: AppTheme.slateText,
-                fontSize: 12.5,
-                height: 18 / 12.5,
-              ),
-            ),
-          ],
-          if (option.framework != null && !option.framework!.isEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              key: const Key('planner_framework_card'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.white.withValues(alpha: 0.76),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.trackNeutral),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        'Kenapa seperti ini?',
-                        style: TextStyle(
-                          color: AppTheme.deepInk,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (option.framework!.name.trim().isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.emeraldTint,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            option.framework!.name,
-                            style: const TextStyle(
-                              color: AppTheme.emeraldPositive,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (option.framework!.basis.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      option.framework!.basis,
-                      key: const Key('planner_framework_basis'),
-                      style: const TextStyle(
-                        color: AppTheme.slateText,
-                        fontSize: 12,
-                        height: 17 / 12,
-                      ),
-                    ),
-                  ],
-                  if (option.framework!.whyItFits.trim().isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Cocok untukmu: ${option.framework!.whyItFits}',
-                      key: const Key('planner_framework_why'),
-                      style: const TextStyle(
-                        color: AppTheme.deepInk,
-                        fontSize: 12,
-                        height: 17 / 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          if (option.tradeOff.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              key: const Key('planner_tradeoff_box'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.amberTint.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppTheme.amberWarning.withValues(alpha: 0.28),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Trade-off',
-                    style: TextStyle(
-                      color: AppTheme.deepInk,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    option.tradeOff,
-                    style: const TextStyle(
-                      color: AppTheme.deepInk,
-                      fontSize: 12,
-                      height: 17 / 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (option.actionSteps.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text(
-              'Langkah 30 Hari Pertama',
-              style: TextStyle(
-                color: AppTheme.deepInk,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            for (final step in option.actionSteps)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedTick02,
-                        color: AppTheme.emeraldPositive,
-                        size: 14,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        step,
-                        style: const TextStyle(
-                          color: AppTheme.deepInk,
-                          fontSize: 12.5,
-                          height: 17 / 12.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: 12),
-          OutlinedButton(
-            key: const Key('planner_manual_edit_button'),
-            onPressed: onEditManual,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.deepInk,
-              minimumSize: const Size.fromHeight(44),
-              side: const BorderSide(color: AppTheme.trackNeutral),
-              shape: const StadiumBorder(),
-            ),
-            child: const Text(
-              'Ubah Porsi Manual',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            key: const Key('planner_ai_revision_button'),
-            onPressed: onReviseAi,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.deepInk,
-              minimumSize: const Size.fromHeight(44),
-              side: const BorderSide(color: AppTheme.trackNeutral),
-              shape: const StadiumBorder(),
-            ),
-            child: const Text(
-              'Diskusi / Sanggah AI',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          Divider(
-            height: 24,
-            color: AppTheme.trackNeutral.withValues(alpha: 0.7),
-          ),
-          const Text(
-            'Rincian Anggaran Kategori',
-            style: TextStyle(
-              color: AppTheme.deepInk,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (final entry in option.categoryBudgets.entries) ...[
-            _CategoryBudgetRow(
-              category: entry.key,
-              amount: entry.value,
-              totalSpending: totalSpending,
-              currency: currency,
-              rationale: option.rationaleForCategory(entry.key),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryBudgetRow extends StatelessWidget {
-  const _CategoryBudgetRow({
-    required this.category,
-    required this.amount,
-    required this.totalSpending,
-    required this.currency,
-    this.rationale,
-  });
-
-  final String category;
-  final int amount;
-  final int totalSpending;
-  final NumberFormat currency;
-  final String? rationale;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Constants.getCategoryStyle(category);
-    final ratio =
-        totalSpending > 0 ? (amount / totalSpending).clamp(0.0, 1.0) : 0.0;
-    return Row(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: style.color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: HugeIcon(icon: style.hugeIcon, color: style.color, size: 14),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      category,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.deepInk,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    flex: 2,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          currency.format(amount),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: AppTheme.deepInk,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  height: 4,
-                  color: AppTheme.trackNeutral,
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: ratio,
-                    heightFactor: 1,
-                    child: Container(color: style.color),
-                  ),
-                ),
-              ),
-              if (rationale != null && rationale!.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  rationale!,
-                  key: Key('planner_category_rationale_$category'),
-                  style: const TextStyle(
-                    color: AppTheme.slateText,
-                    fontSize: 11.5,
-                    height: 16 / 11.5,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}

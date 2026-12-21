@@ -68,7 +68,11 @@ class PlanScreenState extends State<PlanScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (context) => const AddBudgetBottomSheet(),
     );
   }
@@ -134,9 +138,12 @@ class PlanScreenState extends State<PlanScreen>
   void _showPlanOptions(BuildContext context, PlanItem plan) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder:
           (context) => SafeArea(
             child: Column(
@@ -732,7 +739,11 @@ class PlanScreenState extends State<PlanScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (context) => AddFundBottomSheet(plan: plan),
     );
   }
@@ -741,7 +752,11 @@ class PlanScreenState extends State<PlanScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (_) => WithdrawFundBottomSheet(plan: plan),
     );
   }

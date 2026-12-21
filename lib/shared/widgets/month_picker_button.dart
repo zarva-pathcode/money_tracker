@@ -21,9 +21,12 @@ class MonthPickerButton extends StatelessWidget {
   void _showMonthPicker(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
       isScrollControlled: true,
+      useSafeArea: true,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (context) {
         var sheetYear = selectedYear;
         return StatefulBuilder(

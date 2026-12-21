@@ -17,8 +17,11 @@ Future<void> showAiQuotaStatusSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    useSafeArea: true,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (sheetContext) => _AiQuotaStatusSheet(
           isGatewayConfigured: isGatewayConfigured,

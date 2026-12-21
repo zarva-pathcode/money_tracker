@@ -300,37 +300,42 @@ void main() {
       expect(harness.planner.activePlan, isNotNull);
     });
 
-    testWidgets('Bedah Rencana dengan AI lalu Back kembali ke MainScreen', (
-      tester,
-    ) async {
-      final harness = _Harness();
-      const input = FinancialPlanCoreInput(monthlyIncome: 9000000);
-      final profile = harness.planner.generateStandardProfile(input);
+    testWidgets(
+      'Bedah Solusi dengan AI pada hasil defisit lalu Back kembali ke MainScreen',
+      (tester) async {
+        final harness = _Harness();
+        const input = FinancialPlanCoreInput(
+          monthlyIncome: 2500000,
+          housingCost: 3000000,
+        );
+        final profile = harness.planner.generateStandardProfile(input);
+        expect(profile.diagnosis.isDeficit, isTrue);
 
-      await tester.pumpWidget(
-        harness.wrap(
-          FinancialPlanResultScreen(
-            profile: profile,
-            isOnboardingFlow: true,
-            onboardingHomeBuilder: _homeRoot,
-            aiDeepDiveBuilder: _fakeAi,
+        await tester.pumpWidget(
+          harness.wrap(
+            FinancialPlanResultScreen(
+              profile: profile,
+              isOnboardingFlow: true,
+              onboardingHomeBuilder: _homeRoot,
+              aiDeepDiveBuilder: _fakeAi,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('planner_ask_ai_button')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('planner_ask_ai_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Fake AI Screen'), findsOneWidget);
-      expect(harness.settings.hasCompletedInitialPlannerFlow, isTrue);
+        expect(find.text('Fake AI Screen'), findsOneWidget);
+        expect(harness.settings.hasCompletedInitialPlannerFlow, isTrue);
 
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
 
-      expect(find.text('MainScreen Root'), findsOneWidget);
-      expect(find.text('Fake AI Screen'), findsNothing);
-    });
+        expect(find.text('MainScreen Root'), findsOneWidget);
+        expect(find.text('Fake AI Screen'), findsNothing);
+      },
+    );
 
     testWidgets('Wizard onboarding aman di 320px + TextScaler 2.0', (
       tester,

@@ -524,7 +524,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('planner_apply_button')), findsOneWidget);
-        expect(find.byKey(const Key('planner_ask_ai_button')), findsOneWidget);
+        expect(find.byKey(const Key('planner_ask_ai_button')), findsNothing);
 
         await tester.scrollUntilVisible(
           find.text('Jatah Harian'),

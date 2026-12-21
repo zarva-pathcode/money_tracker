@@ -11,6 +11,12 @@ class AppTheme {
   static const Color scaffoldBg = Color(0xFFF6F7FA);
   static const Color glassSurface = Color(0xD9FFFFFF);
   static const Color glassBorder = Color(0xF0FFFFFF);
+  static const Color sheetSurface = scaffoldBg;
+  static const Color sheetBorder = Color(0xFFE2E8F0);
+  static const Color sheetBarrier = Color(0x73141824);
+  static const RoundedRectangleBorder sheetShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  );
   static const Color meshSky = Color(0xFFE1EAFF);
   static const Color meshLavender = Color(0xFFECEAF7);
   static const Color meshIce = Color(0xFFDCF0FF);
@@ -152,10 +158,12 @@ class AppTheme {
       margin: EdgeInsets.all(8),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.transparent,
-      modalBackgroundColor: Colors.transparent,
-      modalBarrierColor: Color(0x24141824),
+      backgroundColor: sheetSurface,
+      modalBackgroundColor: sheetSurface,
+      modalBarrierColor: sheetBarrier,
       surfaceTintColor: Colors.transparent,
+      shape: sheetShape,
+      clipBehavior: Clip.antiAlias,
     ),
     pageTransitionsTheme: AppMotion.pageTransitionsTheme,
   );

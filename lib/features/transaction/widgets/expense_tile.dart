@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/constants.dart';
 import 'package:money_tracker/utils/formatters.dart';
 import 'package:money_tracker/models/expense.dart';
@@ -59,9 +60,12 @@ class ExpenseTile extends StatelessWidget {
   void _showOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (context) {
         return SafeArea(
           child: Column(

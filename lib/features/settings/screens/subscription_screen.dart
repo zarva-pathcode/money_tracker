@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:money_tracker/models/subscription.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/providers/subscription_provider.dart';
-import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/glass_card.dart';
 import 'package:money_tracker/shared/widgets/pastel_mesh_background.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -43,8 +42,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (sheetContext) {
         return SubscriptionFormSheet(
           initial: initial,
@@ -65,8 +67,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder:
           (_) => SubscriptionCandidateSheet(
             candidates: candidates,

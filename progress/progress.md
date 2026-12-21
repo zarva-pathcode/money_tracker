@@ -6,9 +6,11 @@
 ## Current State
 
 - **Branch:** dev
-- **Last Updated:** 2026-12-17
-- **Build Status:** ✅ Fase 3 Agentic AI Assistant (kontrak `action` `/v1/chat` `monera-finance-core v1.2.0`, kartu `ask_user` interaktif, proposal `propose_plan`/`propose_revision` dengan persetujuan manusia, `AgenticPlanExecutor` atomik + rollback pengaman saldo). `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **764/764 lulus (0 failed)**. Riwayat: Agentic AI Phase 3 764; Planner Phase 2 746; Planner Phase 1 732; Demo Backup JSON 714; Final Pre-Demo Pack 709; Fix Camera Preview 703; Hardening Guardrail 700; Optimasi Voice 682; Bugfix Voice 669; Kalibrasi Motion 647; Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin 595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
-- **App Status:** Functional — Rebrand tampilan aplikasi menjadi **Monera** (label Android/iOS, `MaterialApp.title`, onboarding, Pengaturan, ekspor PDF/CSV, pesan notifikasi, web title); retry AI/planner tersedia, target khusus planner otomatis tersinkron ke Target Impian, rencana dapat disanggah/didiskusikan dengan AI, dan Asisten AI kini mampu bertanya via chip, menawarkan proposal rencana/revisi interaktif dengan pratinjau Rupiah deterministik, serta mengeksekusi/membatalkan perubahan secara atomik setelah persetujuan pengguna; APK release dengan env produksi siap install.
+- **Last Updated:** 2026-12-18
+- **Update Terbaru (2026-12-18):** Refactor UX Layar Hasil Financial Planner — kartu detail inline (`plan_result_detail_card.dart`) dengan metrik kunci, framework, trade-off, langkah aksi, gembok & `Atur Porsi` inline via `PlanRebalancer`, panel `Diskusi & Sanggah AI` inline (validasi klien, 422, retry, 3 putaran, `Urungkan Revisi`), penghapusan tombol `Bedah AI`/panel modal dari layar hasil, footer satu tombol `Terapkan Rencana Ini`, serta bottom sheet tetap opaque. `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **773/773 lulus (0 failed)**.
+- **Build Status:** ✅ Fase 3 Agentic AI Assistant (kontrak `action` `/v1/chat` `monera-finance-core v1.2.0`, kartu `ask_user` interaktif, proposal `propose_plan`/`propose_revision` dengan persetujuan manusia, `AgenticPlanExecutor` atomik + rollback pengaman saldo) + bugfix bottom sheet opaque Fase 1–3. `dart analyze` 0 error/0 warning (11 info pre-existing). `flutter test --reporter=compact` **768/768 lulus (0 failed)**. Riwayat: Bottom Sheet Opaque 768; Agentic AI Phase 3 764; Planner Phase 2 746; Planner Phase 1 732; Demo Backup JSON 714; Final Pre-Demo Pack 709; Fix Camera Preview 703; Hardening Guardrail 700; Optimasi Voice 682; Bugfix Voice 669; Kalibrasi Motion 647; Motion Wave 3 641; Motion Wave 2 633; Motion Wave 1 626; Redesain Onboarding 614; First-Launch Planner 609; Data Demo & PDF 595; Langganan Rutin …
+  595; Planner UI/UX Polish 547; Hybrid Planner 543; AI Thinking UX 533; UI Status & Kuota AI 530; BYOK Auto-Detect & AI History 529; AI Composer Dock & Kuota 513; Preset BYOK 502; BYOK & Mode AI 494; AI Placement & Custom OCR Camera 462; Fix tanggal OCR 434; Fix layar hitam 433; Fix scan 432; OCR Hybrid 429; Logging 411; Fase AI Gateway 408; Fase AI mock 393; Batch 7 368; Batch 6 359; Batch 5 341; Batch 4 313; Batch 3 292; Batch 2 279; Batch 1 249.
+- **App Status:** Functional — Rebrand tampilan aplikasi menjadi **Monera** (label Android/iOS, `MaterialApp.title`, onboarding, Pengaturan, ekspor PDF/CSV, pesan notifikasi, web title); retry AI/planner tersedia, target khusus planner otomatis tersinkron ke Target Impian, rencana dapat disanggah/didiskusikan dengan AI, dan Asisten AI kini mampu bertanya via chip, menawarkan proposal rencana/revisi interaktif dengan pratinjau Rupiah deterministik, serta mengeksekusi/membatalkan perubahan secara atomik setelah persetujuan pengguna; seluruh bottom sheet kini memakai permukaan solid opaque `#F6F7FA` dengan sudut atas 24px, border `#E2E8F0`, handle, barrier gelap, dan padding aman keyboard; APK release dengan env produksi siap install.
 
 ## In Progress
 
@@ -17,6 +19,47 @@
 ## Blocked
 
 - (none)
+
+## Recently Completed (2026-12-18) — Refactor UX Layar Hasil Financial Planner (Inline Detail, Edit & Sanggah AI)
+
+- **Perubahan:**
+  - Menambahkan `lib/features/planner/widgets/plan_result_detail_card.dart`: kartu detail strategi terpilih dengan header + badge rujukan framework, blok basis/whyItFits, grid metrik responsif (Jatah Hari Ini + sisa hari periode, Tabungan/Bulan + persentase, Kewajiban Tetap, Estimasi Target Impian/proyeksi tabungan; delta saat revisi), trade-off, langkah aksi bernomor, rincian pos + rationale, ikon gembok inline per pos, mode `Atur Porsi`/`Selesai` dengan slider + tombol ± real-time via `PlanRebalancer`, pesan lock inline, dan `Reset ke Saran AI`.
+  - Menambahkan panel `Diskusi & Sanggah AI` inline di bawah kartu yang sama: chip pos terkunci, 4 ide cepat, counter `x/500`, `PlannerRevisionFeedbackGuard`, tombol kirim anti double-tap, 422 OFF_TOPIC inline tanpa retry, error transien + `Coba Lagi` yang mempertahankan teks, hasil 200 memperbarui opsi di tempat + delta + badge `Terjaga`, banner ringkasan revisi + `Urungkan Revisi`, serta batas 3 putaran.
+  - `lib/features/planner/screens/financial_plan_result_screen.dart`: menghapus tombol `Bedah AI`/`Bedah Rencana dengan AI` (surplus), `Ubah Porsi Manual`, dan `Diskusi / Sanggah AI` berbasis modal; menyinkronkan opsi terpilih/edit/revisi/undo ke `_profile.options`; footer surplus menjadi satu tombol primer penuh `Terapkan Rencana Ini` berlatar solid; jalur defisit tetap memakai `Bedah Solusi dengan AI`.
+  - Bottom sheet opaque dipertahankan untuk `plan_allocation_editor_sheet.dart`, `planner_revision_sheet.dart` (Living Plan), `AppGlassSheet`, `AppTheme`, dan seluruh `showModalBottomSheet`.
+- **Verifikasi:** `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **773/773 lulus (0 failed)**. Test baru: `test/widgets/planner_inline_result_refactor_test.dart` (5 test). Test diperbarui: `financial_planner_flow_test.dart`, `initial_planner_flow_navigation_test.dart`, `planner_explainable_rebalancer_living_test.dart`, `planner_revision_sheet_test.dart`.
+- **Chaos Note — Refactor Inline Planner:**
+  1. Skenario: penguncian pos lalu geser pos lain di layar sempit; atau semua pos lain terkunci.
+     Titik gagal: `lib/features/planner/widgets/plan_result_detail_card.dart` (`_toggleLock`, `_onCategoryRequested`, `_applyRebalance`).
+     Perilaku lama: edit porsi lewat bottom sheet terpisah dan hasil tidak terlihat langsung di metrik kartu.
+     Perbaikan: `PlanRebalancer` dipakai real-time; pos terkunci tidak berubah; pesan `PlanRebalancer.lockMessage` tampil inline; metrik dan rincian pos diperbarui tanpa modal.
+     Bukti: `planner_inline_result_refactor_test.dart` (`kunci inline dan Atur Porsi...`) lulus.
+  2. Skenario: revisi AI sukses lalu `Urungkan Revisi`, atau error 422/transien/timeout setelah user mengetik sanggahan.
+     Titik gagal: `lib/features/planner/widgets/plan_result_detail_card.dart` (`_submitRevision`, `_undoLastRevision`) dan `financial_plan_result_screen.dart` (`_handleOptionChanged`).
+     Perilaku lama: revisi hanya diterapkan via `Pakai Revisi Ini`; teks berisiko hilang saat error; undo tidak tersedia.
+     Perbaikan: snapshot opsi + saran disimpan per `_RevisionEntry`; opsi aktif diperbarui di tempat dan dipetakan aman ke parent; history dibangun dari entri; 422 mempertahankan teks tanpa retry; error transien mempertahankan teks + `Coba Lagi`; undo memulihkan opsi dan putaran.
+     Bukti: `planner_inline_result_refactor_test.dart` (`validasi klien...`, `200 OK...`, `tiga putaran...`) dan `planner_revision_sheet_test.dart` integrasi inline lulus.
+
+## Recently Completed (2026-12-17) — Bugfix Bottom Sheet Opaque (Fase 1–3)
+
+- **Akar masalah:** `lib/themes/app_theme.dart` menyetel `bottomSheetTheme.backgroundColor` dan `modalBackgroundColor` ke `Colors.transparent`; `AppGlassSheet` memakai gradient kaca `0xBA/0xA8/0x9E` (~62–73% alpha) + `BackdropFilter`; puluhan pemanggil `showModalBottomSheet` meng-override `backgroundColor: Colors.transparent`; serta `showPlanAllocationEditorSheet` dan `showPlannerRevisionSheet` memanggil `AppGlassSheet.show` tanpa membungkus konten dengan `AppGlassSheet` (sehingga tidak punya surface, handle, border, padding sendiri).
+- **Perbaikan:**
+  - Menambah konstanta `AppTheme.sheetSurface` (`#F6F7FA` opaque), `sheetBorder` (`#E2E8F0`), `sheetBarrier` (`#73141824` ~45%), dan `sheetShape` (radius atas 24) serta menerapkannya pada `bottomSheetTheme` + `clipBehavior: Clip.antiAlias`.
+  - `AppGlassSheet` kini memakai `Material` solid `#F6F7FA` (`Key('app_glass_sheet_surface')`), sudut atas 24, border atas `#E2E8F0`, drag handle 40×4, padding bawah `padding.bottom + viewInsets.bottom`, tanpa gradient/`BackdropFilter`; `AppGlassSheet.show` memakai `useSafeArea: true`, background solid, shape, clip, dan barrier gelap 45%.
+  - Seluruh pemanggil `showModalBottomSheet` (AI, Beranda, Rencana/Anggaran, Planner, Laporan, Pengaturan, Langganan, Filter, Overspend, Transaksi, Pengingat) diseragamkan memakai `isScrollControlled`, `useSafeArea: true`, `backgroundColor: AppTheme.sheetSurface`, `barrierColor: AppTheme.sheetBarrier`, `shape: AppTheme.sheetShape`, `clipBehavior: Clip.antiAlias`. Sheet custom (`budget_tab`, `reminder_settings_screen`, `plan_screen` opsi rencana, `expense_tile`) memakai surface solid + radius atas 24.
+  - `showPlanAllocationEditorSheet` dan `showPlannerRevisionSheet` kini membungkus `PlanAllocationEditorSheet`/`PlannerRevisionSheet` dengan `AppGlassSheet`.
+- **Verifikasi:** `test/widgets/bottom_sheet_surface_test.dart` (3 test: AppGlassSheet surface opaque + barrier + handle, PlanAllocationEditorSheet 320px/2.0 + keyboard, PlannerQuotaWarningSheet 320px/2.0) dan test opacity di `planner_revision_sheet_test.dart` lulus. `dart analyze` 0 error/0 warning (11 info pre-existing); `flutter test --reporter=compact` **768/768 lulus (0 failed)**.
+- **Chaos Note — Bottom Sheet Opaque:**
+  1. Skenario: keyboard terbuka (`viewInsets.bottom`) pada sheet editor porsi di layar 320px + TextScaler 2.0.
+     Titik gagal: `lib/shared/widgets/app_glass_sheet.dart` (padding bawah) dan `plan_allocation_editor_sheet.dart`.
+     Perilaku lama: area bawah sheet transparan/tak terlindungi inset keyboard sehingga konten belakang tembus.
+     Perbaikan: surface `Material` solid dengan padding bawah `padding.bottom + viewInsets.bottom`; semua showModalBottomSheet memakai `useSafeArea`.
+     Bukti: `bottom_sheet_surface_test.dart` (`showPlanAllocationEditorSheet opaque dan bebas overflow di 320px + TextScaler 2.0 dengan keyboard`) lulus.
+  2. Skenario: sheet yang memakai lagi `AppGlassSheet.show` (living plan/editor/sanggah) dan sheet custom tanpa AppGlassSheet dirender saat tema dimulai.
+     Titik gagal: `lib/themes/app_theme.dart`, `plan_allocation_editor_sheet.dart`, `planner_revision_sheet.dart`, `plan_screen.dart`, `budget_tab.dart`, `reminder_settings_screen.dart`, `expense_tile.dart`.
+     Perilaku lama: `backgroundColor` theme transparan dan builder tidak dibungkus `AppGlassSheet` → konten layar belakang tembus.
+     Perbaikan: tema solid opaque + pembungkusan `AppGlassSheet` + override `backgroundColor` seluruh pemanggil ke `sheetSurface`; barrier gelap 45%.
+     Bukti: `bottom_sheet_surface_test.dart` (surface `a == 1.0`, barrier alpha ≥ 0.4) dan `planner_revision_sheet_test.dart` (surface opaque 320px/2.0) lulus.
 
 ## Recently Completed (2026-12-17) — Fase 3 Agentic AI Assistant (Monera Finance Core v1.2.0)
 

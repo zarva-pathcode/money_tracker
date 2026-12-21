@@ -40,14 +40,16 @@ Future<PlanAllocationEditResult?> showPlanAllocationEditorSheet(
   return AppGlassSheet.show<PlanAllocationEditResult>(
     context,
     builder:
-        (_) => PlanAllocationEditorSheet(
-          option: option,
-          input: input,
-          diagnosis: diagnosis,
-          allowIncomeEdit: allowIncomeEdit,
-          showComparison: showComparison,
-          title: title,
-          saveLabel: saveLabel,
+        (_) => AppGlassSheet(
+          child: PlanAllocationEditorSheet(
+            option: option,
+            input: input,
+            diagnosis: diagnosis,
+            allowIncomeEdit: allowIncomeEdit,
+            showComparison: showComparison,
+            title: title,
+            saveLabel: saveLabel,
+          ),
         ),
   );
 }

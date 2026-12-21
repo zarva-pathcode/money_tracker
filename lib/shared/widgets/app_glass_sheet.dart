@@ -1,20 +1,18 @@
-import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:money_tracker/themes/app_motion.dart';
 import 'package:money_tracker/themes/app_theme.dart';
 
-/// Wadah Bottom Sheet Floating Frosted Glass (selaras FigCraft `03 · Key Flows & Sheets`).
+/// Wadah Bottom Sheet solid Monera (selaras `DESIGN.md`).
 ///
-/// Melayang dengan margin `12px` kiri/kanan/bawah, sudut `32px`, `BackdropFilter`
-/// blur `24`, serta gradient kaca translucent di atas latar layar yang tetap tajam.
+/// Permukaan `#F6F7FA` opaque dengan sudut atas `24px`, border atas `#E2E8F0`,
+/// drag handle, barrier gelap, serta padding bawah aman terhadap keyboard dan
+/// navigation bar agar konten di belakang tidak pernah tembus.
 class AppGlassSheet extends StatelessWidget {
-  /// Scrim dingin ringan (14% alpha) agar latar layar asal tetap tajam & terbaca.
-  static const Color barrierColor = Color(0x24141824);
+  /// Scrim gelap lembut agar sheet jelas terpisah dari layar belakang.
+  static const Color barrierColor = AppTheme.sheetBarrier;
 
   /// Gaya animasi modal bottom sheet yang ringkas (~260ms masuk, 180ms keluar)
-  /// dan otomatis instan saat `MediaQuery.disableAnimationsOf` aktif, tanpa
-  /// animasi scale/opacity berat di atas wadah `BackdropFilter` sigma 24.
+  /// dan otomatis instan saat `MediaQuery.disableAnimationsOf` aktif.
   static AnimationStyle animationStyle(BuildContext context) {
     return AnimationStyle(
       duration: AppMotion.resolveDuration(context, AppMotion.sheet),
@@ -35,8 +33,11 @@ class AppGlassSheet extends StatelessWidget {
       isScrollControlled: isScrollControlled,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
       barrierColor: barrierColor,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       sheetAnimationStyle: animationStyle(context),
       builder: builder,
     );
@@ -78,68 +79,51 @@ class AppGlassSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final bottomInset = math.max(media.padding.bottom, media.viewInsets.bottom);
+    final resolvedPadding = padding.resolve(Directionality.of(context));
+    final bottomSafe =
+        resolvedPadding.bottom +
+        media.viewInsets.bottom +
+        media.padding.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomInset + 12),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: media.size.height * maxHeightFraction,
-        ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: media.size.height * maxHeightFraction,
+      ),
+      child: Material(
+        key: const Key('app_glass_sheet_surface'),
+        color: AppTheme.sheetSurface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.deepInk.withValues(alpha: 0.14),
-                blurRadius: 32,
-                offset: const Offset(0, 14),
-              ),
-            ],
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppTheme.sheetBorder)),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: Container(
-                padding: padding,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(32),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xBAFFFFFF),
-                      Color(0xA8F6F9FF),
-                      Color(0x9EEEF4FF),
-                    ],
-                    stops: [0.0, 0.55, 1.0],
-                  ),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    width: 1.5,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (showHandle)
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 14),
-                          decoration: BoxDecoration(
-                            color: const Color(0x8094A3B8),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              resolvedPadding.left,
+              resolvedPadding.top,
+              resolvedPadding.right,
+              bottomSafe,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showHandle)
+                  Center(
+                    child: Container(
+                      key: const Key('app_glass_sheet_handle'),
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.slateText.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                    Flexible(child: RepaintBoundary(child: child)),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                Flexible(child: RepaintBoundary(child: child)),
+              ],
             ),
           ),
         ),

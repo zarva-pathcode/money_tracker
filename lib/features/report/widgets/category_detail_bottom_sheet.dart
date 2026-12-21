@@ -42,8 +42,11 @@ class CategoryDetailBottomSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder:
           (context) => CategoryDetailBottomSheet(
             categoryName: categoryName,

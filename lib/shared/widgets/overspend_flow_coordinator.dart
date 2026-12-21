@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:money_tracker/models/plan_item.dart';
 import 'package:money_tracker/services/cash_balance_service.dart';
-import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/overspend_bottom_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:money_tracker/utils/formatters.dart';
 
 /// Mengoordinasikan UI konfirmasi overspend.
@@ -30,8 +30,11 @@ Future<bool> handleOverspendFlow({
   final allocations = await showModalBottomSheet<Map<String, double>>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    useSafeArea: true,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (_) => OverspendBottomSheet(
           shortfall: evaluation.shortfall,

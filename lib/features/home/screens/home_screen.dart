@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:money_tracker/providers/settings_provider.dart';
-import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/filter_bottom_sheet.dart';
 import 'package:money_tracker/shared/widgets/month_picker_button.dart';
 import 'package:money_tracker/themes/app_theme.dart';
@@ -144,8 +143,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      barrierColor: AppGlassSheet.barrierColor,
+                      useSafeArea: true,
+                      backgroundColor: AppTheme.sheetSurface,
+                      barrierColor: AppTheme.sheetBarrier,
+                      shape: AppTheme.sheetShape,
+                      clipBehavior: Clip.antiAlias,
                       builder: (context) => const FilterBottomSheet(),
                     );
                   },

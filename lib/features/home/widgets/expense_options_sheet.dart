@@ -16,9 +16,12 @@ import 'package:money_tracker/utils/transaction_error_mapper.dart';
 Future<void> showExpenseOptionsSheet(BuildContext context, Expense expense) {
   return showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
     isScrollControlled: true,
+    useSafeArea: true,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder: (_) => ExpenseOptionsSheet(expense: expense),
   );
 }

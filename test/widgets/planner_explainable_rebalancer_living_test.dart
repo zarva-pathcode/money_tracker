@@ -176,7 +176,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.byKey(const Key('planner_manual_edit_button')),
+        find.byKey(const Key('planner_inline_edit_toggle')),
         350,
         scrollable: find.byType(Scrollable).first,
       );
@@ -207,7 +207,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.byKey(const Key('planner_manual_edit_button')),
+        find.byKey(const Key('planner_inline_edit_toggle')),
         350,
         scrollable: find.byType(Scrollable).first,
       );
@@ -219,7 +219,7 @@ void main() {
         find.byKey(const Key('planner_category_rationale_Makanan')),
         findsNothing,
       );
-      expect(find.byKey(const Key('planner_manual_edit_button')), findsOneWidget);
+      expect(find.byKey(const Key('planner_inline_edit_toggle')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

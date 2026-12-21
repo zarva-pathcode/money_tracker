@@ -11,8 +11,11 @@ Future<void> showWidgetSettingsSheet(BuildContext context) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    useSafeArea: true,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (ctx) => Consumer<WidgetProvider>(
           builder: (context, provider, child) {
@@ -205,8 +208,11 @@ Future<void> showCategoryPickerSheet({
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    useSafeArea: true,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder:
         (ctx) => AppGlassSheet(
           maxHeightFraction: 0.65,

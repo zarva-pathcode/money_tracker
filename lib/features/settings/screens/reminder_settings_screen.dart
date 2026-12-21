@@ -25,20 +25,28 @@ class ReminderSettingsScreen extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
             return Container(
               decoration: const BoxDecoration(
-                color: AppTheme.scaffoldBg,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                color: AppTheme.sheetSurface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: AppTheme.sheetBorder)),
               ),
               padding: EdgeInsets.only(
                 left: 24,
                 right: 24,
                 top: 12,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+                bottom:
+                    MediaQuery.of(ctx).viewInsets.bottom +
+                    MediaQuery.of(ctx).padding.bottom +
+                    24,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

@@ -348,7 +348,7 @@ void main() {
             find.byKey(const Key('planner_revision_input')),
             text,
           );
-          await tester.pump();
+          await tester.pumpAndSettle();
           final submit = find.byKey(
             const Key('planner_revision_submit_button'),
           );
@@ -616,11 +616,52 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'permukaan sheet revisi opaque dan bebas overflow di 320px + TextScaler 2.0',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final fake = _FakeRevisionService(<Object>[_successResult()]);
+        final planner = FinancialPlanProvider(
+          storage: FinancialPlanStorageService(store: _MemoryPlanStore()),
+          aiService: fake,
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            _RevisionHost(
+              option: _beforeOption(),
+              planner: planner,
+              onResult: (_) {},
+            ),
+            planner: planner,
+          ),
+        );
+        await tester.tap(find.byKey(const Key('open_revision')));
+        await tester.pumpAndSettle();
+
+        final surfaceFinder = find.byKey(
+          const Key('app_glass_sheet_surface'),
+        );
+        expect(surfaceFinder, findsOneWidget);
+        final surface = tester.widget<Material>(surfaceFinder);
+        expect(surface.color, AppTheme.sheetSurface);
+        expect(surface.color!.a, 1.0);
+        expect(surface.clipBehavior, Clip.antiAlias);
+        expect(find.byKey(const Key('planner_revision_sheet')), findsOneWidget);
+        expect(find.byKey(const Key('app_glass_sheet_handle')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Integrasi Revisi AI', () {
     testWidgets(
-      'Pakai Revisi Ini di layar hasil wizard memperbarui opsi lalu Terapkan Rencana menyimpan opsi revisi',
+      'Sanggah inline di layar hasil wizard memperbarui opsi di tempat lalu Terapkan Rencana menyimpan opsi revisi',
       (tester) async {
         tester.view.physicalSize = const Size(320, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -643,37 +684,30 @@ void main() {
         await tester.tap(find.byKey(const Key('open_result_screen')));
         await tester.pumpAndSettle();
 
-        final reviseButton = find.byKey(
-          const Key('planner_ai_revision_button'),
-        );
+        final input = find.byKey(const Key('planner_revision_input'));
         await tester.scrollUntilVisible(
-          reviseButton,
-          300,
+          input,
+          400,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        await tester.tap(reviseButton);
-        await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byKey(const Key('planner_revision_input')),
-          'Pos makan terlalu mepet',
-        );
+        expect(find.byKey(const Key('planner_revision_sheet')), findsNothing);
+        await tester.enterText(input, 'Pos makan terlalu mepet');
+        await tester.pumpAndSettle();
         final submit = find.byKey(const Key('planner_revision_submit_button'));
         await tester.ensureVisible(submit);
         await tester.pumpAndSettle();
         await tester.tap(submit);
         await tester.pumpAndSettle();
 
-        final applyRevision = find.byKey(
-          const Key('planner_revision_apply_button'),
+        expect(find.byKey(const Key('planner_revision_result')), findsOneWidget);
+        expect(
+          find.byKey(const Key('planner_revision_undo_button')),
+          findsOneWidget,
         );
-        await tester.ensureVisible(applyRevision);
-        await tester.pumpAndSettle();
-        await tester.tap(applyRevision);
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('planner_revision_sheet')), findsNothing);
+        expect(find.byKey(const Key('app_glass_sheet_surface')), findsNothing);
+        expect(find.text('Detail Seimbang Revisi'), findsOneWidget);
 
         final applyPlan = find.byKey(const Key('planner_apply_button'));
         await tester.ensureVisible(applyPlan);

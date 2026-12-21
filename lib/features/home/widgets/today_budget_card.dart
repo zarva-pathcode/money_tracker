@@ -206,9 +206,12 @@ class TodayBudgetCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: AppGlassSheet.animationStyle(context),
-      backgroundColor: Colors.transparent,
-      barrierColor: AppGlassSheet.barrierColor,
+      backgroundColor: AppTheme.sheetSurface,
+      barrierColor: AppTheme.sheetBarrier,
+      shape: AppTheme.sheetShape,
+      clipBehavior: Clip.antiAlias,
       builder:
           (sheetCtx) => _BreakdownBottomSheet(
             info: info,

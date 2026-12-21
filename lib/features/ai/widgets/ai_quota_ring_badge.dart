@@ -230,9 +230,12 @@ Future<void> showAiQuotaDetailSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppGlassSheet.barrierColor,
+    backgroundColor: AppTheme.sheetSurface,
+    barrierColor: AppTheme.sheetBarrier,
     isScrollControlled: true,
+    useSafeArea: true,
+    shape: AppTheme.sheetShape,
+    clipBehavior: Clip.antiAlias,
     builder: (sheetContext) {
       final badgeLabel = switch (state.tone) {
         AiQuotaTone.byok => 'BYOK Aktif',

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:money_tracker/shared/widgets/app_glass_sheet.dart';
 import 'package:money_tracker/shared/widgets/filter_bottom_sheet.dart';
+import 'package:money_tracker/themes/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:money_tracker/providers/expense_provider.dart';
 import 'package:money_tracker/utils/constants.dart';
@@ -37,8 +37,11 @@ class FilterBar extends StatelessWidget {
                 showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  barrierColor: AppGlassSheet.barrierColor,
+                  useSafeArea: true,
+                  backgroundColor: AppTheme.sheetSurface,
+                  barrierColor: AppTheme.sheetBarrier,
+                  shape: AppTheme.sheetShape,
+                  clipBehavior: Clip.antiAlias,
                   builder: (context) => const FilterBottomSheet(),
                 );
               },
